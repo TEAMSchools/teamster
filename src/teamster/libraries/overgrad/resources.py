@@ -16,21 +16,24 @@ from tenacity import (
 
 
 class OvergradResource(ConfigurableResource):
-    api_key: str = Field(repr=False)
+    # unset on the runner, where the credential proxy adds the key
+    api_key: str | None = Field(default=None, repr=False)
+    base_url: str = "https://api.overgrad.com/api"
     api_version: str = "v1"
     page_limit: int = 20
     request_timeout: float = 60.0
 
-    _base_url: str = PrivateAttr(default="https://api.overgrad.com/api")
     _session: Session = PrivateAttr(default_factory=Session)
     _log: DagsterLogManager = PrivateAttr()
 
     def setup_for_execution(self, context: InitResourceContext) -> None:
         self._log = check.not_none(value=context.log)
-        self._session.headers["ApiKey"] = self.api_key
+
+        if self.api_key is not None:
+            self._session.headers["ApiKey"] = self.api_key
 
     def _get_url(self, path: str, *args: str) -> str:
-        versioned_url = f"{self._base_url}/{self.api_version}"
+        versioned_url = f"{self.base_url}/{self.api_version}"
 
         if args:
             return f"{versioned_url}/{path}/{'/'.join(args)}"

@@ -5,7 +5,8 @@ description:
   `update-dependencies.sh` or the VS Code dependency-update task, or to check a
   `chore/update-dependencies-<date>` branch for deprecated calls or for code a
   new release now makes redundant (uv.lock, dbt package-lock.yml, src/cube
-  package.json, trunk)."
+  package.json, trunk), or to fold Dependabot's GitHub Actions or Docker PRs
+  into one update PR."
 ---
 
 # Update dependencies
@@ -13,9 +14,9 @@ description:
 `.vscode/scripts/update-dependencies.sh` upgrades uv, trunk, the Cube npm
 packages, and each dbt project's packages in a new worktree, and leaves the
 changes uncommitted. This skill commits them, finds what the bumps deprecate or
-make redundant in our code, and opens the PR. Mechanical fixes go on the same
-branch. For each larger one, the user picks in-session: fix it now or file an
-issue.
+make redundant in our code, folds in Dependabot's GitHub Actions and Docker PRs,
+and opens the PR. Mechanical fixes go on the same branch. For each larger one,
+the user picks in-session: fix it now or file an issue.
 
 ## 1. Run the script
 
@@ -45,7 +46,7 @@ issue.
 - dbt packages: `git -C <wt> diff HEAD~1 -- 'src/dbt/*/package-lock.yml'`.
 - Cube: `git -C <wt> diff HEAD~1 -- src/cube/package.json`.
 - Trunk only bumps linters. It changes lint output, never our runtime code, so
-  skip it here; step 5's Trunk CI check catches new findings.
+  skip it here; step 7's Trunk CI check catches new findings.
 
 ## 3. Pick what to review
 
@@ -109,14 +110,41 @@ Before each fix, read the nearest CLAUDE.md for the touched path. Verify with
 the root CLAUDE.md suite rule (`uv run pytest <touched tests>`,
 `uv run dbt build --select <model>+`).
 
-## 6. Push and open the PR
+## 6. Fold in Dependabot's Actions and Docker PRs
+
+The script does not touch workflow `uses:` pins or the `Dockerfile` base image.
+Dependabot opens those as separate PRs. Carry them on this branch so one PR
+lands every bump.
+
+1. List them with `mcp__github__search_pull_requests`, query
+   `is:open author:app/dependabot`, owner `TEAMSchools`, repo `teamster`.
+   `gh pr list` is denied. Read each PR's head branch with
+   `mcp__github__pull_request_read`, method `get` (`head.ref`); the root
+   CLAUDE.md `gh api` allowlist does not cover it. Keep the PRs whose head
+   branch starts with `dependabot/github_actions/` or `dependabot/docker/`.
+2. `git -C <wt> fetch origin <head-branch-1> <head-branch-2> ...`, naming every
+   kept branch.
+3. For each, in `<wt>`:
+   `s=$(git rev-parse origin/<head-branch>); git cherry-pick -n "$s" && git commit -C "$s" --reset-author`.
+   A plain `git cherry-pick` keeps Dependabot as the author, and commit signing
+   then fails with `403 | Author is invalid`. `-C` keeps Dependabot's message.
+   On a conflict, the commit does not run: keep the newer version in each
+   conflicted file, then
+   `git -C <wt> add -u && git -C <wt> commit -C "$s" --reset-author`.
+4. Do not review release notes for these. CI exercises every workflow and builds
+   the image on this PR.
+5. In the PR body, write `Supersedes #N` for each folded PR. Also list each open
+   Dependabot `uv` or `npm` PR whose version this branch already meets or
+   passes. After merge, close any of them Dependabot leaves open.
+
+## 7. Push and open the PR
 
 1. `git -C <wt> push -u origin <branch>`. A pre-push trunk failure is usually a
    linter that trunk just upgraded: fix the finding, commit, push again.
 2. Open the PR with `mcp__github__create_pull_request` from
-   `.github/pull_request_template.md`. In Summary, list the notable bumps and
-   each fix. In Reviewer Notes, list each filed issue with its `Refs #N`. When
-   nothing turned up, say which packages you checked.
+   `.github/pull_request_template.md`. In Summary, list the notable bumps, each
+   fix, and the folded Dependabot PRs. In Reviewer Notes, list each filed issue
+   with its `Refs #N`. When nothing turned up, say which packages you checked.
 3. Then follow the root CLAUDE.md _Pull requests and CI_ steps for CI and
    `claude-review`.
 

@@ -191,6 +191,23 @@ expect_redacted() {
 	fi
 }
 
+# expect_redacted, plus whether a sibling string survives: kept when only the
+# flagged run is replaced, gone when the whole result is redacted.
+# Usage: expect_redacted_sibling <description> <json_input> <secret_literal> <sibling> kept|gone
+expect_redacted_sibling() {
+	local desc="$1" input="$2" secret="$3" sibling="$4" want="$5" output have=gone
+	expect_redacted "${desc}" "${input}" "${secret}"
+	output=$(printf '%s' "${input}" | bash "${OUTPUT_HOOK}" 2>/dev/null)
+	grep -qF -- "${sibling}" <<<"${output}" && have=kept
+	if [[ ${have} == "${want}" ]]; then
+		PASS=$((PASS + 1))
+		echo -e "  ${GREEN}PASS${NC} [sibling ${want}]: ${desc}"
+	else
+		FAIL=$((FAIL + 1))
+		ERRORS+="\n  ${RED}FAIL${NC} [sibling ${want}]: ${desc} (sibling was ${have})"
+	fi
+}
+
 # Assert the PostToolUse hook ended the turn (decision:block) — the fail-closed
 # path for payloads it cannot redact (unparseable, or no .tool_response key).
 # Usage: expect_block <description> <json_input>

@@ -103,6 +103,16 @@ models:
         description:
           The PM season that follows a Benchmark administration -- BOY->MOY for
           BOY, MOY->EOY for MOY. Null for EOY and for PM rows.
+      - name: is_tested
+        data_type: boolean
+        description:
+          True when both Assessment_Include and PM_Goal_Include are null -- the
+          round runs and students are tested on the measure in it.
+      - name: code_location
+        data_type: string
+        description:
+          Dagster code location of the row's region, e.g. kippnewark for Newark.
+          Null for a region outside the 4 the mapping lists.
       - name: expected_measure_name_code
         data_type: string
         description:

@@ -8,12 +8,12 @@ models:
       goals adjusted for the module type. DIBELS Benchmark rows are 1 row per
       school, academic year, grade level and Benchmark window, carrying the
       number of students needed At or Above Benchmark. DIBELS Progress
-      Monitoring rows are 1 row per school, academic year, grade level, round
-      and measure, carrying the region's word goals for that round; the sheet
-      sets them by region, so every school with the grade holds the same values.
-      A region's goal repeats on every school row in the region, so take its
-      max, never its sum, across schools. "Goal", not "target": Ed-Fi's
-      AssessmentTarget is a sub-skill or standard being measured.
+      Monitoring rows are 1 row per region, academic year, grade level, round
+      and measure, carrying the region's word goals for that round, with no
+      school. On internal assessment and DIBELS Benchmark rows, a region's goal
+      repeats on every school row in the region, so take its max, never its sum,
+      across schools. "Goal", not "target": Ed-Fi's AssessmentTarget is a
+      sub-skill or standard being measured.
     config:
       materialized: table
       meta:
@@ -28,10 +28,10 @@ models:
       - name: assessment_goal_key
         data_type: string
         description: >-
-          Surrogate key derived from the goal scope, academic_year, school_id,
-          state_assessment_code, grade_level, illuminate_subject_area,
-          module_type, administration_period and response_type_code. Primary
-          key.
+          Surrogate key derived from the goal scope, academic_year, region,
+          school_id, state_assessment_code, grade_level,
+          illuminate_subject_area, module_type, administration_period and
+          response_type_code. Primary key.
         constraints:
           - type: primary_key
             warn_unsupported: false
@@ -47,8 +47,9 @@ models:
       - name: location_key
         data_type: string
         description: >-
-          FK to dim_locations, the school a DIBELS goal is for. Null on
-          state-test and internal assessment goals, which scores reach by key.
+          FK to dim_locations, the school a DIBELS Benchmark goal is for. Null
+          on state-test and internal assessment goals, which scores reach by
+          key, and on Progress Monitoring goals, which are set per region.
         config:
           meta:
             contains_pii: false

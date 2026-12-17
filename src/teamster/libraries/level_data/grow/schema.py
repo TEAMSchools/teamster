@@ -588,6 +588,7 @@ class Observation(Ref, Timestamp):
     sharedNotes3: str | None = None
     signed: bool | None = None
     signedAt: str | None = None
+    teacherComments: str | None = None
     viewedByTeacher: str | None = None
 
     rubric: Ref | None = None

@@ -45,6 +45,9 @@ def build_edplan_sftp_sensor(
             context.log.info(asset_identifier)
 
             last_run = cursor.get(asset_identifier, 0)
+            # Cursor on file mtime, not tick time: a file written during a tick
+            # has an mtime below the tick's start and would be skipped forever.
+            max_mtime = last_run
 
             for f, _ in files:
                 match = re.match(
@@ -81,8 +84,10 @@ def build_edplan_sftp_sensor(
                             asset_selection=[asset.key],
                         )
                     )
+                    max_mtime = max(max_mtime, check.not_none(value=f.st_mtime))
 
-            cursor[asset_identifier] = now_timestamp
+            if max_mtime > last_run:
+                cursor[asset_identifier] = max_mtime
 
         return SensorResult(run_requests=run_requests, cursor=json.dumps(obj=cursor))
 

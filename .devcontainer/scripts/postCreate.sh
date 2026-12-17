@@ -88,5 +88,14 @@ ln -sfn /etc/secret-volume /workspaces/teamster/secret-volume
 mkdir -p /tmp/dagster
 ln -sfn /tmp/dagster /workspaces/teamster/dagster-tmp
 
+# install Claude Code managed settings (guard hooks + deny rules) as root
+managed_ok=true
+sudo bash scripts/install-claude-managed-settings.sh || managed_ok=false
+
 # remove sudo — must be last privileged step
 sudo rm -f /usr/local/bin/sudo /usr/bin/sudo
+
+if [[ ${managed_ok} != true ]]; then
+	echo "ERROR: Claude managed settings were NOT installed; rebuild the codespace" >&2
+	exit 1
+fi

@@ -58,7 +58,8 @@ with
     ),
 
     -- the student's first enrolled day in the window, from any stint that
-    -- overlaps it
+    -- overlaps it; stints never overlap, so the stint giving the earliest
+    -- anchor is the 1 that holds it, and its region and grade are the anchor's
     enrolled_windows as (
         select
             e.student_number,
@@ -73,6 +74,10 @@ with
             a.window_start_date,
 
             min(greatest(a.window_start_date, e.entrydate)) as anchor_date,
+            min_by(e.region, greatest(a.window_start_date, e.entrydate)) as region,
+            min_by(
+                e.grade_level, greatest(a.window_start_date, e.entrydate)
+            ) as grade_level,
         from {{ ref("int_students__enrollment_stints") }} as e
         inner join
             administrations as a
@@ -103,9 +108,8 @@ with
             w.score_source,
             w.window_start_date,
             w.anchor_date,
-
-            e.region,
-            e.grade_level,
+            w.region,
+            w.grade_level,
 
             h.elagp_first_pass_year,
             h.matgp_first_pass_year,
@@ -117,25 +121,15 @@ with
             w.illuminate_subject_area as illuminate_subject,
 
             safe_cast(right(w.module_code, 2) as int64) as code_grade_level,
-
-            -- the tests whose rule reads a course
-            w.module_code in (
-                'ALG01', 'ALG02', 'GEO01', 'MAT07', 'MAT08', 'SOC08'
-            ) as is_course_rule_test,
         from enrolled_windows as w
-        -- stints never overlap, so 1 stint holds the anchor date
-        inner join
-            {{ ref("int_students__enrollment_stints") }} as e
-            on w.student_number = e.student_number
-            and w._dbt_source_project = e._dbt_source_project
-            and w.academic_year = e.academic_year
-            and w.anchor_date between e.entrydate and e.last_enrolled_date
         left join
             test_history as h
             on w.student_number = h.student_number
             and w._dbt_source_project = h._dbt_source_project
     ),
 
+    -- candidates is read once: every candidate gets course flags, and only the
+    -- course-rule tests (ALG01, ALG02, GEO01, MAT07, MAT08, SOC08) read them
     course_flags as (
         select
             c.student_number,
@@ -144,49 +138,76 @@ with
             c.assessment_type,
             c.module_code,
             c.administration_period,
+            c.score_source,
+            c.window_start_date,
+            c.anchor_date,
+            c.region,
+            c.grade_level,
+            c.elagp_first_pass_year,
+            c.matgp_first_pass_year,
+            c.alg01_first_pass_year,
+            c.geo01_first_pass_year,
+            c.alg02_first_pass_year,
+            c.hs_math_first_year,
+            c.illuminate_subject,
+            c.code_grade_level,
 
             -- ALG01 courses
-            logical_or(
-                ce.illuminate_subject_area in ('Algebra I', 'Algebra I MS')
+            coalesce(
+                logical_or(ce.illuminate_subject_area in ('Algebra I', 'Algebra I MS')),
+                false
             ) as is_in_algebra_i,
             -- ALG02 courses
-            logical_or(
-                ce.illuminate_subject_area in ('Algebra II', 'Algebra II Honors')
+            coalesce(
+                logical_or(
+                    ce.illuminate_subject_area in ('Algebra II', 'Algebra II Honors')
+                ),
+                false
             ) as is_in_algebra_ii,
             -- GEO01 courses
-            logical_or(
-                ce.illuminate_subject_area in ('Geometry', 'Geometry Honors')
+            coalesce(
+                logical_or(
+                    ce.illuminate_subject_area in ('Geometry', 'Geometry Honors')
+                ),
+                false
             ) as is_in_geometry,
             -- SOC08 courses: Miami files civics under Social Studies
-            logical_or(
-                ce.illuminate_subject_area = 'Social Studies'
+            coalesce(
+                logical_or(ce.illuminate_subject_area = 'Social Studies'), false
             ) as is_in_social_studies,
         from candidates as c
-        inner join
+        left join
             {{ ref("int_students__course_enrollments") }} as ce
             on c.student_number = ce.students_student_number
             and c._dbt_source_project = ce._dbt_source_project
             and c.academic_year = ce.cc_academic_year
             and c.anchor_date between ce.cc_dateenrolled and ce.last_enrolled_date
-        where c.is_course_rule_test
         group by
             c.student_number,
             c._dbt_source_project,
             c.academic_year,
             c.assessment_type,
             c.module_code,
-            c.administration_period
+            c.administration_period,
+            c.score_source,
+            c.window_start_date,
+            c.anchor_date,
+            c.region,
+            c.grade_level,
+            c.elagp_first_pass_year,
+            c.matgp_first_pass_year,
+            c.alg01_first_pass_year,
+            c.geo01_first_pass_year,
+            c.alg02_first_pass_year,
+            c.hs_math_first_year,
+            c.illuminate_subject,
+            c.code_grade_level
     ),
 
     -- end-of-course math: a test is owed until the student passes it
     math_status as (
         select
             c.*,
-
-            coalesce(f.is_in_algebra_i, false) as is_in_algebra_i,
-            coalesce(f.is_in_geometry, false) as is_in_geometry,
-            coalesce(f.is_in_algebra_ii, false) as is_in_algebra_ii,
-            coalesce(f.is_in_social_studies, false) as is_in_social_studies,
 
             coalesce(
                 c.alg01_first_pass_year < c.academic_year, false
@@ -208,15 +229,7 @@ with
             ) as has_passed_matgp,
 
             c.grade_level >= 9 as is_high_school,
-        from candidates as c
-        left join
-            course_flags as f
-            on c.student_number = f.student_number
-            and c._dbt_source_project = f._dbt_source_project
-            and c.academic_year = f.academic_year
-            and c.assessment_type = f.assessment_type
-            and c.module_code = f.module_code
-            and c.administration_period = f.administration_period
+        from course_flags as c
     ),
 
     -- a student owes 1 end-of-course math test a window: Algebra I first, then

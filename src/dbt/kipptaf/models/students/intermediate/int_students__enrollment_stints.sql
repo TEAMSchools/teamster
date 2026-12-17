@@ -31,27 +31,6 @@ with
         group by academic_year, schoolid
     ),
 
-    -- One row per Miami student per year, carrying the prior year's grade so
-    -- boy_status and is_retained_year reproduce the PowerSchool derivation.
-    -- rn_year = 1 picks the primary stint, matching the year grain PowerSchool
-    -- computes these over.
-    focus_year_grain as (
-        select
-            network_student_number,
-            academic_year,
-            grade_level,
-
-            lag(grade_level) over (
-                partition by network_student_number order by academic_year asc
-            ) as grade_level_prev,
-
-            lag(academic_year) over (
-                partition by network_student_number order by academic_year asc
-            ) as academic_year_prev,
-        from {{ ref("int_focus__student_enrollment_roster") }}
-        where rn_year = 1
-    ),
-
     -- Focus's stand-in for PowerSchool's "Out of District" special-program
     -- row (#5041). custom_863, the IDEA educational environment, is the only
     -- Focus field recording a placement at another institution, and its age
@@ -101,9 +80,6 @@ with
 
             stu.is_504 as focus_is_504,
 
-            yg.grade_level_prev,
-            yg.academic_year_prev,
-
             enr.ps_schoolid as schoolid,
             enr.startdate as entrydate,
             enr.school as school_name,
@@ -111,8 +87,6 @@ with
             enr.network_student_number as student_number,
 
             (enr.academic_year + 13) + (-1 * enr.grade_level) as cohort_primary,
-
-            if(yg.grade_level_prev = enr.grade_level, true, false) as is_retained_year,
 
             -- #4996. PowerSchool's own expressions, reproduced rather than
             -- simplified: exitdate is never null here because the roster
@@ -155,15 +129,26 @@ with
             ) as reporting_school_name,
 
             if(stu.is_out_of_district, 'OD', enr.school_level) as school_level,
+
+            -- The prior year's primary stint (rn_year = 1, the year grain
+            -- PowerSchool computes over), so boy_status and is_retained_year
+            -- reproduce the PowerSchool derivation.
+            last_value(if(enr.rn_year = 1, enr.grade_level, null) ignore nulls) over (
+                partition by enr.network_student_number
+                order by enr.academic_year asc
+                range between unbounded preceding and 1 preceding
+            ) as grade_level_prev,
+
+            last_value(if(enr.rn_year = 1, enr.academic_year, null) ignore nulls) over (
+                partition by enr.network_student_number
+                order by enr.academic_year asc
+                range between unbounded preceding and 1 preceding
+            ) as academic_year_prev,
         from {{ ref("int_focus__student_enrollment_roster") }} as enr
         left join
             focus_students as stu
             on enr.network_student_number = stu.student_number
             and enr._dbt_source_project = stu._dbt_source_project
-        left join
-            focus_year_grain as yg
-            on enr.network_student_number = yg.network_student_number
-            and enr.academic_year = yg.academic_year
         left join
             {{ ref("int_focus__advisory") }} as adv
             on enr.student_number = adv.student_number
@@ -179,6 +164,8 @@ with
     focus_windowed as (
         select
             * except (is_enrolled_y1, is_enrolled_recent),
+
+            if(grade_level_prev = grade_level, true, false) as is_retained_year,
 
             -- Year grain, matching PowerSchool's max() over
             -- (studentid, yearid): any qualifying stint counts.
@@ -202,7 +189,7 @@ with
                 partition by student_number
             ) as entry_grade_level,
 
-            max(is_retained_year) over (
+            max(if(grade_level_prev = grade_level, true, false)) over (
                 partition by student_number
             ) as is_retained_ever,
         from focus_conformed
@@ -423,34 +410,9 @@ with
         from with_region
     ),
 
-    school_year_bounds as (
-        select
-            schoolid,
-            _dbt_source_project,
-            academic_year,
-
-            min(date_value) as school_first_in_session_date,
-            max(date_value) as school_last_in_session_date,
-        from {{ ref("int_students__calendar_day") }}
-        where insession = 1
-        group by schoolid, _dbt_source_project, academic_year
-    ),
-
-    -- the stint's enrolled days, clamped to its school's in-session year
     stint_windows as (
         select
             sf.*,
-
-            syb.school_last_in_session_date,
-
-            greatest(
-                sf.entrydate, syb.school_first_in_session_date
-            ) as enrolled_window_start_date,
-
-            least(
-                coalesce(sf.last_enrolled_date, syb.school_last_in_session_date),
-                syb.school_last_in_session_date
-            ) as enrolled_window_end_date,
 
             if(
                 sf.reenrollments_dcid is not null,
@@ -464,20 +426,7 @@ with
                 sf.focus_is_504,
                 coalesce(njr.pid_504_tf, njs.is_504, false)
             ) as is_504,
-
-            -- Miami has no studentid, so it never matches and stays false
-            if(
-                current_date('{{ var("local_timezone") }}')
-                between tut.enter_date and tut.exit_date,
-                true,
-                false
-            ) as is_tutoring,
         from stint_flags as sf
-        left join
-            school_year_bounds as syb
-            on sf.schoolid = syb.schoolid
-            and sf._dbt_source_project = syb._dbt_source_project
-            and sf.academic_year = syb.academic_year
         left join
             {{ ref("stg_powerschool__s_nj_stu_x") }} as njs
             on sf.students_dcid = njs.studentsdcid
@@ -486,13 +435,6 @@ with
             {{ ref("stg_powerschool__s_nj_ren_x") }} as njr
             on sf.reenrollments_dcid = njr.reenrollmentsdcid
             and sf._dbt_source_project = njr._dbt_source_project
-        left join
-            {{ ref("int_students__program_enrollments") }} as tut
-            on sf.studentid = tut.studentid
-            and sf.academic_year = tut.academic_year
-            and sf._dbt_source_project = tut._dbt_source_project
-            and tut.specprog_name = 'Tutoring'
-            and tut.rn_student_program_year_desc = 1
     )
 
 select
@@ -556,12 +498,8 @@ select
     is_enrolled_oct15_stint,
     is_enrolled_mar15_stint,
     rn_school_level,
-    school_last_in_session_date,
-    enrolled_window_start_date,
-    enrolled_window_end_date,
     districtcoderesident_stint,
     is_504,
-    is_tutoring,
 
     -- same value as _dbt_source_project, named for the Dagster code location;
     -- projected here rather than re-derived from _dbt_source_relation (#3142)
@@ -571,12 +509,6 @@ select
     -- NJ regions, including Paterson (#4103); no legacy district-id translation
     -- is needed. prevstudentid is the pre-KIPP Paterson SIS id and never matches.
     student_number as pearson_local_student_identifier,
-
-    coalesce(
-        enrolled_window_start_date <= enrolled_window_end_date
-        and enrolled_window_start_date <= current_date('{{ var("local_timezone") }}'),
-        false
-    ) as has_enrolled_day,
 
     max(is_enrolled_oct01_stint) over (
         partition by student_number, academic_year, _dbt_source_project

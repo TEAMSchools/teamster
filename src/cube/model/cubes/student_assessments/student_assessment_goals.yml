@@ -5,17 +5,18 @@ cubes:
 
     # Reached only from student_assessment_expectations, on the bridge's
     # assessment_goal_key; scores reach it through that cube. No join to
-    # locations: the goal row's school is the expectation's enrolled school by
-    # construction (the dbt match keys on it), and a second path would make a
-    # diamond with student_section_enrollments.student_school_enrollments.locations.
+    # locations: the dbt match keys each goal on the expectation's enrolled
+    # school, or on its region for Progress Monitoring goals, so the goal adds
+    # no location the expectation lacks. A second path would make a diamond
+    # with student_section_enrollments.student_school_enrollments.locations.
 
     dimensions:
       - name: assessment_goal_key
         description: >-
-          Surrogate key derived from the goal scope, academic_year, school_id,
-          state_assessment_code, grade_level, illuminate_subject_area,
-          module_type, administration_period and response_type_code. Primary
-          key.
+          Surrogate key derived from the goal scope, academic_year, region,
+          school_id, state_assessment_code, grade_level,
+          illuminate_subject_area, module_type, administration_period and
+          response_type_code. Primary key.
         sql: assessment_goal_key
         type: string
         primary_key: true

@@ -1,0 +1,168 @@
+# sshpiper with the Lua plugin. The YAML plugin cannot send a stored password
+# upstream, so the route script does. The runner logs in as `renlearn` with the
+# fixed, non-secret password below; the script swaps in the real login, read
+# from the 1Password item's `username` and `password` fields.
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: renlearn-sftp
+  namespace: claude-proxies
+data:
+  route.lua: |
+    local function first_line(path)
+      local f = assert(io.open(path, "r"))
+      local line = f:read("*l")
+      f:close()
+      return line
+    end
+
+    function sshpiper_on_password(conn, password)
+      if conn.sshpiper_user ~= "renlearn" or password ~= "renlearn-via-proxy" then
+        return nil
+      end
+      return {
+        host = "REPLACE_ME_RENLEARN_HOST:22",
+        username = first_line("/etc/renlearn-secret/username"),
+        password = first_line("/etc/renlearn-secret/password"),
+        known_hosts_data = [[REPLACE_ME_RENLEARN_KNOWN_HOSTS]],
+      }
+    end
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: renlearn-sftp
+  namespace: claude-proxies
+  labels:
+    app.kubernetes.io/name: renlearn-sftp
+    app.kubernetes.io/part-of: claude-proxies
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: renlearn-sftp
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: renlearn-sftp
+        app.kubernetes.io/part-of: claude-proxies
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: sshpiper
+          # farmer1992/sshpiperd full-v1.6.4 (multi-arch index digest)
+          image: farmer1992/sshpiperd@sha256:20515e9a695d2ebfe730d443c05d085cd8291986b108d1a8e2eef7b5ed0f5773
+          args:
+            - --server-key-dir=/tmp
+            # no tunneling through the vendor's SFTP server to other hosts
+            - --disable-local-forwarding
+            - --disable-remote-forwarding
+            - --allowed-channel-types=session
+            - /sshpiperd/plugins/lua
+            - --script=/etc/sshpiper/route.lua
+          ports:
+            - containerPort: 2222
+          volumeMounts:
+            - name: route
+              mountPath: /etc/sshpiper
+              readOnly: true
+            - name: login
+              mountPath: /etc/renlearn-secret
+              readOnly: true
+            - name: tmp
+              mountPath: /tmp
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          readinessProbe:
+            tcpSocket:
+              port: 2222
+      volumes:
+        - name: route
+          configMap:
+            name: renlearn-sftp
+        - name: login
+          secret:
+            secretName: op-claude-renlearn-sftp
+            defaultMode: 288 # octal 0440
+            items:
+              - key: username
+                path: username
+              - key: password
+                path: password
+        - name: tmp
+          emptyDir:
+            medium: Memory
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: renlearn-sftp
+  namespace: claude-proxies
+spec:
+  selector:
+    app.kubernetes.io/name: renlearn-sftp
+  ports:
+    # SSH_RENLEARN hard-codes remote_port=22, so serve 22
+    - port: 22
+      targetPort: 2222
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: renlearn-sftp
+  namespace: claude-proxies
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: renlearn-sftp
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: claude-runner
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: claude-runner
+      ports:
+        - port: 2222
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
+---
+apiVersion: networking.gke.io/v1alpha1
+kind: FQDNNetworkPolicy
+metadata:
+  name: renlearn-sftp-egress
+  namespace: claude-proxies
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: renlearn-sftp
+  egress:
+    - matches:
+        - name: REPLACE_ME_RENLEARN_HOST
+      ports:
+        - protocol: TCP
+          port: 22

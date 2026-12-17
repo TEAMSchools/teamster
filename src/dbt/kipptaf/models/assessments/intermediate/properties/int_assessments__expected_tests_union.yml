@@ -182,18 +182,16 @@ unit_tests:
             canonical_assessment_id: 10
             source_type: internal
           - { <<: *anchor, source_type: iready }
-      - input: ref("int_assessments__assessments_members")
-        rows:
-          - source: illuminate
-            assessment_id: 10
-            module_code: QA1
-            module_type: QA
-            academic_year_clean: 2025
       - input: ref("int_assessments__assessments_canonical")
-        rows:
-          - source: illuminate
-            canonical_assessment_id: 10
-            administered_date: 2025-10-01
+        format: sql
+        rows: |
+          select
+              'illuminate' as source,
+              10 as canonical_assessment_id,
+              date '2025-10-01' as administered_date,
+              'QA1' as module_code,
+              'QA' as module_type,
+              2025 as academic_year_clean,
       - input: ref("int_assessments__benchmark_expected_tests")
         rows: []
       - input: ref("int_assessments__state_expected_tests")
@@ -238,8 +236,6 @@ unit_tests:
     model: int_assessments__expected_tests_union
     given:
       - input: ref("int_assessments__score_anchors")
-        rows: []
-      - input: ref("int_assessments__assessments_members")
         rows: []
       - input: ref("int_assessments__assessments_canonical")
         rows: []
@@ -286,8 +282,6 @@ unit_tests:
     model: int_assessments__expected_tests_union
     given:
       - input: ref("int_assessments__score_anchors")
-        rows: []
-      - input: ref("int_assessments__assessments_members")
         rows: []
       - input: ref("int_assessments__assessments_canonical")
         rows: []
@@ -340,8 +334,6 @@ unit_tests:
         current_academic_year: 2026
     given:
       - input: ref("int_assessments__score_anchors")
-        rows: []
-      - input: ref("int_assessments__assessments_members")
         rows: []
       - input: ref("int_assessments__assessments_canonical")
         rows: []
@@ -401,26 +393,24 @@ unit_tests:
               student_number: 102,
               canonical_assessment_id: 11,
             }
-      - input: ref("int_assessments__assessments_members")
-        rows:
-          - source: illuminate
-            assessment_id: 10
-            module_code: CUMULATIVE1
-            module_type: null
-            academic_year_clean: 2025
-          - source: illuminate
-            assessment_id: 11
-            module_code: QA1
-            module_type: QA
-            academic_year_clean: 2025
       - input: ref("int_assessments__assessments_canonical")
-        rows:
-          - source: illuminate
-            canonical_assessment_id: 10
-            administered_date: 2025-10-01
-          - source: illuminate
-            canonical_assessment_id: 11
-            administered_date: 2025-10-01
+        format: sql
+        rows: |
+          select
+              'illuminate' as source,
+              10 as canonical_assessment_id,
+              date '2025-10-01' as administered_date,
+              'CUMULATIVE1' as module_code,
+              cast(null as string) as module_type,
+              2025 as academic_year_clean,
+          union all
+          select
+              'illuminate' as source,
+              11 as canonical_assessment_id,
+              date '2025-10-01' as administered_date,
+              'QA1' as module_code,
+              'QA' as module_type,
+              2025 as academic_year_clean,
       - input: ref("int_assessments__benchmark_expected_tests")
         rows:
           - student_number: 104
@@ -518,16 +508,18 @@ unit_tests:
         - expectation_family: internal
           student_number: 101
           # trunk-ignore(gitleaks/generic-api-key): surrogate key fixture, not a secret
-          assessment_goal_key: ef26ee96d41651dd0cbdc139488724f9
+          assessment_goal_key: 740b9aecafdfbffe1188a58e45539f78
         - expectation_family: internal
           student_number: 102
           assessment_goal_key: null
         - expectation_family: state
           student_number: 103
-          assessment_goal_key: 514e1a7d29e1944559756ce05efea25e
+          # trunk-ignore(gitleaks/generic-api-key): surrogate key fixture, not a secret
+          assessment_goal_key: 10c48a2c6b5964248638e5eab65b0a29
         - expectation_family: dibels
           student_number: 104
-          assessment_goal_key: 0e2eac62b2c470c68e7daea6a85a8f86
+          # trunk-ignore(gitleaks/generic-api-key): surrogate key fixture, not a secret
+          assessment_goal_key: b7e0f4cf710cccc86fadeb608d9fb19b
 
   - name: test_dibels_pm_measure_and_round_rows
     description: >-
@@ -539,8 +531,6 @@ unit_tests:
     model: int_assessments__expected_tests_union
     given:
       - input: ref("int_assessments__score_anchors")
-        rows: []
-      - input: ref("int_assessments__assessments_members")
         rows: []
       - input: ref("int_assessments__assessments_canonical")
         rows: []
@@ -567,7 +557,8 @@ unit_tests:
           - &pm_goal
             goal_scope: dibels_pm
             academic_year: 2026
-            school_id: 303
+            region: Newark
+            school_id: null
             grade_level: 1
             administration_period: "BOY->MOY: R2"
             response_type_code: ORF
@@ -599,7 +590,7 @@ unit_tests:
           is_aimline_expected: true
           aimline_cohort_level: Below Benchmark
           # trunk-ignore(gitleaks/generic-api-key): surrogate key fixture, not a secret
-          assessment_goal_key: cdf4706ee0469b2fbd728f6108f3a422
+          assessment_goal_key: da8854d4bb2d58b549977fc3b4117921
         - {
             <<: *pm_row,
             response_type_code: NWF,

@@ -36,6 +36,20 @@ cubes:
         sql: "{terms.term_key} = {CUBE}.term_key"
         relationship: many_to_one
 
+      # One join to fct_student_subject_status_annual, matched on the
+      # assessment's bucket_subject, so each score reaches at most 1 row. A
+      # join per discipline would expand the fact twice in every query that
+      # reads it.
+      - name: student_subjects_annual
+        sql: >
+          {student_subjects_annual.student_key} =
+          {student_school_enrollments.student_key} AND
+          {student_subjects_annual.academic_year} =
+          {student_school_enrollments.academic_year} AND
+          {student_subjects_annual.bucket_subject} =
+          {student_assessments.bucket_subject}
+        relationship: many_to_one
+
       # The expected test this score sits: the bridge is 1 row per section
       # enrollment, administration and response_type_code, so each score
       # reaches at most 1. A score reaches the expectation set at its own
@@ -361,10 +375,9 @@ cubes:
         meta:
           contains_pii: true
 
-      # Reads the ELA and math role cubes of fct_student_subject_status_annual,
-      # picked by the assessment's bucket_subject, as is_low_25 does. The pick
-      # stays here, not on the fact: the marts' strict-chain rule keeps another
-      # model's attributes off fact rows.
+      # Reads fct_student_subject_status_annual through the
+      # student_subjects_annual join, which matches the assessment's
+      # bucket_subject, so a score with no bucket subject reads null.
       - name: bucket
         description: >-
           The student's bucket for the subject of this assessment, in the school
@@ -375,10 +388,7 @@ cubes:
           course subject crosswalk row). Bucket 4 when the student has no bucket
           for that subject that year; null before 2025-26 and on grade 99 rows.
         sql: >-
-          CASE {student_assessments.bucket_subject}
-            WHEN 'Reading' THEN {student_subjects_annual_ela.bucket}
-            WHEN 'Math' THEN {student_subjects_annual_math.bucket}
-          END
+          {student_subjects_annual.bucket}
         type: string
         public: true
         meta:
@@ -480,11 +490,7 @@ cubes:
           assessments. Miami only; FALSE in NJ regions. Null where the
           assessment's subject is neither reading nor math.
         sql: >-
-          CASE {student_assessments.bucket_subject}
-            WHEN 'Reading' THEN
-          {student_subjects_annual_ela.is_prior_year_low_25}
-            WHEN 'Math' THEN {student_subjects_annual_math.is_prior_year_low_25}
-          END
+          {student_subjects_annual.is_prior_year_low_25}
         type: boolean
         public: true
         meta:
@@ -500,12 +506,7 @@ cubes:
           assessments, math on math assessments — or No Test when there is none.
           Null where the assessment's subject is neither reading nor math.
         sql: |-
-          CASE {student_assessments.bucket_subject}
-            WHEN 'Reading'
-              THEN {student_subjects_annual_ela.prior_year_state_test_proficiency}
-            WHEN 'Math'
-              THEN {student_subjects_annual_math.prior_year_state_test_proficiency}
-          END
+          {student_subjects_annual.prior_year_state_test_proficiency}
         type: string
         public: true
         meta:
@@ -526,7 +527,7 @@ cubes:
           CASE {student_assessments.bucket_subject}
             WHEN 'Reading'
               THEN COALESCE(
-                {student_subjects_annual_ela.latest_dibels_composite_level},
+                {student_subjects_annual.latest_dibels_composite_level},
                 'No Composite Score Available'
               )
             WHEN 'Math' THEN 'No Composite Score Available'
@@ -1817,9 +1818,11 @@ cubes:
           - students.race
           - students.gender_identity
           - student_school_enrollments.grade_level
-          # is_iep is the one independent addition (binary, so at most 2x rows);
-          # it serves the IEP-vs-gen-ed disparity cut.
+          # is_iep and is_ell are the independent additions (each binary, so at
+          # most 2x rows each); they serve the IEP and English learner
+          # disparity cuts.
           - student_school_enrollments.is_iep
+          - student_school_enrollments.is_ell
           # is_in_reporting_scope is the view's row-level filter, so every query
           # carries it and the rollup must too. It follows from the module and
           # assessment type already here, plus a rare out-of-district flag, so
@@ -1830,8 +1833,12 @@ cubes:
           # follow the scores fact's rebuilds (refresh_key below), so a bucket
           # change waits for the next fact rebuild.
           - student_assessment_scores.bucket
+          # grade_goal_differentiated is left out: it adds no rows, but it pulls
+          # the expectations and goals joins into every partition build.
           - locations.region_key
           - locations.abbreviation
+          # location_name is determined by abbreviation above.
+          - locations.location_name
           # region_name is determined by region_key above; it supports
           # region-name filters ("Newark").
           - regions.region_name
@@ -1840,6 +1847,9 @@ cubes:
           # name-grouped query falls back to the fact.
           - student_section_enrollments.lead_teacher_staff_key
           - staff_lead_teacher.full_name
+          # The course's discipline is nearly determined by the lead teacher and
+          # subject already here.
+          - courses.discipline
         # Partitioned build: Cube builds each quarterly partition as its own
         # job, in parallel. Quarters, not years, because Cube's Q3 starts July 1,
         # so a school year is exactly four partitions and the refresh window

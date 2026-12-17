@@ -3,6 +3,7 @@ select
         assessment_goal_key(
             "goal_scope",
             "academic_year",
+            "region",
             "school_id",
             "state_assessment_code",
             "grade_level",

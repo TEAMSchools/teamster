@@ -42,14 +42,17 @@ not trust empty results in that directory.
 `/proc/*/cmdline`, `/dev/fd/`.
 
 **Read-only paths** — Edit/Write blocked by `permissions.deny` in
-`settings.json`; Bash blocked entirely by hook Rule 2 — Bash commands (even
-read-only ones) can pipe or chain output past `check-output.sh`, whereas
-Read/Grep/Glob always run through it. Read/Grep/Glob allowed:
+`settings.json` and the managed settings file
+(`.claude/rules/claude-settings.md` → _Managed settings_); Bash blocked entirely
+by hook Rule 2 — Bash commands (even read-only ones) can pipe or chain output
+past `check-output.sh`, whereas Read/Grep/Glob always run through it.
+Read/Grep/Glob allowed:
 
 - `check-sensitive.sh` and `check-output.sh` themselves
 - `.claude/settings.json`, `.claude/settings.local.json`,
   `.claude/shell-snapshots/`
 - `.devcontainer/scripts/`
+- `.claude/managed/`, `scripts/install-claude-managed-settings.sh`
 - `.git/hooks/`
 - `.trunk/trunk.yaml`, `.trunk/config/`
 
@@ -98,10 +101,12 @@ that same command (`sc=$(...); echo "${SC}"`). Use lowercase names
 instruction in the message before consulting this file; the two agree.
 
 **Output scanning** (PostToolUse) — redacts tool results containing secret
-material (keys, tokens, connection strings, high-entropy strings): every string
-in the result becomes `[redacted: secret material]` and an `additionalContext`
-note says why. Fires for Bash, Read, Grep, NotebookEdit, WebFetch, WebSearch,
-and MCP tools. Does NOT fire for Edit.
+material, and an `additionalContext` note says why. A named pattern (keys,
+tokens, connection strings) turns every string in the result into
+`[redacted: secret material]`. A high-entropy string is replaced in place and
+the rest of the result is kept, unless that string appears only after decoding;
+then the whole result is redacted. Fires for Bash, Read, Grep, NotebookEdit,
+WebFetch, WebSearch, and MCP tools. Does NOT fire for Edit.
 
 **MCP spill files are Bash-readable — read them directly, never dispatch a
 subagent.** A large MCP result that overflows the context budget dumps to

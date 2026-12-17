@@ -1,0 +1,132 @@
+# One runner per session. The spawn-runner hook replaces __NAME__ (here and in
+# the work-order Secret name) and creates the Job; the admission policy pins
+# the fields below. The image is baked into the orchestrator image, so a change
+# here needs an orchestrator rebuild.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: __NAME__
+  namespace: claude-runner
+  labels:
+    app.kubernetes.io/name: claude-runner
+spec:
+  backoffLimit: 0
+  ttlSecondsAfterFinished: 300
+  # past the 480-minute session cap
+  activeDeadlineSeconds: 32400
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: claude-runner
+    spec:
+      serviceAccountName: claude-runner
+      automountServiceAccountToken: false
+      runtimeClassName: gvisor
+      # the Claude binary is linux-amd64 only
+      nodeSelector:
+        kubernetes.io/arch: amd64
+      restartPolicy: Never
+      terminationGracePeriodSeconds: 120
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: runner
+          image: REPLACE_ME_RUNNER_IMAGE
+          args:
+            - self-hosted-runner
+            - --capacity
+            - "1"
+            - --lock-to-account
+            - REPLACE_ME_ACCOUNT_ID
+            - --use-anthropic-git-proxy
+            - --kill-session-after-min
+            - "480"
+            - --release-idle-session-min
+            - "30"
+            - --confine-repo-settings
+            - warn
+            - --base-dir
+            - /var/lib/claude-runner
+            - --repository-folder
+            - TEAMSchools/teamster=/workspaces/teamster
+            - --exec-path
+            - /usr/local/bin/claude-session-wrapper
+            - --environment-secret-file
+            - /etc/claude/work-order/environment-secret
+          env:
+            - name: GITHUB_USER
+              value: claude_runner
+            - name: GOOGLE_CLOUD_PROJECT
+              value: teamster-332318
+            - name: DISABLE_TELEMETRY
+              value: "1"
+            - name: DISABLE_ERROR_REPORTING
+              value: "1"
+            - name: CLAUDE_CODE_DISABLE_ARTIFACT
+              value: "1"
+            # Illuminate through PgBouncer, which trusts the network: empty
+            # password, and the database alias is the only one it serves.
+            - name: ILLUMINATE_DB_DRIVERNAME
+              value: postgresql
+            - name: ILLUMINATE_DB_HOST
+              value: illuminate-pg.claude-proxies.svc
+            - name: ILLUMINATE_DB_DATABASE
+              value: REPLACE_ME_ILLUMINATE_DBNAME
+            - name: ILLUMINATE_DB_USERNAME
+              value: REPLACE_ME_ILLUMINATE_USER
+            - name: ILLUMINATE_DB_PASSWORD
+              value: ""
+            # Renaissance through the SFTP proxy; the password is fixed, not a
+            # secret.
+            - name: RENLEARN_SFTP_HOST
+              value: renlearn-sftp.claude-proxies.svc
+            - name: RENLEARN_SFTP_USERNAME
+              value: renlearn
+            - name: RENLEARN_SFTP_PASSWORD
+              value: renlearn-via-proxy
+            # PowerSchool through the tunnel; the Oracle login is the one
+            # source credential the session holds.
+            - name: PS_DB_HOST
+              value: ps-tunnel.claude-proxies.svc
+            - name: PS_DB_PORT
+              value: "1521"
+            - name: PS_DB_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: claude-runner-powerschool-oracle
+                  key: username
+            - name: PS_DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: claude-runner-powerschool-oracle
+                  key: password
+            - name: PS_DB_DATABASE
+              valueFrom:
+                secretKeyRef:
+                  name: claude-runner-powerschool-oracle
+                  key: database
+          # first guesses: size in Part B from a real session
+          resources:
+            requests:
+              cpu: "2"
+              memory: 8Gi
+              ephemeral-storage: 20Gi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
+          volumeMounts:
+            - name: work-order
+              mountPath: /etc/claude/work-order
+              readOnly: true
+      volumes:
+        - name: work-order
+          secret:
+            secretName: __NAME__
+            items:
+              - key: environment-secret
+                path: environment-secret

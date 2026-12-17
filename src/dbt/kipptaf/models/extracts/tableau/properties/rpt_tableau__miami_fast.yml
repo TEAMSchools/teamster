@@ -533,30 +533,31 @@ unit_tests:
               sublevel_number: null,
               _dbt_source_project: kippmiami,
             }
-      # format: sql because this PR adds prev_pm3_sublevel_scale_low upstream
-      - input: ref('int_assessments__fast_previous_year')
+      # format: sql because this PR adds the FAST sublevel columns upstream
+      - input: ref('int_students__subject_years_scaffold')
         format: sql
         rows: |
           select
             1 as student_number,
             2026 as academic_year,
-            'English Language Arts' as assessment_subject,
+            'English Language Arts' as prior_year_raw_subject,
             'kippmiami' as _dbt_source_project,
-            298 as prev_pm3_scale,
-            1 as prev_pm3_level_int,
-            cast(null as string) as prev_pm3_sublevel_name,
-            3 as prev_pm3_sublevel_number,
-            310 as scale_for_growth,
-            290 as prev_pm3_sublevel_scale_low,
-            0.5 as fldoe_dynamic_percentile_rank
+            true as has_prior_year_fast,
+            298 as prior_year_scale_score,
+            1 as prior_year_performance_level,
+            cast(null as string) as prior_year_fast_sublevel_name,
+            3 as prior_year_fast_sublevel_number,
+            310 as fast_scale_for_growth,
+            290 as prior_year_fast_sublevel_scale_low,
+            0.5 as fast_dynamic_percentile_rank
           union all
-          select 2, 2026, 'English Language Arts', 'kippmiami', 330, 3, null, 6, 345, 320, 0.5
+          select 2, 2026, 'English Language Arts', 'kippmiami', true, 330, 3, null, 6, 345, 320, 0.5
           union all
-          select 3, 2026, 'English Language Arts', 'kippmiami', 345, 4, null, 7, 360, 350, 0.5
+          select 3, 2026, 'English Language Arts', 'kippmiami', true, 345, 4, null, 7, 360, 350, 0.5
           union all
-          select 4, 2026, 'English Language Arts', 'kippmiami', 372, 5, null, 8, null, 370, 0.5
+          select 4, 2026, 'English Language Arts', 'kippmiami', true, 372, 5, null, 8, null, 370, 0.5
           union all
-          select 5, 2026, 'English Language Arts', 'kippmiami', 305, 2, null, 4, 312, 300, 0.5
+          select 5, 2026, 'English Language Arts', 'kippmiami', true, 305, 2, null, 4, 312, 300, 0.5
       # format: sql because this PR adds the model to kipptaf
       - input: ref('int_fldoe__fast_standard_performance_unpivot')
         format: sql
@@ -798,21 +799,22 @@ unit_tests:
         rows: []
       - input: ref('int_fldoe__all_assessments')
         rows: []
-      - input: ref('int_assessments__fast_previous_year')
+      - input: ref('int_students__subject_years_scaffold')
         format: sql
         rows: |
           select
             cast(null as int64) as student_number,
             cast(null as int64) as academic_year,
-            cast(null as string) as assessment_subject,
+            cast(null as string) as prior_year_raw_subject,
             cast(null as string) as _dbt_source_project,
-            cast(null as int64) as prev_pm3_scale,
-            cast(null as int64) as prev_pm3_level_int,
-            cast(null as string) as prev_pm3_sublevel_name,
-            cast(null as int64) as prev_pm3_sublevel_number,
-            cast(null as int64) as scale_for_growth,
-            cast(null as int64) as prev_pm3_sublevel_scale_low,
-            cast(null as float64) as fldoe_dynamic_percentile_rank
+            cast(null as bool) as has_prior_year_fast,
+            cast(null as int64) as prior_year_scale_score,
+            cast(null as int64) as prior_year_performance_level,
+            cast(null as string) as prior_year_fast_sublevel_name,
+            cast(null as int64) as prior_year_fast_sublevel_number,
+            cast(null as int64) as fast_scale_for_growth,
+            cast(null as int64) as prior_year_fast_sublevel_scale_low,
+            cast(null as float64) as fast_dynamic_percentile_rank
           limit 0
       - input: ref('int_fldoe__fast_standard_performance_unpivot')
         format: sql
@@ -897,21 +899,22 @@ unit_tests:
         rows: []
       - input: ref('int_fldoe__all_assessments')
         rows: []
-      - input: ref('int_assessments__fast_previous_year')
+      - input: ref('int_students__subject_years_scaffold')
         format: sql
         rows: |
           select
             cast(null as int64) as student_number,
             cast(null as int64) as academic_year,
-            cast(null as string) as assessment_subject,
+            cast(null as string) as prior_year_raw_subject,
             cast(null as string) as _dbt_source_project,
-            cast(null as int64) as prev_pm3_scale,
-            cast(null as int64) as prev_pm3_level_int,
-            cast(null as string) as prev_pm3_sublevel_name,
-            cast(null as int64) as prev_pm3_sublevel_number,
-            cast(null as int64) as scale_for_growth,
-            cast(null as int64) as prev_pm3_sublevel_scale_low,
-            cast(null as float64) as fldoe_dynamic_percentile_rank
+            cast(null as bool) as has_prior_year_fast,
+            cast(null as int64) as prior_year_scale_score,
+            cast(null as int64) as prior_year_performance_level,
+            cast(null as string) as prior_year_fast_sublevel_name,
+            cast(null as int64) as prior_year_fast_sublevel_number,
+            cast(null as int64) as fast_scale_for_growth,
+            cast(null as int64) as prior_year_fast_sublevel_scale_low,
+            cast(null as float64) as fast_dynamic_percentile_rank
           limit 0
       - input: ref('int_fldoe__fast_standard_performance_unpivot')
         format: sql

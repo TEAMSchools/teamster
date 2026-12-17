@@ -1,0 +1,90 @@
+#!/bin/bash
+# Orchestrator spawn-runner hook: one Job and one work-order Secret per order.
+# Exit 0 submitted (or already submitted), 1 retryable, 2 refused.
+# Output goes to the orchestrator log, so it never carries the work order, the
+# email, the account ID, or raw kubectl output: only fixed messages and the Job
+# name (a hash). Docs: https://code.claude.com/docs/en/self-hosted-environments-configuration.md
+set -e
+PERMANENT=
+permanent() {
+	printf '%s\n' "$*" >&2
+	PERMANENT=1; exit 2
+}
+trap 'rc=$?; [ "$rc" -eq 0 ] || [ -n "${PERMANENT:-}" ] || exit 1' EXIT
+
+namespace="${RUNNER_NAMESPACE:-claude-runner}"
+template="${JOB_TEMPLATE:-/etc/claude/job-template.yaml}"
+
+# fail closed: an unset allowed account must not match an empty request account
+[[ -n ${ALLOWED_ACCOUNT_ID:-} ]] || permanent "spawn-runner: refused: ALLOWED_ACCOUNT_ID is not set"
+[[ -n ${CLAUDE_RUNNER_ACCOUNT_ID:-} ]] || permanent "spawn-runner: refused: request has no account"
+[[ ${CLAUDE_RUNNER_ACCOUNT_ID} == "${ALLOWED_ACCOUNT_ID}" ]] || permanent "spawn-runner: refused: account not allowed"
+[[ -n ${CLAUDE_RUNNER_SESSION_ID:-} ]] || permanent "spawn-runner: refused: pre-warm request"
+
+[[ -n ${CLAUDE_RUNNER_ORDER_ID:-} ]] || {
+	echo "spawn-runner: no order id, retryable" >&2
+	exit 1
+}
+
+# before the Job exists, so no pod waits on a Secret that never comes
+[[ -r ${CLAUDE_RUNNER_WORK_ORDER_FILE:-} ]] || {
+	echo "spawn-runner: no work order, retryable" >&2
+	exit 1
+}
+
+# same name for Job and Secret, so a redelivered order finds the same objects
+digest="$(printf '%s' "${CLAUDE_RUNNER_ORDER_ID}" | sha256sum)"
+name="claude-runner-${digest:0:16}"
+
+# an already-exists answer is a redelivery; anything else is retryable
+job="$(sed "s/__NAME__/${name}/g" "${template}")"
+if ! out="$(printf '%s\n' "${job}" | kubectl create -n "${namespace}" -f - 2>&1)"; then
+	case "${out}" in
+	*AlreadyExists* | *"already exists"*) ;;
+	*Forbidden* | *"denied request"* | *"denied the request"*)
+		permanent "spawn-runner: refused by RBAC or admission policy"
+		;;
+	*)
+		echo "spawn-runner: kubectl failed creating job ${name}, retryable" >&2
+		exit 1
+		;;
+	esac
+fi
+
+# the owner reference needs the Job's uid; the Role grants get on jobs
+if ! uid="$(kubectl get job "${name}" -n "${namespace}" -o jsonpath='{.metadata.uid}' 2>/dev/null)" || [[ -z ${uid} ]]; then
+	echo "spawn-runner: kubectl failed reading job ${name}, retryable" >&2
+	exit 1
+fi
+
+# the work order reaches kubectl only on stdin. blockOwnerDeletion stays false:
+# true would need update on jobs/finalizers, which the Role does not grant.
+data="$(base64 -w0 "${CLAUDE_RUNNER_WORK_ORDER_FILE}")"
+secret="apiVersion: v1
+kind: Secret
+metadata:
+  name: ${name}
+  namespace: ${namespace}
+  ownerReferences:
+    - apiVersion: batch/v1
+      kind: Job
+      name: ${name}
+      uid: ${uid}
+      blockOwnerDeletion: false
+type: Opaque
+data:
+  environment-secret: ${data}"
+if ! out="$(printf '%s\n' "${secret}" | kubectl create -n "${namespace}" -f - 2>&1)"; then
+	case "${out}" in
+	*AlreadyExists* | *"already exists"*) ;;
+	*Forbidden* | *"denied request"* | *"denied the request"*)
+		permanent "spawn-runner: refused by RBAC or admission policy"
+		;;
+	*)
+		echo "spawn-runner: kubectl failed creating secret for ${name}, retryable" >&2
+		exit 1
+		;;
+	esac
+fi
+
+echo "spawn-runner: job submitted ${name}"

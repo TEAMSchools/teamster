@@ -1,0 +1,123 @@
+# Runner egress: kube-dns, the 7 credential proxies, the GKE metadata server,
+# and the FQDN allowlist below. Policies are additive: add nothing else.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: claude-runner
+  namespace: claude-runner
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: claude-runner
+  policyTypes: [Ingress, Egress]
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: claude-proxies
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: overgrad-proxy
+      ports:
+        - port: 8080
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: claude-proxies
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: deanslist-proxy
+      ports:
+        - port: 8080
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: claude-proxies
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: directory-proxy
+      ports:
+        - port: 8080
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: claude-proxies
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: renlearn-sftp
+      ports:
+        - port: 2222
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: claude-proxies
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: illuminate-pg
+      ports:
+        - port: 6432
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: claude-proxies
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: ldap-proxy
+      ports:
+        - port: 1389
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: claude-proxies
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: ps-tunnel
+      ports:
+        - port: 1521
+    # GKE metadata server, which Workload Identity token requests go through
+    # (unverified, as in the directory-proxy policy)
+    - to:
+        - ipBlock:
+            cidr: 169.254.169.252/32
+      ports:
+        - protocol: TCP
+          port: 988
+    - to:
+        - ipBlock:
+            cidr: 169.254.169.254/32
+      ports:
+        - protocol: TCP
+          port: 80
+---
+apiVersion: networking.gke.io/v1alpha1
+kind: FQDNNetworkPolicy
+metadata:
+  name: claude-runner-egress
+  namespace: claude-runner
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: claude-runner
+  egress:
+    - matches:
+        - name: api.anthropic.com
+        - name: pypi.org
+        - name: files.pythonhosted.org
+        - name: bigquery.googleapis.com
+        - name: oauth2.googleapis.com
+        - name: sts.googleapis.com
+      ports:
+        - protocol: TCP
+          port: 443

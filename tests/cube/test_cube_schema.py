@@ -556,8 +556,8 @@ DDI_SUITE_VIEW_MEMBERS = [
     "dibels_most_recent_composite",
 ]
 
-# Each subject-picked flag on the scores cube: the column it reads from the ELA
-# and math role cubes of fct_student_subject_status_annual.
+# Each subject-matched flag on the scores cube: the column it reads from
+# fct_student_subject_status_annual through the student_subjects_annual join.
 DDI_SUITE_SUBJECT_FLAGS = {
     "is_low_25": "is_prior_year_low_25",
     "state_test_proficiency": "prior_year_state_test_proficiency",
@@ -565,43 +565,43 @@ DDI_SUITE_SUBJECT_FLAGS = {
 }
 
 
-def test_subject_flags_pick_their_role_cube_by_bucket_subject() -> None:
+def test_subject_flags_read_the_subject_matched_join() -> None:
     cubes = _cube_docs()
     scores = {d["name"]: d for d in cubes["student_assessment_scores"]["dimensions"]}
-    problems: list[str] = []
-    for member, col in DDI_SUITE_SUBJECT_FLAGS.items():
-        sql = _norm(scores.get(member, {}).get("sql"))
-        if "CASE {student_assessments.bucket_subject}" not in sql:
-            problems.append(f"{member}: does not pick by bucket_subject")
-        if "ELSE" in sql.upper().split():
-            problems.append(f"{member}: has an ELSE; other subjects must be null")
-        if f"WHEN 'Reading' THEN {{student_subjects_annual_ela.{col}}}" not in sql:
-            problems.append(f"{member}: Reading does not read the ELA role cube")
-        if f"WHEN 'Math' THEN {{student_subjects_annual_math.{col}}}" not in sql:
-            problems.append(f"{member}: Math does not read the math role cube")
+    problems = [
+        f"{member}: does not read student_subjects_annual.{col}"
+        for member, col in DDI_SUITE_SUBJECT_FLAGS.items()
+        if _norm(scores.get(member, {}).get("sql"))
+        != f"{{student_subjects_annual.{col}}}"
+    ]
     assert not problems, "\n".join(problems)
 
 
-def test_subject_role_cubes_join_on_their_discipline() -> None:
+def test_subject_status_joins_match_one_row() -> None:
     cubes = _cube_docs()
-    joins = {j["name"]: j for j in cubes["student_school_enrollments"]["joins"]}
-    for role, disc in (("ela", "ELA"), ("math", "Math")):
-        name = f"student_subjects_annual_{role}"
-        sql = _norm(joins[name]["sql"])
-        assert f"{{{name}.discipline}} = '{disc}'" in sql
-        assert joins[name]["relationship"] == "many_to_one"
+    scores = {j["name"]: j for j in cubes["student_assessment_scores"]["joins"]}
+    sql = _norm(scores["student_subjects_annual"]["sql"])
+    assert (
+        "{student_subjects_annual.bucket_subject} = "
+        "{student_assessments.bucket_subject}" in sql
+    )
+    assert scores["student_subjects_annual"]["relationship"] == "many_to_one"
+    enrollments = {j["name"]: j for j in cubes["student_school_enrollments"]["joins"]}
+    ela = _norm(enrollments["student_subjects_annual_ela"]["sql"])
+    assert "{student_subjects_annual_ela.discipline} = 'ELA'" in ela
+    for name in ("student_subjects_annual", "student_subjects_annual_ela"):
         assert (
             cubes[name]["sql_table"]
             == "kipptaf_marts.fct_student_subject_status_annual"
         )
 
 
-def test_dibels_composite_reads_the_ela_role_cube() -> None:
+def test_dibels_composite_reads_the_subject_matched_join() -> None:
     cubes = _cube_docs()
     scores = {d["name"]: d for d in cubes["student_assessment_scores"]["dimensions"]}
     sql = _norm(scores["dibels_most_recent_composite"]["sql"])
     assert "CASE {student_assessments.bucket_subject}" in sql
-    assert "{student_subjects_annual_ela.latest_dibels_composite_level}" in sql
+    assert "{student_subjects_annual.latest_dibels_composite_level}" in sql
     assert "WHEN 'Math' THEN 'No Composite Score Available'" in sql
     assert "ELSE" not in sql.upper().split()
 
@@ -788,11 +788,11 @@ TWINS.update(
             "identifier",
         ),
         **{
-            (f"student_subjects_annual_{role}", c): (
+            (cube, c): (
                 "fct_student_subject_status_annual",
                 c,
             )
-            for role in ("ela", "math")
+            for cube in ("student_subjects_annual", "student_subjects_annual_ela")
             for c in [
                 "student_subject_annual_key",
                 "student_key",
@@ -803,10 +803,13 @@ TWINS.update(
                 "bucket",
             ]
         },
-        ("student_subjects_annual_ela", "latest_dibels_composite_level"): (
-            "fct_student_subject_status_annual",
-            "latest_dibels_composite_level",
-        ),
+        **{
+            (cube, "latest_dibels_composite_level"): (
+                "fct_student_subject_status_annual",
+                "latest_dibels_composite_level",
+            )
+            for cube in ("student_subjects_annual", "student_subjects_annual_ela")
+        },
         ("courses", "is_foundations"): ("dim_courses", "is_foundations"),
         ("courses", "is_sipps"): ("dim_courses", "is_sipps"),
         ("student_attendance_enrollment_daily", "n_absent_days_rolling_90"): (

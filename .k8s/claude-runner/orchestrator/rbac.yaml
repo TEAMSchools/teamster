@@ -1,0 +1,30 @@
+# The only RBAC for the runner pilot. The spawn-runner hook creates one Job and
+# one work-order Secret per session, and reads the Job back for its uid. What
+# the Job may contain is pinned by admission-policy.yaml, not by this Role.
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: claude-orchestrator
+  namespace: claude-runner
+rules:
+  - apiGroups: [batch]
+    resources: [jobs]
+    verbs: [create, get]
+  - apiGroups: [""]
+    resources: [secrets]
+    verbs: [create]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: claude-orchestrator
+  namespace: claude-runner
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: claude-orchestrator
+subjects:
+  - kind: ServiceAccount
+    name: claude-orchestrator
+    namespace: claude-orchestrator

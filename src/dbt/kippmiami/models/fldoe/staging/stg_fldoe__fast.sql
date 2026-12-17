@@ -63,6 +63,7 @@ with
                 grade_7_fast_ela_reading_achievement_level,
                 fast_grade_8_ela_reading_achievement_level,
                 grade_8_fast_ela_reading_achievement_level,
+                grade_9_fast_ela_reading_achievement_level,
                 fast_grade_3_mathematics_achievement_level,
                 grade_3_fast_mathematics_achievement_level,
                 fast_grade_4_mathematics_achievement_level,
@@ -101,7 +102,8 @@ with
                 grade_7_fast_ela_reading_percentile_rank,
                 grade_7_fast_mathematics_percentile_rank,
                 grade_8_fast_ela_reading_percentile_rank,
-                grade_8_fast_mathematics_percentile_rank
+                grade_8_fast_mathematics_percentile_rank,
+                grade_9_fast_ela_reading_percentile_rank
             ) as percentile_rank,
 
             coalesce(
@@ -128,7 +130,8 @@ with
                 grade_7_fast_ela_reading_scale_score,
                 grade_7_fast_mathematics_scale_score,
                 grade_8_fast_ela_reading_scale_score,
-                grade_8_fast_mathematics_scale_score
+                grade_8_fast_mathematics_scale_score,
+                grade_9_fast_ela_reading_scale_score
             ) as scale_score,
 
             regexp_extract(test_reason, r'\w+\d') as administration_window,
@@ -197,11 +200,6 @@ with
                 'Invalidated',
                 'Insufficient to Score/No Response'
             )
-            /* FLDOE added Grade 9 FAST ELA Reading in 2026-27. Dagster ingests the
-            raw file, but no downstream model is ready for Grade 9, so it is held
-            here on purpose. Lifting this filter also needs the grade_9 columns
-            added to the coalesce lists above. See #5283. */
-            and assessment_grade <= 8
     )
 
 select

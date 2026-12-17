@@ -116,6 +116,11 @@ models:
           Round number parsed from test_code with a regex, so a double-digit
           round survives. Miami runs 11 rounds, and reading the last character
           would fold rounds 10 and 11 onto 0 and 1.
+      - name: is_tested
+        description:
+          True when the round runs and students are tested on the measure in it.
+      - name: code_location
+        description: Dagster code location of the row's region.
       - name: start_date
         description: >
           First day of the window, from the terms CTE. Null when no reporting

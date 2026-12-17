@@ -5,21 +5,55 @@ paths:
   - ".claude/hooks/**"
   - ".devcontainer/scripts/**"
   - ".claude/context/**"
+  - ".claude/managed/**"
+  - "scripts/install-claude-managed-settings.sh"
 ---
 
 # Editing hooks and settings
 
 Loads on the first read of a hook script, a settings file, a devcontainer
-script, or a `.claude/context/` file. Hook block list: `.claude/CLAUDE.md`.
+script, a `.claude/context/` file, or the managed settings source. Hook block
+list: `.claude/CLAUDE.md`.
+
+## Managed settings
+
+The guard hooks (`check-sensitive.sh`, `check-output.sh`), the shell-snapshot
+scrub, and every `permissions.deny` rule also live in
+`.claude/managed/managed-settings.json`. `postCreate.sh` runs
+`scripts/install-claude-managed-settings.sh` as root, which copies that file to
+`/etc/claude-code/managed-settings.json` and the two guard scripts to
+`/etc/claude-code/hooks/`. Root ownership means no session can edit or remove
+them, and no other settings file can override or remove a managed hook or deny
+rule.
+
+- A change to a guard hook, the managed file, or a deny rule reaches a codespace
+  only after a rebuild. Edit the hook in `.claude/hooks/` (source of truth) and
+  run the hook suite against it as usual.
+- `tests/test_claude_managed_settings.py` fails when a project deny rule has no
+  managed twin. Add a new deny rule to both files until `.claude/settings.json`
+  drops its copies (#6842 phase 2).
+- In the managed file, path rules are absolute (`//workspaces/teamster/...`) or
+  `**/`. A single leading `/` resolves against the settings file's own folder,
+  `/etc/claude-code/`, not the checkout.
+- Do not set `allowManagedHooksOnly`: it blocks plugin hooks and `/goal`.
+- Everything the next rebuild runs or installs as root (`.claude/managed/**`,
+  the install script, `.claude/hooks/**/*.sh`, `.devcontainer/scripts/`) is
+  Edit-denied in every checkout, worktrees included (`**/` rules), and blocked
+  from Bash by `check-sensitive.sh` Rules 1d and 2. PR review on `main` remains
+  the control on what ships.
 
 ## Modifying protected files
 
-- Hook scripts (`.claude/hooks/**/*.sh`), `.devcontainer/scripts/`, and
+- Hook scripts (`.claude/hooks/**/*.sh`), `.devcontainer/scripts/`,
+  `.claude/managed/**`, `scripts/install-claude-managed-settings.sh`, and
   `.claude/settings.json` / `.claude/settings.local.json`: draft changes,
   present to user for manual application using complete code blocks — show only
   the final replacement block, never an old+new pair (which reads like a diff
   and invites copy errors) — with a file + line number link, ordered
-  top-to-bottom, commentary separate from the edits
+  top-to-bottom, commentary separate from the edits. When the change belongs on
+  a worktree branch, link the worktree copy
+  (`.claude/worktrees/<branch>/<path>`): a link to the main-checkout path opens
+  the file the branch never sees
 - Those files must also be staged and committed manually
 - Commit message blocked by the hook: `.claude/CLAUDE.md` _Protected files_.
 

@@ -1,0 +1,133 @@
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ldap-proxy
+  namespace: claude-proxies
+  labels:
+    app.kubernetes.io/name: ldap-proxy
+    app.kubernetes.io/part-of: claude-proxies
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: ldap-proxy
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: ldap-proxy
+        app.kubernetes.io/part-of: claude-proxies
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: slapd
+          image: REPLACE_ME_REGISTRY/claude-ldap-proxy:REPLACE_ME_TAG
+          ports:
+            - containerPort: 1389
+          env:
+            - name: LDAP_HOST_IP
+              value: REPLACE_ME_LDAP_HOST_IP
+            - name: LDAP_PORT
+              # trunk-ignore(yamllint/quoted-strings): the filled-in port is an integer; Kubernetes needs a string here
+              value: "REPLACE_ME_LDAP_PORT"
+            - name: LDAP_BIND_DN
+              valueFrom:
+                secretKeyRef:
+                  name: op-claude-ldap
+                  key: bind_dn
+            - name: LDAP_BIND_PASSWORD_FILE
+              value: /etc/ldap-proxy-secret/bind_password
+          volumeMounts:
+            - name: login
+              mountPath: /etc/ldap-proxy-secret
+              readOnly: true
+            - name: ca
+              mountPath: /etc/ldap-proxy-ca
+              readOnly: true
+            - name: tmp
+              mountPath: /tmp
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          readinessProbe:
+            tcpSocket:
+              port: 1389
+      volumes:
+        - name: login
+          secret:
+            secretName: op-claude-ldap
+            defaultMode: 288 # octal 0440
+            items:
+              - key: bind_password
+                path: bind_password
+        - name: ca
+          secret:
+            secretName: op-claude-ldap
+            defaultMode: 288 # octal 0440
+            items:
+              - key: ca.crt
+                path: ca.crt
+        - name: tmp
+          emptyDir:
+            medium: Memory
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: ldap-proxy
+  namespace: claude-proxies
+spec:
+  selector:
+    app.kubernetes.io/name: ldap-proxy
+  ports:
+    - port: 1389
+      targetPort: 1389
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: ldap-proxy
+  namespace: claude-proxies
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: ldap-proxy
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: claude-runner
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: claude-runner
+      ports:
+        - port: 1389
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
+    - to:
+        - ipBlock:
+            cidr: REPLACE_ME_LDAP_HOST_IP/32
+      ports:
+        - protocol: TCP
+          port: REPLACE_ME_LDAP_PORT

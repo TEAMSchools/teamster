@@ -68,6 +68,11 @@ models:
         description: >-
           Constant within the canonical partition. Picked from the canonical
           member.
+      - name: module_type
+        data_type: string
+        description: >-
+          The canonical member's module type, the type of its module code.
+          Picked from the canonical member.
       - name: academic_year
         data_type: int64
         description: >-

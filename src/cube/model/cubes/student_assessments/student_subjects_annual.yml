@@ -1,9 +1,8 @@
 cubes:
-  # The math role of fct_student_subject_status_annual. Joined from
-  # student_school_enrollments on student, academic year and discipline =
-  # 'Math', so each stint matches at most one row. A fresh sql_table cube,
-  # not extends, per the role-cube rule.
-  - name: student_subjects_annual_math
+  # fct_student_subject_status_annual, joined once from
+  # student_assessment_scores on student, academic year and the assessment's
+  # bucket_subject, so each score matches at most one row.
+  - name: student_subjects_annual
     public: false
     sql_table: kipptaf_marts.fct_student_subject_status_annual
 
@@ -42,6 +41,29 @@ cubes:
         public: false
         meta:
           contains_pii: false
+
+      - name: bucket_subject
+        description: >-
+          Which bucket subject the row's discipline answers, Reading for ELA and
+          Math for Math.
+        sql:
+          "CASE {CUBE}.discipline WHEN 'ELA' THEN 'Reading' WHEN 'Math' THEN
+          'Math' END"
+        type: string
+        public: false
+        meta:
+          contains_pii: false
+
+      - name: latest_dibels_composite_level
+        description: >-
+          The benchmark level of the student's latest DIBELS composite in the
+          school year, as Amplify labels it. Null on Math rows and when the
+          student has no composite that year.
+        sql: latest_dibels_composite_level
+        type: string
+        public: false
+        meta:
+          contains_pii: true
 
       - name: bucket
         description: >-
