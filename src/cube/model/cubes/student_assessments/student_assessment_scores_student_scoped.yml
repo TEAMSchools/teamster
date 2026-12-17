@@ -34,6 +34,8 @@ cubes:
         type: string
         primary_key: true
         public: true
+        meta:
+          contains_pii: true
 
       - name: test_date
         description: >-
@@ -42,6 +44,8 @@ cubes:
         sql: CAST({CUBE}.test_date_key AS TIMESTAMP)
         type: time
         public: true
+        meta:
+          contains_pii: true
 
       - name: scale_score
         description: >-
@@ -50,6 +54,8 @@ cubes:
         sql: scale_score
         type: number
         public: true
+        meta:
+          contains_pii: true
 
       - name: proficiency_level
         description: >-
@@ -58,6 +64,8 @@ cubes:
         sql: proficiency_level
         type: string
         public: true
+        meta:
+          contains_pii: true
 
       - name: is_mastery
         description: >-
@@ -70,6 +78,8 @@ cubes:
         sql: is_mastery
         type: boolean
         public: true
+        meta:
+          contains_pii: true
 
     measures:
       # One combined or composite row per sitting, so counting those rows
@@ -88,6 +98,7 @@ cubes:
               'Composite')
           - sql: "{student_assessments.assessment_family} = 'college'"
         meta:
+          contains_pii: false
           ai_context: >-
             Group by category (the test family) and filter test_type to Official
             or Practice; the two never pool. Grouped by student with no date
@@ -100,6 +111,8 @@ cubes:
         sql: "{CUBE}.student_key"
         type: count_distinct
         public: true
+        meta:
+          contains_pii: false
 
       - name: highest_scale_score
         description: >-
@@ -110,6 +123,7 @@ cubes:
         type: max
         public: true
         meta:
+          contains_pii: true
           ai_context: >-
             Always group by category, academic_subject and test_type: scales
             differ by test and section, and a practice score must not stand in
@@ -130,6 +144,7 @@ cubes:
               {student_assessments.academic_subject} IN ('Combined',
               'Composite')
         meta:
+          contains_pii: true
           ai_context: >-
             Group by student and category. Grouped above the student, it returns
             the single highest superscore in the group, not an average.

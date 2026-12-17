@@ -49,6 +49,7 @@ views:
         includes:
           - name: graduation_year
             meta:
+              contains_pii: true
               ai_context: >-
                 The student's cohort as of their latest enrollment, not as of
                 the test date. A student who repeated a grade carries the later
