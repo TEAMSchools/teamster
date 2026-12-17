@@ -12,6 +12,7 @@ from cryptography.hazmat.primitives import hashes
 from dagster import SkipReason
 from dagster_shared import check
 from dagster_ssh import SSHResource as DagsterSSHResource
+from dagster_ssh.host_keys import known_hosts_name
 from paramiko import RSAKey, SFTPAttributes, SFTPClient, SSHClient, Transport
 from paramiko.ssh_exception import (
     AuthenticationException,
@@ -67,6 +68,11 @@ _NEGOTIATION_TIMEOUT_SECONDS = 45
 # against a black-holed host.
 _RETRY_DEADLINE_SECONDS = 120
 
+
+class HostKeyNotKnownError(SSHException):
+    """The host has no entry in known_hosts; add its key to the 1Password item."""
+
+
 # Deterministic `SSHException` subclasses: a config/compatibility mismatch that
 # fails identically on every attempt, so retrying only burns backoff.
 # `AuthenticationException` covers `BadAuthenticationType` and
@@ -74,6 +80,7 @@ _RETRY_DEADLINE_SECONDS = 120
 _NON_RETRYABLE_SSH_EXCEPTIONS = (
     AuthenticationException,
     BadHostKeyException,
+    HostKeyNotKnownError,
     IncompatiblePeer,
     ProxyCommandFailure,
 )
@@ -213,14 +220,9 @@ class SSHResource(DagsterSSHResource):
     key_string: str | None = Field(default=None, repr=False)
     tunnel_remote_host: str | None = None
     test: bool = False
-    # dagster-ssh checks host keys by default; no known_hosts ships in the image,
-    # so keep accepting unknown hosts until one does. TODO(#6712)
-    no_host_key_check: bool = True
-
-    def _warn_about_host_key_options(self) -> None:
-        # dagster-ssh warns on every connect under no_host_key_check, which would
-        # log on every SFTP sensor tick; #6712 tracks the risk it describes.
-        pass
+    # Mounted from the "SSH Known Hosts" 1Password item; a missing file fails the
+    # connect rather than skipping the host key check.
+    known_hosts_file: str | None = "/etc/secret-volume/known_hosts.txt"
 
     # paramiko 5.0 dropped `ssh-rsa` (SHA-1 RSA host keys) from its default
     # _preferred_keys. Set True to re-enable ssh-rsa for servers that only
@@ -250,6 +252,14 @@ class SSHResource(DagsterSSHResource):
     )
     def get_connection(self) -> SSHClient:
         _demote_paramiko_transport_errors()
+
+        # dagster-ssh rejects an unlisted host with a bare SSHException, which
+        # the retry predicate and listdir_attr_r_or_skip read as transient.
+        # shortcut: _known_host_keys is private to dagster-ssh; on an upgrade that
+        # renames it, test_unlisted_host_fails_fast_without_retry fails.
+        entry = known_hosts_name(self.remote_host, self.remote_port or 22)
+        if not self.no_host_key_check and not self._known_host_keys(entry).known:
+            raise HostKeyNotKnownError(f"{entry} is not in {self.known_hosts_file}")
 
         if not self.enable_legacy_rsa:
             return super().get_connection()

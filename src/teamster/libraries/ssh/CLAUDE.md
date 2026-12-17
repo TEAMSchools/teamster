@@ -38,12 +38,12 @@ if isinstance(files, SkipReason):
 
 ## Key Fields Added
 
-| Field                | Type          | Purpose                                                                                                                                             |
-| -------------------- | ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `tunnel_remote_host` | `str \| None` | Remote bind host for local port forwarding                                                                                                          |
-| `test`               | `bool`        | Unused by any method on this class; kept because other resource construction paths (e.g. `tests/resources/test_resource_ssh_rekey.py`) still set it |
-| `enable_legacy_rsa`  | `bool`        | Re-enable paramiko's dropped `ssh-rsa` host-key algorithm                                                                                           |
-| `no_host_key_check`  | `bool`        | Inherited field, default flipped to `True`: dagster-ssh's `False` default fails every connect, since no known_hosts ships in the image (#6712)      |
+| Field                | Type          | Purpose                                                                                                                                                                                             |
+| -------------------- | ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `tunnel_remote_host` | `str \| None` | Remote bind host for local port forwarding                                                                                                                                                          |
+| `test`               | `bool`        | Unused by any method on this class; kept because other resource construction paths (e.g. `tests/resources/test_resource_ssh_rekey.py`) still set it                                                 |
+| `enable_legacy_rsa`  | `bool`        | Re-enable paramiko's dropped `ssh-rsa` host-key algorithm                                                                                                                                           |
+| `known_hosts_file`   | `str \| None` | Inherited field, defaulted to the file mounted from the "SSH Known Hosts" 1Password item; an unlisted or changed host key fails the connect. Add a new SFTP host's key there before its sensor runs |
 
 ## Notes
 
