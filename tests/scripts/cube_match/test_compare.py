@@ -1,0 +1,122 @@
+import dataclasses
+
+# trunk-ignore(pyright/reportMissingImports): registered by conftest.py
+from cube_match import compare, dashfile
+from cube_match.warehouse import QueryResult
+
+V = "student_assessment_expectations_view"
+
+
+def _sheet(**changes):
+    base = dashfile.Sheet(
+        name="BAN 1",
+        measure="pct_aimline_meeting",
+        cube_query={
+            "measures": [f"{V}.pct_aimline_meeting"],
+            "dimensions": [f"{V}.region_name"],
+            "filters": [
+                {
+                    "member": f"{V}.academic_year",
+                    "operator": "equals",
+                    "values": ["2026"],
+                }
+            ],
+        },
+        sql=(
+            "SELECT region{dims}, AVG(x) AS value FROM kipptaf_tableau.t "
+            "WHERE academic_year = 2026 AND {where} GROUP BY region{dims}"
+        ),
+        keys=["region"],
+        decimals=1,
+        percent=True,
+        filters=[
+            dashfile.FilterMap("Grade Level", "grade_level", f"{V}.grade_level", None),
+            dashfile.FilterMap("Has IEP", "iep_status", None, None),
+        ],
+    )
+    return dataclasses.replace(base, **changes)
+
+
+def _result(*rows):
+    names = ["region", "in_dash", "in_cube", "dash_value", "cube_value"]
+    return QueryResult([dict(zip(names, r, strict=True)) for r in rows], 0, 0.0)
+
+
+def test_percent_sheet_compares_on_display_scale():
+    sql = compare.cell_sql(_sheet(), "SELECT 1", compare.cube_columns(_sheet()))
+    assert "ROUND(d.value * 100, 1)" in sql
+    assert "ROUND(c.value * 100, 1)" in sql
+    cells = compare.cells(_result(("Camden", True, True, 22.5, 22.5)), ["region"])
+    assert cells[0].status == "match"
+
+
+def test_both_blank_is_a_match():
+    cells = compare.cells(_result(("Camden", True, True, None, None)), ["region"])
+    assert cells[0].status == "match"
+
+
+def test_blank_dashboard_row_missing_from_cube_is_a_match():
+    cells = compare.cells(_result(("Camden", True, False, None, None)), ["region"])
+    assert cells[0].status == "match"
+
+
+def test_zero_vs_blank_has_its_own_status():
+    cells = compare.cells(
+        _result(("Camden", True, True, None, 0.0), ("Miami", False, True, None, 0.0)),
+        ["region"],
+    )
+    assert [c.status for c in cells] == ["zero_vs_blank", "zero_vs_blank"]
+
+
+def test_differ_and_one_sided_statuses():
+    cells = compare.cells(
+        _result(
+            ("Camden", True, True, 22.5, 23.0),
+            ("Newark", True, False, 10.0, None),
+            ("Paterson", False, True, None, 5.0),
+        ),
+        ["region"],
+    )
+    assert [c.status for c in cells] == ["differ", "dashboard_only", "cube_only"]
+
+
+def test_keys_are_trimmed_in_the_join():
+    sql = compare.cell_sql(_sheet(), "SELECT 1", compare.cube_columns(_sheet()))
+    assert "TRIM(CAST(d.region AS STRING))" in sql
+    assert f"TRIM(CAST(c.region AS STRING))" in sql
+
+
+def test_no_cube_reserved_word_as_a_name():
+    sql = compare.cell_sql(_sheet(), "SELECT 1", compare.cube_columns(_sheet()))
+    assert " cube " not in sql.lower().replace("cube_side", "")
+
+
+def test_no_rows_on_one_side_is_reported_not_raised():
+    cells = compare.cells(_result(("Camden", True, False, 1.0, None)), ["region"])
+    summary = compare.summary(cells)
+    assert summary["no_cube_rows"] == 1
+    assert compare.summary([])["no_dashboard_rows"] == 1
+
+
+def test_group_by_adds_filter_column_to_both_sides():
+    grade = _sheet().filters[0]
+    query = compare.cube_query(_sheet(), group_by=[grade])
+    assert f"{V}.grade_level" in query["dimensions"]
+    cols = compare.cube_columns(_sheet(), group_by=[grade])
+    assert cols["grade_level"] == f"{V}__grade_level"
+    sql = compare.cell_sql(_sheet(), "SELECT 1", cols, group_by=[grade])
+    assert "SELECT region, grade_level, AVG(x)" in sql
+    assert "TRIM(CAST(d.grade_level AS STRING))" in sql
+
+
+def test_filter_values_reach_both_sides():
+    grade = _sheet().filters[0]
+    query = compare.cube_query(_sheet(), values={"Grade Level": [3, 4]})
+    assert {
+        "member": f"{V}.grade_level",
+        "operator": "equals",
+        "values": ["3", "4"],
+    } in (query["filters"])
+    where = compare.dash_where(_sheet(), {"Grade Level": [3, 4]})
+    assert where == "CAST(grade_level AS STRING) IN ('3', '4')"
+    assert grade.member  # mapped filters only
