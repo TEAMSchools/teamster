@@ -1,4 +1,6 @@
-with recursive
+{% set max_depth = 20 %}
+
+with
     -- Current-slice reporting edges. The period-intersection edge derivation
     -- lives once in dim_staff_reporting_periods (all history, already filtered to
     -- primary-position, non-null staff_key); here we take the period covering
@@ -38,37 +40,48 @@ with recursive
         }}
     ),
 
-    closure as (
-        select manager_staff_key, reportee_staff_key, 1 as depth,
-        from edges
-
-        union all
-
-        select c.manager_staff_key, e.reportee_staff_key, c.depth + 1 as depth,
-        from closure as c
-        inner join edges as e on c.reportee_staff_key = e.manager_staff_key
-        where c.depth < 20
-    ),
-
-    all_staff as (
-        select reportee_staff_key as staff_key,
-        from edges
-        union distinct
-        select manager_staff_key as staff_key,
+    edges_array as (
+        select array_agg(struct(reportee_staff_key, manager_staff_key)) as edges,
         from edges
     ),
 
-    combined as (
-        select manager_staff_key, reportee_staff_key, depth,
-        from closure
-
-        union all
-
-        select
-            staff_key as manager_staff_key, staff_key as reportee_staff_key, 0 as depth,
-        from all_staff
+    -- Walk up to max_depth levels by joining the edge array to itself once per
+    -- level, instead of WITH RECURSIVE, which re-reads the edges on every pass.
+    -- Each e<n> is the edge n levels above e0's reportee. Depth 0 self-pairs
+    -- come from both ends of every edge. The walk relies on edges holding 1
+    -- manager per reportee; without that, each level multiplies the rows.
+    walks as (
+        select w.manager_staff_key, w.reportee_staff_key, w.depth,
+        from edges_array as ea
+        cross join unnest(ea.edges) as e0
+        {% for i in range(1, max_depth) -%}
+            left join
+                unnest(ea.edges) as e{{ i }}
+                on e{{ i - 1 }}.manager_staff_key = e{{ i }}.reportee_staff_key
+        {% endfor -%}
+        cross join
+            unnest(
+                [
+                    struct(
+                        e0.reportee_staff_key as manager_staff_key,
+                        e0.reportee_staff_key as reportee_staff_key,
+                        0 as depth
+                    ),
+                    struct(e0.manager_staff_key, e0.manager_staff_key, 0),
+                    struct(e0.manager_staff_key, e0.reportee_staff_key, 1)
+                    {%- for i in range(1, max_depth) %}
+                        ,
+                        struct(
+                            e{{ i }}.manager_staff_key,
+                            e0.reportee_staff_key,
+                            {{ i + 1 }}
+                        )
+                    {%- endfor %}
+                ]
+            ) as w
+        where w.manager_staff_key is not null
     )
 
 select manager_staff_key, reportee_staff_key, min(depth) as depth,
-from combined
+from walks
 group by manager_staff_key, reportee_staff_key

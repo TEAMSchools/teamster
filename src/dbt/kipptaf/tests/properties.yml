@@ -1536,7 +1536,6 @@ data_tests:
       any date.
     config:
       severity: error
-
   - name: int_assessments__state_scores__test_band_differs_from_school
     description: >-
       Lists New Jersey state scores whose test band (ES, MS or HS) differs from
@@ -1552,3 +1551,11 @@ data_tests:
         dagster:
           ref:
             name: int_assessments__state_scores
+  - name: dim_staff_reporting_chain__no_reporting_loop
+    description: >-
+      Fails when 2 staff each sit above the other in the reporting chain, which
+      means the current reporting relationships contain a loop. Cube's
+      reporting_chain scope would let each of them see the other's downline. Fix
+      the reporting relationships in ADP.
+    config:
+      severity: error

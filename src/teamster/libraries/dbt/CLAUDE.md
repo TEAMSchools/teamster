@@ -34,6 +34,10 @@ the pass. dagster-dbt re-joins any `--select` values into one argv string, so
 splitting them does not dodge Linux's 128 KiB per-argument cap; a selection over
 `MAX_RETRY_SELECTION_BYTES` skips the retry.
 
+A run tagged `teamster/dbt_full_refresh: true` (`FULL_REFRESH_TAG`) adds
+`--full-refresh` to both builds. Automation never sets it; it exists for
+table→view conversions (`.claude/rules/dbt-models.md`).
+
 Column schema comes from the `dagster` dbt package's `log_column_level_metadata`
 post-hook in each kipp\* `dbt_project.yml`, which `stream()` reads.
 `fetch_column_metadata()` and `fetch_row_counts()` do nothing on dbt v2.
