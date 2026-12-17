@@ -83,6 +83,8 @@ class Sheet:
         student_column: The student column of `rows_sql`.
         cube_rows_query: The Cube query for the same rows.
         student_member: The Cube member holding the student.
+        export_names: The Tableau export's column header for each key and for
+            `value`, for setup's check of `sql` against the export.
         skip: Why the sheet is left out; set only on a skipped sheet.
     """
 
@@ -99,6 +101,7 @@ class Sheet:
     student_column: str = ""
     cube_rows_query: dict = field(default_factory=dict)
     student_member: str = ""
+    export_names: dict[str, str] = field(default_factory=dict)
     skip: str | None = None
 
     @classmethod

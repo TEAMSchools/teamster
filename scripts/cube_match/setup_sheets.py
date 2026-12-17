@@ -1,0 +1,121 @@
+"""Setup: check each sheet's SQL against what Tableau publishes.
+
+One copy of the workbook, with the sheets unhidden, goes to `TEMP-CB`. Each
+sheet is exported in its default state and with a few non-default filter
+values, and its SQL must reproduce every export at the sheet's decimals. That
+catches Tableau calculations that ignore a filter on purpose (FIXED
+level-of-detail), which a plain WHERE clause would get wrong. A mismatch here
+is a mapping problem in the sheet's SQL, not a Cube finding.
+"""
+
+from __future__ import annotations
+
+import random
+from dataclasses import dataclass, field
+from decimal import ROUND_HALF_UP, Decimal
+
+from .compare import dash_where, fill
+from .dashfile import Dashboard, Sheet
+from .tableau import SessionEnded
+
+
+@dataclass
+class SheetSetup:
+    """How one sheet's SQL compared with its exports.
+
+    Attributes:
+        sheet: The sheet.
+        exports: Exports compared.
+        matched: Whether every export was reproduced.
+        mismatches: Each export that was not, in plain words.
+    """
+
+    sheet: str
+    exports: int = 0
+    matched: bool = False
+    mismatches: list[str] = field(default_factory=list)
+
+
+def parse_number(text: str | None) -> float | None:
+    """Read an exported number, ignoring `%` signs and thousands commas."""
+    if text is None or not str(text).strip():
+        return None
+    return float(str(text).replace("%", "").replace(",", "").strip())
+
+
+def _round(value: float | None, decimals: int) -> float | None:
+    if value is None:
+        return None
+    quantum = Decimal(1).scaleb(-decimals)
+    return float(Decimal(str(value)).quantize(quantum, rounding=ROUND_HALF_UP))
+
+
+def _from_export(sheet: Sheet, rows: list[dict]) -> dict[tuple, float | None]:
+    names = sheet.export_names
+    out = {}
+    for r in rows:
+        key = tuple(str(r.get(names.get(k, k)) or "").strip() for k in sheet.keys)
+        text = r.get(names.get("value", "value"))
+        value = parse_number(text)
+        if value is not None and sheet.percent and "%" not in str(text):
+            value *= 100
+        out[key] = _round(value, sheet.decimals)
+    return out
+
+
+def _from_sql(sheet: Sheet, rows: list[dict]) -> dict[tuple, float | None]:
+    scale = 100 if sheet.percent else 1
+    return {
+        tuple(str(r.get(k) or "").strip() for k in sheet.keys): _round(
+            None if r.get("value") is None else float(r["value"]) * scale,
+            sheet.decimals,
+        )
+        for r in rows
+    }
+
+
+def _candidates(sheet: Sheet, wh, rng: random.Random, extra: int) -> list[dict]:
+    pairs = []
+    for f in sheet.filters:
+        if not (f.member and f.column):
+            continue
+        sql = f"SELECT DISTINCT {f.column} AS v FROM ({fill(sheet, group_by=[f])}) LIMIT 50"
+        for row in wh.run(sql).rows:
+            value = row["v"]
+            if value is not None and (not f.values or value not in f.values):
+                pairs.append({f.caption: str(value)})
+    rng.shuffle(pairs)
+    return pairs[:extra]
+
+
+def setup(
+    d: Dashboard, tbl, wh, extra: int = 3, seed: int | None = None
+) -> list[SheetSetup]:
+    """Publish one copy, export each sheet, and check each sheet's SQL reproduces it."""
+    live = [s for s in d.sheets if not s.skip]
+    copy = tbl.publish_copy(d.workbook, [s.name for s in live])
+    rng = random.Random(seed)
+    out = []
+    for sheet in live:
+        result = SheetSetup(sheet.name)
+        try:
+            for filters in [{}, *_candidates(sheet, wh, rng, extra)]:
+                exported = _from_export(sheet, tbl.export(copy, sheet.name, filters))
+                where = dash_where(sheet, {k: [v] for k, v in filters.items()})
+                computed = _from_sql(sheet, wh.run(fill(sheet, where)).rows)
+                result.exports += 1
+                differing = sum(
+                    1
+                    for k in set(exported) | set(computed)
+                    if exported.get(k) != computed.get(k)
+                )
+                if differing:
+                    label = (
+                        ", ".join(f"{k}={v}" for k, v in filters.items()) or "default"
+                    )
+                    result.mismatches.append(f"{label}: {differing} cells differ")
+            result.matched = not result.mismatches
+        except SessionEnded as exc:
+            result.mismatches = [f"not set up: {exc}"]
+        out.append(result)
+    return out

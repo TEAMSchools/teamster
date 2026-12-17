@@ -1,0 +1,96 @@
+# trunk-ignore(pyright/reportMissingImports): registered by conftest.py
+from cube_match import dashfile, setup_sheets
+from cube_match.tableau import SessionEnded
+from cube_match.warehouse import QueryResult
+
+
+def _sheet(name="BAN 1"):
+    return dashfile.Sheet(
+        name=name,
+        measure="pct",
+        cube_query={"measures": ["v.pct"], "dimensions": ["v.region_name"]},
+        sql="SELECT region{dims}, AVG(x) AS value FROM t WHERE {where} GROUP BY region{dims}",
+        keys=["region"],
+        decimals=1,
+        percent=True,
+        filters=[
+            dashfile.FilterMap("Grade Level", "grade_level", "v.grade_level", None)
+        ],
+        export_names={"region": "Region", "value": "Rate"},
+    )
+
+
+def _dashboard(sheets):
+    return dashfile.Dashboard(
+        key="lit",
+        workbook="wb",
+        views=["v"],
+        owner_role="Teaching & Learning",
+        asana_task="1",
+        sheets=sheets,
+    )
+
+
+class FakeTableau:
+    def __init__(self, end_session=False, filtered_rate="30.0%"):
+        self.copies = []
+        self.exports = []
+        self.end_session = end_session
+        self.filtered_rate = filtered_rate
+
+    def publish_copy(self, workbook, sheets):
+        self.copies.append((workbook, list(sheets)))
+        return "copy-1"
+
+    def export(self, copy, sheet, filters):
+        if self.end_session:
+            raise SessionEnded("Tableau ended the session again")
+        self.exports.append((sheet, dict(filters)))
+        rate = self.filtered_rate if filters else "22.5%"
+        return [{"Region": "Camden", "Rate": rate}]
+
+
+class FakeWarehouse:
+    def run(self, sql):
+        if "SELECT DISTINCT" in sql:
+            return QueryResult([{"v": "3"}, {"v": "4"}], 0, 0.0)
+        value = 0.3 if "grade_level" in sql and "IN (" in sql else 0.225
+        return QueryResult([{"region": "Camden", "value": value}], 0, 0.0)
+
+
+def test_one_copy_published_for_all_sheets():
+    tbl = FakeTableau()
+    setup_sheets.setup(
+        _dashboard([_sheet("A"), _sheet("B")]), tbl, FakeWarehouse(), seed=1
+    )
+    assert tbl.copies == [("wb", ["A", "B"])]
+
+
+def test_default_and_filtered_exports_match():
+    tbl = FakeTableau()
+    out = setup_sheets.setup(_dashboard([_sheet()]), tbl, FakeWarehouse(), seed=1)
+    assert out[0].matched is True
+    assert out[0].exports == 3
+    assert {"Grade Level": "3"} in [f for _, f in tbl.exports]
+
+
+def test_fixed_lod_style_mismatch_is_reported_on_that_filter_value():
+    tbl = FakeTableau(filtered_rate="22.5%")
+    out = setup_sheets.setup(_dashboard([_sheet()]), tbl, FakeWarehouse(), seed=1)
+    assert out[0].matched is False
+    assert any("Grade Level=3" in m for m in out[0].mismatches)
+    assert not any(m.startswith("default") for m in out[0].mismatches)
+
+
+def test_session_end_marks_sheet_not_set_up():
+    out = setup_sheets.setup(
+        _dashboard([_sheet()]), FakeTableau(end_session=True), FakeWarehouse(), seed=1
+    )
+    assert out[0].matched is False
+    assert out[0].mismatches[0].startswith("not set up")
+
+
+def test_export_values_parse_percent_and_commas():
+    assert setup_sheets.parse_number("22.5%") == 22.5
+    assert setup_sheets.parse_number("1,234") == 1234.0
+    assert setup_sheets.parse_number("") is None
