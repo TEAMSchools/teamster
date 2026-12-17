@@ -4,10 +4,10 @@ cubes:
     sql_table: kipptaf_marts.dim_assessment_goals
 
     # The goals dim's DIBELS Benchmark rows, read on their own rather than
-    # through a score. Only DIBELS rows carry location_key, so the goals view's
-    # abbreviation filter drops the state-test and internal rows, and its
-    # test_type filter drops the PM rows, whose counts are all null. regions
-    # is reached through locations only.
+    # through a score. Only DIBELS Benchmark rows carry location_key, so the
+    # goals view's abbreviation filter drops every other row; its test_type
+    # filter also drops the Progress Monitoring rows. regions is reached
+    # through locations only.
     joins:
       - name: student_assessment_administrations
         sql: >

@@ -10,9 +10,10 @@ models:
       number of students needed At or Above Benchmark. DIBELS Progress
       Monitoring rows are 1 row per region, academic year, grade level, round
       and measure, carrying the region's word goals for that round, with no
-      school. A region's goal repeats on every school row in the region, so take
-      its max, never its sum, across schools. "Goal", not "target": Ed-Fi's
-      AssessmentTarget is a sub-skill or standard being measured.
+      school. On internal assessment and DIBELS Benchmark rows, a region's goal
+      repeats on every school row in the region, so take its max, never its sum,
+      across schools. "Goal", not "target": Ed-Fi's AssessmentTarget is a
+      sub-skill or standard being measured.
     config:
       materialized: table
       meta:
