@@ -1,0 +1,33 @@
+models:
+  - name: int_students__school_year_rollup
+    description: >-
+      One row per school, region and academic year, with the school's first and
+      last in-session day. A school with no in-session day in a year has no row.
+      Pass these bounds to the enrolled-window macros in
+      macros/enrollment_windows.sql to clamp an enrollment stint to its school's
+      in-session year.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns:
+              - schoolid
+              - _dbt_source_project
+              - academic_year
+          config:
+            severity: error
+    columns:
+      - name: schoolid
+        data_type: int64
+        description: The network school number.
+      - name: _dbt_source_project
+        data_type: string
+        description: District code location derived from _dbt_source_relation.
+      - name: academic_year
+        data_type: int64
+        description: The academic year, by its start year.
+      - name: school_first_in_session_date
+        data_type: date
+        description: The school's first in-session day of the academic year.
+      - name: school_last_in_session_date
+        data_type: date
+        description: The school's last in-session day of the academic year.

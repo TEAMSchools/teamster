@@ -1,21 +1,37 @@
 with
     stints as (
         select
-            student_number,
-            _dbt_source_project,
-            region,
-            academic_year,
-            entrydate,
-            schoolid,
-            grade_level,
-            enrolled_window_start_date,
-            enrolled_window_end_date,
-            school_last_in_session_date,
+            es.student_number,
+            es._dbt_source_project,
+            es.region,
+            es.academic_year,
+            es.entrydate,
+            es.schoolid,
+            es.grade_level,
+
+            syr.school_last_in_session_date,
+
+            {{
+                enrolled_window_start_date(
+                    "es.entrydate", "syr.school_first_in_session_date"
+                )
+            }} as enrolled_window_start_date,
+
+            {{
+                enrolled_window_end_date(
+                    "es.last_enrolled_date", "syr.school_last_in_session_date"
+                )
+            }} as enrolled_window_end_date,
 
             -- a stint that ends before it starts never attended
-            coalesce(last_enrolled_date >= entrydate, true) as is_attended,
-        from {{ ref("int_students__enrollment_stints") }}
-        where entrydate is not null
+            coalesce(es.last_enrolled_date >= es.entrydate, true) as is_attended,
+        from {{ ref("int_students__enrollment_stints") }} as es
+        left join
+            {{ ref("int_students__school_year_rollup") }} as syr
+            on es.schoolid = syr.schoolid
+            and es._dbt_source_project = syr._dbt_source_project
+            and es.academic_year = syr.academic_year
+        where es.entrydate is not null
     ),
 
     stint_bounds as (
@@ -52,9 +68,8 @@ with
         where date_key <= current_date('{{ var("local_timezone") }}')
     ),
 
-    -- the enrolled window comes from int_students__enrollment_stints, which
-    -- also derives has_enrolled_day from it; a stint whose school has no
-    -- calendar has a null window and joins no days below
+    -- a stint whose school has no calendar has a null window and joins no days
+    -- below
     stint_ends as (
         select
             student_number,

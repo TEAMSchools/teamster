@@ -119,6 +119,8 @@ with
 
             ss.florida_education_identifier as fleid,
 
+            syr.school_last_in_session_date,
+
             -- the address state: Focus's for Miami, the student spine's elsewhere
             if(es.region = 'Miami', sa.state, ss.state) as address_state,
 
@@ -134,6 +136,35 @@ with
                 nji.is_graduation_iep_exempt_math,
                 null
             ) as is_graduation_iep_exempt_math,
+
+            {{
+                enrolled_window_start_date(
+                    "es.entrydate", "syr.school_first_in_session_date"
+                )
+            }} as enrolled_window_start_date,
+
+            {{
+                enrolled_window_end_date(
+                    "es.last_enrolled_date", "syr.school_last_in_session_date"
+                )
+            }} as enrolled_window_end_date,
+
+            {{
+                has_enrolled_day(
+                    "es.entrydate",
+                    "es.last_enrolled_date",
+                    "syr.school_first_in_session_date",
+                    "syr.school_last_in_session_date",
+                )
+            }} as has_enrolled_day,
+
+            -- Miami has no studentid, so it never matches and stays false
+            if(
+                current_date('{{ var("local_timezone") }}')
+                between tut.enter_date and tut.exit_date,
+                true,
+                false
+            ) as is_tutoring,
         from {{ ref("int_students__enrollment_stints") }} as es
         left join
             stint_attributes as sa
@@ -151,6 +182,18 @@ with
             {{ ref("stg_powerschool__s_nj_stu_x") }} as nji
             on ss.dcid = nji.studentsdcid
             and ss._dbt_source_project = nji._dbt_source_project
+        left join
+            {{ ref("int_students__school_year_rollup") }} as syr
+            on es.schoolid = syr.schoolid
+            and es._dbt_source_project = syr._dbt_source_project
+            and es.academic_year = syr.academic_year
+        left join
+            {{ ref("int_students__program_enrollments") }} as tut
+            on es.studentid = tut.studentid
+            and es.academic_year = tut.academic_year
+            and es._dbt_source_project = tut._dbt_source_project
+            and tut.specprog_name = 'Tutoring'
+            and tut.rn_student_program_year_desc = 1
     ),
 
     student_enrollments as (
