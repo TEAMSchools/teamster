@@ -164,3 +164,40 @@ test("planReconcile assigns open tasks that have no assignee", () => {
     ["g20"],
   );
 });
+
+test("planReconcile nests open sub-issue tasks that have no parent", () => {
+  const now = new Date("2026-12-17T00:00:00Z");
+  const item = (number) => ({
+    number,
+    html_url: `${repo}/issues/${number}`,
+    title: `t${number}`,
+    state: "open",
+    login: "cbini",
+    created_at: "2026-01-01T00:00:00Z",
+    is_pr: false,
+    draft: false,
+  });
+  const task = (n, extra) => ({
+    gid: `g${n}`,
+    name: `#${n} | t`,
+    notes: `${repo}/issues/${n}\ncbini`,
+    assignee: { gid: "1" },
+    parent: null,
+    ...extra,
+  });
+  const plan = planReconcile({
+    tasks: [task(29), task(30), task(31, { parent: { gid: "x" } }), task(32)],
+    items: [item(28), item(29), item(30), item(31), item(32)],
+    parents: new Map([
+      [30, 29],
+      [31, 29],
+      [32, 28],
+    ]),
+    now,
+    windowDays: 30,
+  });
+  assert.deepEqual(
+    plan.nest.map(({ task, parent }) => [task.gid, parent.gid]),
+    [["g30", "g29"]],
+  );
+});
