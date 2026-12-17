@@ -55,8 +55,11 @@ Claude writes these files and never applies them. Every `kubectl`, `gcloud`,
   `origin` remote.
 - Both images are linux-amd64 only, so both pods select
   `kubernetes.io/arch: amd64`.
-- `--push-outcome-on-release` is off: it needs direct `github.com` egress, and
-  the runner's egress has no git host.
+- `--push-outcome-on-release` is off: it needs direct `github.com` egress and a
+  GitHub credential in the pod. A released session's workspace is deleted, so
+  `runner/stop-hook-nudge.sh` (the docs' reference Stop hook, seeded through
+  `~/.claude`) tells the session to commit and push through the git proxy after
+  each turn. Uncommitted work at release is still lost.
 
 ## Invariants
 

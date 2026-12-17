@@ -18,5 +18,7 @@
 !src/dbt/*/packages.yml
 !src/dbt/*/package-lock.yml
 
-# wrapper
+# wrapper and Stop hook
 !.k8s/claude-runner/runner/session-wrapper.sh
+!.k8s/claude-runner/runner/stop-hook.json
+!.k8s/claude-runner/runner/stop-hook-nudge.sh
