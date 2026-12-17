@@ -66,7 +66,8 @@ i-Ready crosswalk Google Sheet (`stg_google_sheets__iready__crosswalk`).
 One row per student, academic year, subject, window and reporting category.
 
 - The population is Miami students in grade 3 and up (FAST starts at grade 3),
-  on their enrollment for the year (`rn_year = 1`).
+  on their enrollment for the year (`rn_year = 1`). Grade 9 has FAST ELA scores
+  only; see _Known caveats_ for grade 9 Math.
 - Two years are kept: the current academic year (`current_academic_year`) and
   the one before it. Last year's rows let the workbook set a group, such as a
   grade or school, beside the same group last year. That compares groups, not
@@ -180,6 +181,3 @@ None of these changes the model's shape; each could change a definition.
    every grade's PM3 scores have loaded?
 7. Grade 8 Math: most students do not take FAST Math. Should Algebra 1 scores
    count for them?
-8. Grade 9 at Miami Tech has no FAST scores this year in either subject, though
-   FAST ELA runs through grade 10. Are the scores missing from the file, or
-   should these students be left off the dashboard?
