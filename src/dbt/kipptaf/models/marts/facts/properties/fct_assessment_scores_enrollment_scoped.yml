@@ -482,14 +482,25 @@ models:
           meta:
             contains_pii: true
 
-      - name: test_grade_range
+      - name: test_school_level
         data_type: string
         description: >-
-          Whether a state test is a high school test (HS) or a grades 3-8 test
-          (3-8). HS for ALG02, GEO01, MATGP, ELA09, ELA10, ELA11, ELAGP and
-          SCI11, and for ALG01 taken in grade 9 or higher; 3-8 for every other
-          state test. The grade is the one on the state score file. Null for
-          every other source.
+          The school level of the state test taken: ES for grade 3 and 4 tests,
+          HS for high school tests (ALG02, GEO01, MATGP, ELA09, ELA10, ELA11,
+          ELAGP and SCI11, and ALG01 taken in grade 9 or higher), MS for every
+          other state test. Set by the test, not by the student's school. Null
+          for every other source.
+        config:
+          meta:
+            contains_pii: true
+
+      - name: student_growth_percentile
+        data_type: int64
+        description: >-
+          The student's growth percentile on the state test, from the state
+          score file. Filled on New Jersey rows from spring 2026; null on
+          earlier New Jersey rows, on Florida state rows, and for every other
+          source.
         config:
           meta:
             contains_pii: true
@@ -569,7 +580,8 @@ unit_tests:
               cast(null as string) as illuminate_subject_area,
               cast(null as string) as race_ethnicity,
               cast(null as string) as mastery_level,
-              cast(null as string) as test_grade_range,
+              cast(null as string) as test_school_level,
+              cast(null as int64) as student_growth_percentile,
               cast(null as numeric) as scale_score,
               cast(null as bool) as is_proficient,
               cast(null as bool) as is_multilingual_learner,

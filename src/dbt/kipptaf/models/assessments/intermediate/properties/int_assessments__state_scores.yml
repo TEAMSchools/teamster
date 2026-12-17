@@ -248,6 +248,24 @@ models:
           never at level 1; Below at every lower level and when the file marks
           no proficiency. NJGPA has no Approaching level, so its level 1 is
           Below. Null when the score has no performance level.
+      - name: student_growth_percentile
+        data_type: int64
+        description: >-
+          The student's growth percentile on the state test, as the state file
+          reports it. Filled on New Jersey rows from the spring 2026 file on;
+          null on earlier New Jersey rows and on Florida rows.
+        config:
+          meta:
+            contains_pii: true
+      - name: test_school_level
+        data_type: string
+        description: >-
+          The school level of the state test taken: ES for grade 3 and 4 tests,
+          HS where test_grade_range is HS, MS for every other state test. Banded
+          by the test, not by the student's school.
+        config:
+          meta:
+            contains_pii: true
       - name: test_grade_range
         data_type: string
         description: >-
@@ -511,7 +529,9 @@ unit_tests:
     description: >-
       The high school test codes are HS at any grade. Algebra I is HS only when
       the state file's grade is 9 or higher, and 3-8 when that grade is missing.
-      Every other code is 3-8.
+      Every other code is 3-8. test_school_level is ES for a grade 3 or 4 test
+      (even when the student sits in a later grade), HS where test_grade_range
+      is HS, and MS otherwise.
     model: int_assessments__state_scores
     given:
       - input: ref("int_assessments__state_nj_scores")
@@ -527,6 +547,7 @@ unit_tests:
             grade_level_when_assessed: 9
           - state_student_id: nj4
             module_code: ELA08
+            test_grade: 8
             grade_level_when_assessed: 8
           - state_student_id: nj5
             module_code: MATGP
@@ -534,6 +555,18 @@ unit_tests:
           - state_student_id: nj6
             module_code: ALG01
             grade_level_when_assessed: null
+          - state_student_id: nj7
+            module_code: ELA03
+            test_grade: 3
+            grade_level_when_assessed: 3
+          - state_student_id: nj8
+            module_code: MAT04
+            test_grade: 4
+            grade_level_when_assessed: 5
+          - state_student_id: nj9
+            module_code: SCI05
+            test_grade: 5
+            grade_level_when_assessed: 5
       - input: ref("int_fldoe__all_assessments")
         rows:
           - student_id: fl1
@@ -545,40 +578,67 @@ unit_tests:
           - student_id: fl3
             test_code: SOC08
             grade_level: 7
+          - student_id: fl4
+            test_code: ELA03
+            grade_level: 3
       - input: ref("stg_google_sheets__assessments__vendor_subject_crosswalk")
         rows: []
     expect:
       rows:
         - state_student_id: nj1
           test_grade_range: 3-8
+          test_school_level: MS
         - state_student_id: nj2
           test_grade_range: HS
+          test_school_level: HS
         - state_student_id: nj3
           test_grade_range: HS
+          test_school_level: HS
         - state_student_id: nj4
           test_grade_range: 3-8
+          test_school_level: MS
         - state_student_id: nj5
           test_grade_range: HS
+          test_school_level: HS
         - state_student_id: nj6
           test_grade_range: 3-8
+          test_school_level: MS
         - state_student_id: fl1
           test_grade_range: 3-8
+          test_school_level: MS
         - state_student_id: fl2
           test_grade_range: HS
+          test_school_level: HS
         - state_student_id: fl3
           test_grade_range: 3-8
+          test_school_level: MS
+        - state_student_id: nj7
+          test_grade_range: 3-8
+          test_school_level: ES
+        - state_student_id: nj8
+          test_grade_range: 3-8
+          test_school_level: ES
+        - state_student_id: nj9
+          test_grade_range: 3-8
+          test_school_level: MS
+        - state_student_id: fl4
+          test_grade_range: 3-8
+          test_school_level: ES
   - name: int_assessments__state_scores__is_iep
     description: >-
       Has IEP is true and any other New Jersey status is false. Florida rows,
-      whose file has no IEP status, are null.
+      whose file has no IEP status, are null. The growth percentile passes
+      through unchanged on New Jersey rows and is null on Florida rows.
     model: int_assessments__state_scores
     given:
       - input: ref("int_assessments__state_nj_scores")
         rows:
           - state_student_id: nj1
             iep_status: Has IEP
+            student_growth_percentile: 61
           - state_student_id: nj2
             iep_status: No IEP
+            student_growth_percentile: null
       - input: ref("int_fldoe__all_assessments")
         rows:
           - student_id: fl1
@@ -588,7 +648,10 @@ unit_tests:
       rows:
         - state_student_id: nj1
           is_iep: true
+          student_growth_percentile: 61
         - state_student_id: nj2
           is_iep: false
+          student_growth_percentile: null
         - state_student_id: fl1
           is_iep: null
+          student_growth_percentile: null

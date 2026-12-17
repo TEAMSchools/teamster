@@ -39,6 +39,7 @@ with
             aligned_ml_status,
             aligned_aggregate_ethnicity,
             aligned_iep_status,
+            student_growth_percentile,
 
             'state_nj' as score_source,
             'pearson' as crosswalk_source_system,
@@ -88,10 +89,39 @@ with
             cast(null as string) as aligned_ml_status,
             cast(null as string) as aligned_aggregate_ethnicity,
             cast(null as string) as aligned_iep_status,
+            cast(null as int64) as student_growth_percentile,
 
             'state_fl' as score_source,
             'fldoe' as crosswalk_source_system,
         from {{ ref("int_fldoe__all_assessments") }}
+    ),
+
+    banded as (
+        select
+            *,
+
+            case
+                -- high school state test codes
+                when
+                    module_code in (
+                        'ALG02',
+                        'GEO01',
+                        'MATGP',
+                        'ELA09',
+                        'ELA10',
+                        'ELA11',
+                        'ELAGP',
+                        'SCI11'
+                    )
+                then 'HS'
+                -- Algebra I is a high school test from grade 9
+                when
+                    module_code = 'ALG01'
+                    and coalesce(grade_level_when_assessed, test_grade) >= 9
+                then 'HS'
+                else '3-8'
+            end as test_grade_range,
+        from unioned
     )
 
 select
@@ -134,6 +164,8 @@ select
     u.aligned_ml_status,
     u.aligned_aggregate_ethnicity,
     u.aligned_iep_status,
+    u.student_growth_percentile,
+    u.test_grade_range,
     u.crosswalk_source_system as source_system,
 
     coalesce(x.illuminate_subject_area, u.raw_subject) as illuminate_subject_area,
@@ -183,18 +215,14 @@ select
     end as mastery_level,
 
     case
-        -- high school state test codes
-        when
-            u.module_code
-            in ('ALG02', 'GEO01', 'MATGP', 'ELA09', 'ELA10', 'ELA11', 'ELAGP', 'SCI11')
+        when u.test_grade_range = 'HS'
         then 'HS'
-        when
-            u.module_code = 'ALG01'
-            and coalesce(u.grade_level_when_assessed, u.test_grade) >= 9
-        then 'HS'
-        else '3-8'
-    end as test_grade_range,
-from unioned as u
+        -- NJDOE reports grade 3 and 4 tests as elementary
+        when u.test_grade in (3, 4)
+        then 'ES'
+        else 'MS'
+    end as test_school_level,
+from banded as u
 left join
     {{ ref("stg_google_sheets__assessments__vendor_subject_crosswalk") }} as x
     on u.crosswalk_source_system = x.source_system
