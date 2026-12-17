@@ -1,7 +1,7 @@
 #!/bin/bash
 # Run by Charlie after 02-shared-vpc.sh. IT reviews: private nodes (public-IP
 # nodes would leave from their own addresses, not the Cloud NAT, and vendors
-# refuse them) and the subnet it joins.
+# refuse them), no external control-plane endpoint, and the subnet it joins.
 
 set -euo pipefail
 
@@ -26,6 +26,19 @@ gcloud container clusters update "${cluster}" \
 	--project="${pilot_project}" \
 	--region="${region}" \
 	--enable-fqdn-network-policy
+
+# The external IP endpoint accepts any source address by default. Close it:
+# kubectl uses the IAM-gated DNS endpoint, and the orchestrator keeps the
+# internal IP endpoint its egress allows.
+gcloud container clusters update "${cluster}" \
+	--project="${pilot_project}" \
+	--region="${region}" \
+	--enable-dns-access \
+	--enable-private-endpoint
+gcloud container clusters get-credentials "${cluster}" \
+	--project="${pilot_project}" \
+	--region="${region}" \
+	--dns-endpoint
 
 # Goes into REPLACE_ME_CONTROL_PLANE_IP (as /32) in the orchestrator egress.
 endpoint="$(gcloud container clusters describe "${cluster}" \

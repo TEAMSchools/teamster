@@ -102,6 +102,11 @@ Claude writes these files and never applies them. Every `kubectl`, `gcloud`,
   rules there. When a cluster event names a missing rule, the network admin adds
   that rule. Do not grant GKE's agent a firewall role on the host project: it
   would cover every rule on prod's network.
+- The control plane has no external IP endpoint. kubectl reaches it through the
+  DNS endpoint (`gcloud container clusters get-credentials ... --dns-endpoint`),
+  which needs `container.clusters.connect`; the orchestrator uses the internal
+  IP endpoint. A kubectl timeout against a public IP means a stale kubeconfig
+  entry; a 403 from the DNS endpoint means that permission is missing.
 - No NetworkPolicy here covers the 1Password Connect server or operator. Connect
   reaches 1Password on 443 through the NAT.
 - The runner's FQDN allowlist assumes every Anthropic call, the git proxy

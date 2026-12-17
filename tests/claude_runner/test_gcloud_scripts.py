@@ -49,6 +49,14 @@ def test_fqdn_policy_is_enabled_after_create():
     assert re.search(r"clusters update .*--enable-fqdn-network-policy", text)
 
 
+def test_control_plane_has_no_external_endpoint():
+    text = "\n".join(_commands("03-cluster.sh"))
+    update = re.search(r"clusters update [^\n]*--enable-private-endpoint[^\n]*", text)
+    assert update and "--enable-dns-access" in update.group(0)
+    assert text.index("create-auto") < update.start()
+    assert re.search(r"get-credentials [^\n]*--dns-endpoint", text)
+
+
 def test_cluster_uses_the_shared_vpc_subnet():
     create = next(c for c in _commands("03-cluster.sh") if "create-auto" in c)
     assert "projects/${host_project}/global/networks/" in create
