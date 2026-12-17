@@ -84,6 +84,13 @@ def test_gsa_roles_match_the_spec():
     assert "zz_*" in text
 
 
+def test_identity_parses_no_district_only_package():
+    # powerschool disables its contact models unless a district enables them,
+    # so a standalone parse fails; the districts' parses cover its schemas.
+    listed = re.search(r'^dbt_projects="([^"]*)"', _text("04-identity.sh"), re.M)
+    assert listed and "powerschool" not in listed.group(1).split()
+
+
 def test_dataset_grants_use_dcl_not_bq_iam():
     for name in ("04-identity.sh", "05-images.sh"):
         assert "bq add-iam-policy-binding" not in _text(name)
