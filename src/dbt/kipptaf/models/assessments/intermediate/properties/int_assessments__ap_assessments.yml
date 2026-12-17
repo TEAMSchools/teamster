@@ -1,0 +1,77 @@
+models:
+  - name: int_assessments__ap_assessments
+    description:
+      AP exam scores, 1 row per student, academic year and exam. Scores before
+      2018 come from kippadb; 2018 and later come from the College Board file.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns:
+              - powerschool_student_number
+              - academic_year
+              - test_subject
+          config:
+            severity: error
+    columns:
+      - name: academic_year
+        data_type: int64
+        description: Academic year the exam was taken.
+      - name: powerschool_student_number
+        data_type: int64
+        description: PowerSchool student number of the test taker.
+        config:
+          meta:
+            contains_pii: true
+      - name: test_subject
+        data_type: string
+        description:
+          Exam name, from the kippadb test subject or the College Board exam
+          code description.
+      - name: exam_score
+        data_type: numeric
+        description: AP exam score, 1 to 5.
+        config:
+          meta:
+            contains_pii: true
+      - name: test_name
+        data_type: string
+        description: Test name as reported by the source.
+      - name: ps_ap_course_subject_code
+        data_type: string
+        description: PowerSchool AP course subject code mapped to the exam.
+      - name: ap_course_name
+        data_type: string
+        description: AP course name mapped to the exam.
+      - name: data_source
+        data_type: string
+        quote: true
+        description:
+          Source of the row, ADB (kippadb) or CB File (College Board).
+      - name: irregularity_code_1
+        data_type: string
+        description:
+          First College Board score irregularity code. NULL on kippadb rows.
+        config:
+          meta:
+            contains_pii: true
+      - name: irregularity_code_2
+        data_type: string
+        description:
+          Second College Board score irregularity code. NULL on kippadb rows.
+        config:
+          meta:
+            contains_pii: true
+      - name: title
+        data_type: string
+        description: Exam title, 'AP ' followed by test_subject.
+      - name: rn_highest
+        data_type: int64
+        description:
+          Rank of the student's scores within an AP course, highest score first,
+          then the latest year. 1 marks the student's best score for the course.
+      - name: rn_exam_code_title
+        data_type: int64
+        description:
+          Dense rank of the exam names that share a ps_ap_course_subject_code,
+          alphabetical. kippadb names some exams 2 ways across years, so
+          filtering to 1 keeps 1 title per exam code.

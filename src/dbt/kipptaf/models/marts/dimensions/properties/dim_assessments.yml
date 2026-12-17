@@ -20,7 +20,7 @@ models:
         EBRW/Reading). Use this for apples-to-oranges comparisons across
         test families.
     config:
-      materialized: table
+      materialized: view
       meta:
         dagster:
           # Shares the whole assessment star's tick, not a slower one:
@@ -268,11 +268,9 @@ models:
 unit_tests:
   - name: test_bucket_subject_by_family
     description: >-
-      Each family names the bucket that applies to its scores — internal
-      assessments read the members model's crosswalk mapping, i-Ready reads its
-      subject, Official college scores read the credit category, and Practice
-      college scores read the subject area — and a score with no ELA or math
-      bucket (science, combined) gets none.
+      Internal assessments read the members model's crosswalk mapping, and an
+      internal subject with no ELA or math bucket (science) gets none. Every
+      other family takes its bucket from the administrations union.
     model: dim_assessments
     given:
       - input: ref("int_assessments__assessments_members")
@@ -293,69 +291,28 @@ unit_tests:
           select
               9103, 'Science Quiz', 'Science', null, 'QA1', 'QA', true,
               'illuminate', 6, null
-      - input: ref("int_assessments__state_nj_scores")
-        rows: []
-      - input: ref("int_fldoe__all_assessments")
-        rows: []
-      - input: ref("int_iready__diagnostic_results")
+      - input: ref("int_assessments__administrations_union")
         rows:
-          - subject: Math
-            overall_scale_score: 450
-          - subject: Reading
-            overall_scale_score: 520
-      - input: ref("stg_renlearn__star")
-        rows: []
-      - input: ref("int_assessments__dibels_all_assessments")
-        rows: []
-      - input: ref("int_assessments__college_assessment")
-        rows:
-          - scope: SAT
-            subject_area: EBRW
-            score_type: sat_ebrw
-            aligned_subject: EBRW/Reading
-            aligned_subject_area: EBRW
-            course_discipline: ENG
-      - input: ref("int_assessments__college_assessment_practice")
-        rows:
-          - scope: SAT
-            subject_area: EBRW
-            module_code: sat_ebrw
-          - scope: SAT
-            subject_area: Combined
-            module_code: sat_combined
-      - input: ref("int_assessments__ap_assessments")
-        rows: []
+          - assessment_type: iready
+            module_code: Math
+            subject_area: Math
+            bucket_subject: Math
+            is_internal_assessment: false
+            rn_assessment: 1
+          - assessment_type: iready
+            module_code: Math
+            subject_area: Math
+            bucket_subject: Math
+            is_internal_assessment: false
+            rn_assessment: 2
     expect:
       rows:
         - type: illuminate
-          test_type: null
           academic_subject: Text Study
           bucket_subject: Reading
         - type: illuminate
-          test_type: null
           academic_subject: Science
           bucket_subject: null
         - type: iready
-          test_type: null
           academic_subject: Math
           bucket_subject: Math
-        - type: iready
-          test_type: null
-          academic_subject: Reading
-          bucket_subject: Reading
-        - type: college
-          test_type: Official
-          academic_subject: EBRW
-          bucket_subject: Reading
-        - type: college
-          test_type: Practice
-          academic_subject: EBRW
-          bucket_subject: Reading
-        - type: college
-          test_type: Practice
-          academic_subject: Combined
-          bucket_subject: null
-        - type: dibels
-          test_type: Progress Monitoring
-          academic_subject: Reading
-          bucket_subject: Reading

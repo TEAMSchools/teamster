@@ -17,7 +17,7 @@ models:
       int_fldoe__all_assessments; both supply assessment_type and the test name
       as data.
     config:
-      materialized: table
+      materialized: view
       meta:
         dagster:
           # Cron table instead of an eager view — rationale and tick choice
@@ -191,71 +191,57 @@ unit_tests:
       vars:
         current_academic_year: 2026
     given:
-      - input: ref("int_assessments__assessments_canonical")
-        rows: []
-      - input: ref("int_assessments__state_nj_scores")
-        rows: []
-      - input: ref("int_fldoe__all_assessments")
-        rows: []
-      - input: ref("int_assessments__iready_diagnostic_results")
-        rows: []
-      - input: ref("stg_renlearn__star")
-        rows: []
-      - input: ref("int_assessments__college_assessment")
-        rows: []
-      - input: ref("int_assessments__college_assessment_practice")
-        rows: []
-      - input: ref("int_assessments__ap_assessments")
-        rows: []
-      - input: ref("int_assessments__dibels_all_assessments")
-        rows: []
-      - input: ref("int_assessments__benchmark_expected_tests")
+      - input: ref("int_assessments__administrations_union")
         rows:
           - &bm
+            assessment_type: dibels
+            module_code: Composite
+            test_type: Benchmark
             academic_year: 2026
             _dbt_source_project: kippnewark
-            expected_test: BOY
-            expected_start_date: 2000-09-01
-            expected_end_date: 2000-09-30
+            administration_period: BOY
+            window_start_date: 2000-09-01
+            window_end_date: 2000-09-30
           - {
               <<: *bm,
-              expected_test: MOY,
-              expected_start_date: 2000-01-01,
-              expected_end_date: 2099-12-31,
+              administration_period: MOY,
+              window_start_date: 2000-01-01,
+              window_end_date: 2099-12-31,
             }
           - {
               <<: *bm,
               academic_year: 2025,
-              expected_test: MOY,
-              expected_start_date: 2000-01-01,
-              expected_end_date: 2099-12-31,
+              administration_period: MOY,
+              window_start_date: 2000-01-01,
+              window_end_date: 2099-12-31,
             }
-      - input: ref("int_assessments__dibels_pm_expected")
-        rows:
           - &pm
+            assessment_type: dibels
+            module_code: Composite
+            test_type: Progress Monitoring
             academic_year: 2026
             _dbt_source_project: kippnewark
-            expected_round_label: "BOY->MOY: R1"
-            expected_start_date: 2000-09-01
-            expected_end_date: 2000-09-30
+            administration_period: "BOY->MOY: R1"
+            window_start_date: 2000-09-01
+            window_end_date: 2000-09-30
           - {
               <<: *pm,
-              expected_round_label: "BOY->MOY: R2",
-              expected_start_date: 2000-10-01,
-              expected_end_date: 2000-10-31,
+              administration_period: "BOY->MOY: R2",
+              window_start_date: 2000-10-01,
+              window_end_date: 2000-10-31,
             }
           - {
               <<: *pm,
-              expected_round_label: "BOY->MOY: R3",
-              expected_start_date: 2099-01-01,
-              expected_end_date: 2099-01-31,
+              administration_period: "BOY->MOY: R3",
+              window_start_date: 2099-01-01,
+              window_end_date: 2099-01-31,
             }
           - {
               <<: *pm,
               _dbt_source_project: kippcamden,
-              expected_round_label: "MOY->EOY: R1",
-              expected_start_date: 2099-02-01,
-              expected_end_date: 2099-02-28,
+              administration_period: "MOY->EOY: R1",
+              window_start_date: 2099-02-01,
+              window_end_date: 2099-02-28,
             }
     expect:
       rows:

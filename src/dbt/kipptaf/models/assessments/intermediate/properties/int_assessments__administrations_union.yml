@@ -1,0 +1,95 @@
+models:
+  - name: int_assessments__administrations_union
+    description: >-
+      One row per assessment administration across every source, with the
+      assessment-level attributes dim_assessments needs.
+      dim_assessment_administrations reads every row; dim_assessments reads the
+      rn_assessment = 1 row of each non-internal assessment and takes internal
+      assessments from the members model at member grain.
+    config:
+      materialized: table
+      meta:
+        dagster:
+          automation_condition:
+            cron_schedule: 30 0,10,13,15,17 * * *
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns:
+              - assessment_type
+              - module_code
+              - administered_date
+              - academic_year
+              - _dbt_source_project
+              - administration_period
+              - source_assessment_id
+              - test_type
+          config:
+            severity: error
+
+unit_tests:
+  - name: int_assessments__administrations_union__bucket_subject_by_family
+    description: >-
+      Each family names the bucket that applies to its scores — i-Ready reads
+      its subject, Official college scores read the credit category, and
+      Practice college scores read the subject area — and a score with no ELA or
+      math bucket (combined) gets none.
+    model: int_assessments__administrations_union
+    given:
+      - input: ref("int_assessments__assessments_canonical")
+        rows: []
+      - input: ref("int_assessments__state_nj_scores")
+        rows: []
+      - input: ref("int_fldoe__all_assessments")
+        rows: []
+      - input: ref("int_assessments__iready_diagnostic_results")
+        rows:
+          - subject: Math
+            overall_scale_score: 450
+            academic_year_int: 2025
+            test_round: BOY
+            _dbt_source_project: kippnewark
+      - input: ref("stg_renlearn__star")
+        rows: []
+      - input: ref("int_assessments__dibels_all_assessments")
+        rows: []
+      - input: ref("int_assessments__benchmark_expected_tests")
+        rows: []
+      - input: ref("int_assessments__dibels_pm_expected")
+        rows: []
+      - input: ref("int_assessments__college_assessment")
+        rows:
+          - scope: SAT
+            subject_area: EBRW
+            score_type: sat_ebrw
+            aligned_subject: EBRW/Reading
+            aligned_subject_area: EBRW
+            course_discipline: ENG
+      - input: ref("int_assessments__college_assessment_practice")
+        rows:
+          - scope: SAT
+            subject_area: EBRW
+            module_code: sat_ebrw
+          - scope: SAT
+            subject_area: Combined
+            module_code: sat_combined
+      - input: ref("int_assessments__ap_assessments")
+        rows: []
+    expect:
+      rows:
+        - assessment_type: iready
+          test_type: null
+          subject_area: Math
+          bucket_subject: Math
+        - assessment_type: college
+          test_type: Official
+          subject_area: EBRW
+          bucket_subject: Reading
+        - assessment_type: college
+          test_type: Practice
+          subject_area: EBRW
+          bucket_subject: Reading
+        - assessment_type: college
+          test_type: Practice
+          subject_area: Combined
+          bucket_subject: null
