@@ -174,17 +174,21 @@ configuration has been removed from `settings.json` entirely. **Hooks,
 
 ### Test Suite
 
-The monolithic `test_hook_security.sh` (591 lines) was split into six focused
-test files under `tests/hooks/`:
+Each rule area has its own test file under `tests/hooks/`. `run_all.sh` runs
+them all and prints a pass count per suite.
 
-| File                        | Tests | Coverage                                                                                                                                |
-| --------------------------- | ----- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| `test_sensitive_paths.sh`   | 52    | File patterns (incl. `.kube`), content scanning, quote bypass, path traversal, symlinks, Agent description scoping                      |
-| `test_env_protection.sh`    | 60    | printenv/declare/export/compgen/typeset, os.environ, bare `set`, `$VAR` allowlist                                                       |
-| `test_bypass_protection.sh` | 71    | 1Password CLI, base64/xxd/printf encoding, process substitution, Python exec/eval construction, `__import__`, importlib, /proc, /dev/fd |
-| `test_output_scanner.sh`    | 42    | Secret pattern detection, tool-specific scanning, MCP output, high-entropy boundary (119/120/121 chars)                                 |
-| `test_bigquery_mcp.sh`      | 8     | Generic MCP field extraction, nested fields                                                                                             |
-| `test_self_protection.sh`   | 20    | Hook scripts and Claude config (Bash blocked by hook; Edit/Write blocked by `permissions.deny`)                                         |
+| File                        | Coverage                                                                                                                                 |
+| --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `test_sensitive_paths.sh`   | File patterns (incl. `.kube`), content scanning, quote bypass, path traversal, symlinks, Agent description scoping                       |
+| `test_env_protection.sh`    | printenv/declare/export/compgen/typeset, os.environ, bare `set`, `$VAR` allowlist                                                        |
+| `test_bypass_protection.sh` | 1Password CLI, base64/xxd/printf encoding, process substitution, Python exec/eval construction, `__import__`, importlib, /proc, /dev/fd  |
+| `test_output_scanner.sh`    | Secret pattern detection, tool-specific scanning, MCP output, high-entropy boundary (119/120/121 chars), in-place high-entropy redaction |
+| `test_bigquery_mcp.sh`      | Generic MCP field extraction, nested fields                                                                                              |
+| `test_self_protection.sh`   | Hook scripts and Claude config (Bash blocked by hook; Edit/Write blocked by `permissions.deny`)                                          |
+| `test_egress.sh`            | Secret values in write-capable MCP tool inputs, WebFetch URLs, and WebSearch queries                                                     |
+| `test_deny_reasons.sh`      | Deny messages name the rule and say what to do instead                                                                                   |
+| `test_fail_closed.sh`       | Unparseable or nonstandard payloads fail closed; tool-name normalization                                                                 |
+| `test_fp_corpus.sh`         | Benign output that must stay clean (the false-positive gauge for new detection rules)                                                    |
 
 Supporting infrastructure:
 

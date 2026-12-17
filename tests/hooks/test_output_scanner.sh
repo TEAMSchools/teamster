@@ -115,6 +115,13 @@ expect_redacted_sibling "base64 private key in GKE output: whole result redacted
 	"${gke_key}" "${key_b64}" "1.33.5-gke.1000000" gone
 expect_redacted_sibling "run found only after decoding: whole result redacted" \
 	"${gke_decode}" "${decode_only}" "1.33.5-gke.1000000" gone
+# A flagged prefix printed before the full blob must not split it and leave the tail.
+bash_prefix=$(jq -n --arg c "preview ${b64_blob:0:150}... full ${b64_blob}" '{tool_name: "Bash", tool_response: {stdout: $c, stderr: ""}}')
+bare_string=$(jq -n --arg c "endpoint 34.0.0.1 blob ${b64_blob}" '{tool_name: "mcp__gke__get_cluster", tool_response: $c}')
+expect_redacted_sibling "flagged prefix before its full blob: tail not left behind" \
+	"${bash_prefix}" "${b64_blob:150}" "preview" kept
+expect_redacted_sibling "bare-string tool_response: only the blob is replaced" \
+	"${bare_string}" "${b64_blob}" "endpoint 34.0.0.1" kept
 # The Dagster cursor and partition-path exemptions (test_fp_corpus.sh) are
 # shape-bound: base64 JSON that is not exactly a cursor, a cursor with an extra
 # key or an over-long value, a cursor glued to a blob, and an over-long partition

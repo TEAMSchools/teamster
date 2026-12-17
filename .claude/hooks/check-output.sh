@@ -34,17 +34,19 @@ emit_span_redacted() {
 	# from the decode pass or a rewritten copy of the corpus) cannot be located,
 	# so fall back to redacting every string.
 	local out
+	# Longest run first: a shorter run that is a prefix of a longer one would
+	# otherwise split it and leave the tail. A missing tool_response has no
+	# leaves, so the any() test also routes it to the fallback.
+	# redact keeps the type/filePath exemption in step with emit_redacted.
 	out=$(jq -c --arg runs "$1" --arg r "$2" '
-    ($runs | split("\n") | map(select(length > 0))) as $rs
-    | if (has("tool_response") | not) then empty
-      else .tool_response as $t | [$t | .. | strings] as $leaves
-      | if any($rs[]; . as $x | all($leaves[]; index($x) == null)) then empty
-        else
-          def redact: if type == "object" then with_entries(if (.key | IN("type", "filePath")) then . else .value |= redact end)
-            elif type == "array" then map(redact)
-            elif type == "string" then reduce $rs[] as $x (.; split($x) | join("[redacted: secret material]")) else . end;
-          {hookSpecificOutput: {hookEventName: "PostToolUse", additionalContext: $r, updatedToolOutput: ($t | redact)}}
-        end
+    ($runs | split("\n") | map(select(length > 0)) | sort_by(-length)) as $rs
+    | .tool_response as $t | [$t | .. | strings] as $leaves
+    | if any($rs[]; . as $x | all($leaves[]; index($x) == null)) then empty
+      else
+        def redact: if type == "object" then with_entries(if (.key | IN("type", "filePath")) then . else .value |= redact end)
+          elif type == "array" then map(redact)
+          elif type == "string" then reduce $rs[] as $x (.; split($x) | join("[redacted: secret material]")) else . end;
+        {hookSpecificOutput: {hookEventName: "PostToolUse", additionalContext: $r, updatedToolOutput: ($t | redact)}}
       end' <<<"${input}") || out=""
 	[[ -n ${out} ]] || emit_redacted "$2"
 	printf '%s\n' "${out}"
