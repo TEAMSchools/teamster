@@ -55,7 +55,10 @@ function fakeGithub({ closing = [], items = [] } = {}) {
       repository: {
         pullRequest: {
           closingIssuesReferences: {
-            nodes: closing.map((number) => ({ number })),
+            nodes: closing.map((number) => ({
+              number,
+              repository: { nameWithOwner: "TEAMSchools/teamster" },
+            })),
           },
         },
       },
@@ -358,4 +361,39 @@ test("reconcile does not recreate a task that exists but is completed", async ()
     { dryRun: false, now },
   );
   assert.equal(creates(asana).length, 0);
+});
+
+test("onOpened finds an existing task through the project scan when search lags", async () => {
+  const asana = fakeAsana([
+    { gid: "p90", name: "#90 | x", notes: `${repo}/pull/90\nOpened By: cbini` },
+  ]);
+  asana.searchByNumber = async () => [];
+  await go(
+    asana,
+    ctx("pull_request", "ready_for_review", { pull_request: pr(90) }),
+  );
+  assert.equal(creates(asana).length, 0);
+});
+
+test("onOpened ignores closing refs from other repos", async () => {
+  const asana = fakeAsana([issueTask(95)]);
+  const github = fakeGithub();
+  github.graphql = async () => ({
+    repository: {
+      pullRequest: {
+        closingIssuesReferences: {
+          nodes: [{ number: 95, repository: { nameWithOwner: "other/repo" } }],
+        },
+      },
+    },
+  });
+  await go(
+    asana,
+    ctx("pull_request", "opened", { pull_request: pr(96) }),
+    github,
+  );
+  assert.equal(
+    asana.calls.some((c) => c[0] === "parent"),
+    false,
+  );
 });

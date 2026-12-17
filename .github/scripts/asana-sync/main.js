@@ -5,7 +5,7 @@ const { findItemTasks } = require("./asana");
 const CLOSING_REFS = `query($owner: String!, $repo: String!, $number: Int!) {
   repository(owner: $owner, name: $repo) {
     pullRequest(number: $number) {
-      closingIssuesReferences(first: 10) { nodes { number } }
+      closingIssuesReferences(first: 10) { nodes { number repository { nameWithOwner } } }
     }
   }
 }`;
@@ -42,9 +42,9 @@ async function nestUnderIssue(ctx, item, prTaskGid) {
     repo,
     number: item.number,
   });
-  const closing = res.repository.pullRequest.closingIssuesReferences.nodes.map(
-    (n) => n.number,
-  );
+  const closing = res.repository.pullRequest.closingIssuesReferences.nodes
+    .filter((n) => n.repository?.nameWithOwner === `${owner}/${repo}`)
+    .map((n) => n.number);
   const issueNumber = L.relatedIssueNumber(closing, item.body);
   if (!issueNumber) return;
   const url = `https://github.com/${owner}/${repo}/issues/${issueNumber}`;
@@ -65,7 +65,6 @@ async function onOpened(ctx, item, isPr) {
   if (item.login === C.BOT || (isPr && item.draft)) return;
   const existing = await findItemTasks(asana, item.number, item.html_url, {
     retries: 0,
-    scan: false,
     sleep,
   });
   if (existing.length) {

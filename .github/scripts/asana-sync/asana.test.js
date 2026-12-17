@@ -127,3 +127,9 @@ test("findItemTasks with scan false skips the project scan", async () => {
   assert.deepEqual(found, []);
   assert.equal(asana.calls.scan, 0);
 });
+
+test("searchByNumber asks for 100 results", async () => {
+  const f = fakeFetch([{ status: 200, body: { data: [] } }]);
+  await createAsana("t", { fetchImpl: f.impl }).searchByNumber(12);
+  assert.match(f.calls[0].url, /[?&]limit=100(&|$)/);
+});

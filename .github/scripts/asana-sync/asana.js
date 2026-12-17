@@ -47,7 +47,7 @@ function createAsana(token, { fetchImpl = fetch, sleep = wait } = {}) {
     searchByNumber: (number) =>
       request(
         "GET",
-        `/workspaces/${WORKSPACE}/tasks/search?text=${number}&opt_fields=${TASK_FIELDS}`,
+        `/workspaces/${WORKSPACE}/tasks/search?text=${number}&limit=100&opt_fields=${TASK_FIELDS}`,
       ),
     async listIncompleteProjectTasks() {
       const tasks = [];
