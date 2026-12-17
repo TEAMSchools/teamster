@@ -71,12 +71,16 @@ DIRECTORY_SCOPES = (
 )
 
 
-@pytest.fixture(scope="module")
-def all_docs():
+def load_docs(manifest_dir=MANIFEST_DIR):
     docs = []
-    for path in sorted(MANIFEST_DIR.glob("*.yaml")):
+    for path in sorted(manifest_dir.glob("*.yaml")):
         docs += [d for d in yaml.safe_load_all(path.read_text()) if d]
     return docs
+
+
+@pytest.fixture(scope="module")
+def all_docs():
+    return load_docs()
 
 
 def of_kind(docs, kind):

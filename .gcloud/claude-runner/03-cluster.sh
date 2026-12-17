@@ -1,0 +1,42 @@
+#!/bin/bash
+# Run by Charlie after 02-shared-vpc.sh. IT reviews: private nodes (public-IP
+# nodes would leave from their own addresses, not the Cloud NAT, and vendors
+# refuse them) and the subnet it joins.
+
+set -euo pipefail
+
+pilot_project=REPLACE_ME_PILOT_PROJECT
+host_project=teamster-332318
+region=us-central1
+network=REPLACE_ME_DAGSTER_VPC
+subnet=claude-runner-pilot
+cluster=claude-runner-pilot
+
+gcloud container clusters create-auto "${cluster}" \
+	--project="${pilot_project}" \
+	--region="${region}" \
+	--network="projects/${host_project}/global/networks/${network}" \
+	--subnetwork="projects/${host_project}/regions/${region}/subnetworks/${subnet}" \
+	--cluster-secondary-range-name=pods \
+	--services-secondary-range-name=services \
+	--enable-private-nodes
+
+# Needs Dataplane V2 (Autopilot default) and gcloud 462.0.0 or later.
+gcloud container clusters update "${cluster}" \
+	--project="${pilot_project}" \
+	--region="${region}" \
+	--enable-fqdn-network-policy
+
+# Goes into REPLACE_ME_CONTROL_PLANE_IP (as /32) in the orchestrator egress.
+endpoint="$(gcloud container clusters describe "${cluster}" \
+	--project="${pilot_project}" \
+	--region="${region}" \
+	--format='value(privateClusterConfig.privateEndpoint)')"
+[[ -n ${endpoint} ]] || {
+	echo "no private endpoint IP; read the control-plane address from the cluster page" >&2
+	exit 1
+}
+echo "${endpoint}"
+
+echo "Nodes restart over the next hours while the FQDN policy rolls out;"
+echo "wait for them to settle before applying manifests."

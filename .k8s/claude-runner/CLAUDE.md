@@ -1,28 +1,65 @@
 # CLAUDE.md — `.k8s/claude-runner/`
 
-Credential proxies for the self-hosted Claude runner (pilot cluster). Spec:
+The self-hosted Claude runner pilot: an on-demand orchestrator, the runner Job,
+and the credential proxies (pilot cluster). Specs:
+`docs/superpowers/specs/2026-12-16-claude-gke-runner-pilot-design.md` and
 `docs/superpowers/specs/2026-12-16-claude-runner-credential-proxies-design.md`.
 Claude writes these files and never applies them. Every `kubectl`, `gcloud`,
 `op`, and `helm` step goes to the user, as in `.k8s/CLAUDE.md`.
 
 ## Layout
 
-- `http-proxy/`, `ps-tunnel/`, `ldap-proxy/`: image sources.
+- `http-proxy/`, `ps-tunnel/`, `ldap-proxy/`: proxy image sources.
 - `proxies/`: manifests for namespace `claude-proxies`. One file per proxy, plus
   `namespace.yaml` (default-deny) and `onepassword-items.yaml`.
-- `tests/claude_runner/test_proxy_manifests.py` pins the invariants below
-  offline. A manifest edit that loosens one fails there, including an extra
-  NetworkPolicy, since policies are additive: every policy must be the single
-  default-deny or select exactly one proxy, all in `claude-proxies`.
+- `runner/`: the runner image, its session wrapper, and namespace
+  `claude-runner`: `job-template.yaml`, egress, the Oracle `OnePasswordItem`.
+- `orchestrator/`: the orchestrator image and `spawn-runner` hook, and namespace
+  `claude-orchestrator`: the Deployment, its egress, the environment key's
+  `OnePasswordItem`, `rbac.yaml` (the only RBAC), and `admission-policy.yaml`.
+- `tests/claude_runner/test_*_manifests.py` pin the invariants below offline. A
+  manifest edit that loosens one fails there, including an extra NetworkPolicy,
+  since policies are additive: every policy must be its namespace's single
+  default-deny or select exactly one workload.
 
-## Two namespaces
+## Three namespaces
 
-- `claude-runner`: the runner pod. It holds no Secret except PowerSchool's
-  Oracle login, no RBAC, and no service account token. Nothing in this folder
-  creates a Secret or `OnePasswordItem` there, because a session can read
-  whatever its own namespace holds.
+- `claude-orchestrator`: the orchestrator and the environment key. Nothing
+  reaches it: its NetworkPolicy has no ingress rule.
+- `claude-runner`: one runner Job per session. The pod mounts no service account
+  token and has no RBAC, so a session reads only its own work order (mounted)
+  and PowerSchool's Oracle login (environment variables from a synced Secret).
+  The environment key stays in `claude-orchestrator`, which a session cannot
+  reach.
 - `claude-proxies`: every proxy and the 1Password operator's synced Secrets. The
-  runner has no access to this namespace's API objects.
+  runner reaches only each proxy's port, never this namespace's API objects.
+
+## Orchestrator and runner
+
+- For each queued session the orchestrator runs `orchestrator/spawn-runner`. It
+  creates Job and Secret `claude-runner-<first 16 hex of sha256(order id)>` from
+  the template, so a redelivered order finds the same objects. Exit 0 means
+  submitted or already submitted, 1 retryable, 2 refused (wrong account,
+  pre-warm request). Its output never carries the work order, email, or account
+  ID.
+- The template is baked into the orchestrator image: a `job-template.yaml` edit
+  needs an orchestrator rebuild.
+- The Role grants `create` on `jobs` and `secrets` and `get` on `jobs` in
+  `claude-runner`, nothing else. RBAC cannot limit what a Job contains, so
+  `admission-policy.yaml` denies a Job whose image, service account,
+  `runtimeClassName`, token automount, arch, security context, host namespaces,
+  or volume types differ from the template. Its image and service account
+  literals must match `job-template.yaml`.
+- The runner image ships a full clone of the repo at `/workspaces/teamster`:
+  `--repository-folder` needs an existing clone owned by the runner user with an
+  `origin` remote.
+- Both images are linux-amd64 only, so both pods select
+  `kubernetes.io/arch: amd64`.
+- `--push-outcome-on-release` is off: it needs direct `github.com` egress and a
+  GitHub credential in the pod. A released session's workspace is deleted, so
+  `runner/stop-hook-nudge.sh` (the docs' reference Stop hook, seeded through
+  `~/.claude`) tells the session to commit and push through the git proxy after
+  each turn. Uncommitted work at release is still lost.
 
 ## Invariants
 
@@ -32,10 +69,14 @@ Claude writes these files and never applies them. Every `kubectl`, `gcloud`,
   is `directory-proxy`: 3 Google hosts plus the metadata server (see
   _Third-party behavior_). The DNS egress rule assumes kube-dns; if the cluster
   uses Cloud DNS, change that rule before applying.
-- Pods run non-root with all capabilities dropped and a read-only root
-  filesystem. Only `directory-proxy` mounts a service account token.
-- Third-party images are pinned by digest. Images built from this folder use
-  `REPLACE_ME_REGISTRY/...:REPLACE_ME_TAG`.
+- Proxy pods run non-root with all capabilities dropped and a read-only root
+  filesystem. Only `directory-proxy` mounts a service account token among the
+  proxies.
+- The orchestrator mounts a service account token, since `spawn-runner` calls
+  the API server.
+- Third-party images are pinned by digest. Proxy images built from this folder
+  use `REPLACE_ME_REGISTRY/...:REPLACE_ME_TAG`; the runner and orchestrator use
+  `REPLACE_ME_RUNNER_IMAGE` and `REPLACE_ME_ORCHESTRATOR_IMAGE`.
 - `REPLACE_ME_<NAME>` values are filled in by the user at apply time. The test
   lists the allowed names. A new placeholder needs a test entry.
 - The HTTP proxies (`http-proxy/`) are GET-only: every other method returns 405
@@ -46,20 +87,21 @@ Claude writes these files and never applies them. Every `kubectl`, `gcloud`,
 ## 1Password items
 
 The operator needs its own Connect server and a token for one vault of pilot
-copies (Part B of the plan, hand-off). Item titles are in
-`proxies/onepassword-items.yaml`. Each field name below is a Secret key the
-Deployments read, so name the fields exactly. A built-in field can sync under a
-different key: verify with the check in `.k8s/CLAUDE.md`, _1Password Connect
-secret keys_.
+copies (Part B of the plan, hand-off). Item titles are in each folder's
+`onepassword-items.yaml`. Each field name below is a Secret key a pod reads, so
+name the fields exactly. A built-in field can sync under a different key: verify
+with the check in `.k8s/CLAUDE.md`, _1Password Connect secret keys_.
 
-| Item                      | Fields                                                                                                                            |
-| ------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| Overgrad API Key          | `api_key`                                                                                                                         |
-| DeansList Newark API Keys | one field per school, named by the school id (digits only), plus `subdomain`                                                      |
-| Renaissance SFTP          | `username`, `password`                                                                                                            |
-| Illuminate DB             | `userlist.txt`: one line, `"<user>" "<password>"`                                                                                 |
-| Active Directory Bind     | `bind_dn`, `bind_password`, `ca.crt` (the AD CA certificate)                                                                      |
-| PowerSchool Newark SSH    | `username`, `password`, `known_hosts` (from `ssh-keyscan -t rsa -p <port> <host>`, in `[host]:port` form when the port is not 22) |
+| Item                             | Fields                                                                                                                            |
+| -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| Overgrad API Key                 | `api_key`                                                                                                                         |
+| DeansList Newark API Keys        | one field per school, named by the school id (digits only), plus `subdomain`                                                      |
+| Renaissance SFTP                 | `username`, `password`                                                                                                            |
+| Illuminate DB                    | `userlist.txt`: one line, `"<user>" "<password>"`                                                                                 |
+| Active Directory Bind            | `bind_dn`, `bind_password`, `ca.crt` (the AD CA certificate)                                                                      |
+| PowerSchool Newark SSH           | `username`, `password`, `known_hosts` (from `ssh-keyscan -t rsa -p <port> <host>`, in `[host]:port` form when the port is not 22) |
+| PowerSchool Newark Oracle        | `username`, `password`, `database` (the Oracle service name); synced into `claude-runner`                                         |
+| Claude Runner Environment Secret | `environment-secret`; synced into `claude-orchestrator` only                                                                      |
 
 ## Runner settings
 

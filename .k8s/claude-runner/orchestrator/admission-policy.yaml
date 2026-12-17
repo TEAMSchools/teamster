@@ -1,0 +1,112 @@
+# RBAC lets the orchestrator create any Job in claude-runner; this policy
+# denies one that differs from runner/job-template.yaml in the fields below.
+# The image and service account literals must match the template.
+# Source: https://kubernetes.io/docs/reference/access-authn-authz/validating-admission-policy/
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: claude-runner-job
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [batch]
+        apiVersions: [v1]
+        resources: [jobs]
+        # CREATE only: a Job's pod template is immutable after creation, and
+        # checking UPDATE would block finalizer removal on Jobs built from an
+        # older image once the image literal changes.
+        operations: [CREATE]
+  variables:
+    - name: spec
+      expression: object.spec.template.spec
+    - name: containers
+      expression: >-
+        variables.spec.containers + (has(variables.spec.initContainers) ?
+        variables.spec.initContainers : [])
+  # has() guards: an absent field that defaults safe (hostNetwork, privileged)
+  # passes; an absent field the template must set (automount, runAsNonRoot)
+  # fails.
+  validations:
+    - expression:
+        variables.containers.all(c, c.image == 'REPLACE_ME_RUNNER_IMAGE')
+      message: every container must run the runner image
+    - expression: >-
+        has(variables.spec.serviceAccountName) &&
+        variables.spec.serviceAccountName == 'claude-runner'
+      message: the pod must use service account claude-runner
+    - expression: >-
+        has(variables.spec.runtimeClassName) && variables.spec.runtimeClassName
+        == 'gvisor'
+      message: the pod must use runtimeClassName gvisor
+    - expression: >-
+        has(variables.spec.automountServiceAccountToken) &&
+        variables.spec.automountServiceAccountToken == false
+      message: the pod must set automountServiceAccountToken false
+    - expression: >-
+        has(variables.spec.nodeSelector) && 'kubernetes.io/arch' in
+        variables.spec.nodeSelector &&
+        variables.spec.nodeSelector['kubernetes.io/arch'] == 'amd64'
+      message: the pod must select kubernetes.io/arch amd64
+    - expression: >-
+        !(has(variables.spec.hostNetwork) && variables.spec.hostNetwork) &&
+        !(has(variables.spec.hostPID) && variables.spec.hostPID) &&
+        !(has(variables.spec.hostIPC) && variables.spec.hostIPC)
+      message: the pod must not share host namespaces
+    - expression: >-
+        variables.containers.all(c, has(c.securityContext) &&
+        has(c.securityContext.allowPrivilegeEscalation) &&
+        c.securityContext.allowPrivilegeEscalation == false)
+      message: every container must set allowPrivilegeEscalation false
+    - expression: >-
+        variables.containers.all(c, !has(c.securityContext) ||
+        !has(c.securityContext.privileged) || c.securityContext.privileged ==
+        false)
+      message: no container may be privileged
+    - expression: >-
+        variables.containers.all(c, has(c.securityContext) &&
+        has(c.securityContext.capabilities) &&
+        has(c.securityContext.capabilities.drop) && 'ALL' in
+        c.securityContext.capabilities.drop &&
+        (!has(c.securityContext.capabilities.add) ||
+        size(c.securityContext.capabilities.add) == 0))
+      message: every container must drop all capabilities and add none
+    # a container's own setting overrides the pod's
+    - expression: >-
+        variables.containers.all(c, (has(c.securityContext) &&
+        has(c.securityContext.runAsNonRoot)) ? c.securityContext.runAsNonRoot :
+        (has(variables.spec.securityContext) &&
+        has(variables.spec.securityContext.runAsNonRoot) &&
+        variables.spec.securityContext.runAsNonRoot))
+      message: every container must run as non-root
+    # the pod must set RuntimeDefault; a container may only restate it
+    - expression: >-
+        has(variables.spec.securityContext) &&
+        has(variables.spec.securityContext.seccompProfile) &&
+        variables.spec.securityContext.seccompProfile.type == 'RuntimeDefault'
+        && variables.containers.all(c, !has(c.securityContext) ||
+        !has(c.securityContext.seccompProfile) ||
+        c.securityContext.seccompProfile.type == 'RuntimeDefault')
+      message: the pod and every container must use seccomp RuntimeDefault
+    # Kubernetes allows one source per volume, so has(v.secret) excludes hostPath
+    - expression: >-
+        !has(variables.spec.volumes) || variables.spec.volumes.all(v,
+        has(v.secret))
+      message: the pod may mount Secret volumes only
+    - expression: >-
+        !has(variables.spec.ephemeralContainers) ||
+        size(variables.spec.ephemeralContainers) == 0
+      message: the pod may not declare ephemeral containers
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: claude-runner-job
+spec:
+  policyName: claude-runner-job
+  validationActions: [Deny]
+  matchResources:
+    namespaceSelector:
+      matchLabels:
+        kubernetes.io/metadata.name: claude-runner

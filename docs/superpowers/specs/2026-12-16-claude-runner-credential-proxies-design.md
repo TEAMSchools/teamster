@@ -192,3 +192,11 @@ Blocked, each confirmed by a smoke test:
   live source before merge, which removes one of the pilot's main goals.
 - C. A separate pod with filtered output: the session's code still runs beside
   the secrets, so the output filter is the only barrier. Rejected.
+
+## Revision 2026-12-17: Oracle login as environment variables
+
+The Oracle login reaches the runner pod as environment variables, not a mounted
+file. `OracleResource` reads `PS_DB_*` variables, so the runner's Job template
+sets them from the synced Secret `claude-runner-powerschool-oracle` through
+`secretKeyRef`. What a session can read is the same either way: the login sits
+in its own pod, and the database is reachable only through the tunnel pod.
