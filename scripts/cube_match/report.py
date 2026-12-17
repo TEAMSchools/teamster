@@ -1,0 +1,146 @@
+"""The run's report for the terminal, and its masked result file.
+
+The terminal report may name schools, cells and cluster shapes. The result file
+is committed: it holds counts only, with counts under 10 masked as `<10`, and
+no cell keys or students.
+"""
+
+from __future__ import annotations
+
+from .run import RunResult
+
+
+def mask(n: int) -> int | str:
+    """Return a count safe to commit: under 10 (but not 0) reads `<10`."""
+    return "<10" if 0 < n < 10 else n
+
+
+def validated(r: RunResult) -> bool:
+    """Whether the run supports "validated": nothing unexplained, nothing stale."""
+    served_ok = all(s.differing == 0 or s.lag_explains for s in r.served)
+    return (
+        r.steps_reached == 7
+        and not r.not_checked
+        and not r.to_reconfirm
+        and served_ok
+        and not any(r.unexplained.values())
+        and r.combos_differing == 0
+        and r.matching_hidden == 0
+    )
+
+
+def render(r: RunResult) -> str:
+    """Return the full report for the terminal; local only, never posted as is."""
+    lines = [
+        f"# {r.dashboard} against {r.target}, {r.started}",
+        f"{'VALIDATED' if validated(r) else 'NOT VALIDATED'} - {r.confidence_line}",
+        f"Took {r.seconds}s; billed {r.bytes_billed / 1e9:.2f} GB; reached step "
+        f"{r.steps_reached} of 7.",
+        "",
+    ]
+    if r.to_reconfirm:
+        lines.append("## Formulas to reconfirm")
+        lines += [f"- {f.number}: {f.dashboard} / {f.cube}" for f in r.to_reconfirm]
+        lines.append("")
+    lines.append("## Default cells")
+    for sheet, s in r.default.items():
+        lines.append(
+            f"- {sheet}: {s['match']} match, {s['differ']} differ, "
+            f"{s['dashboard_only']} dashboard only, {s['cube_only']} Cube only, "
+            f"{s['zero_vs_blank']} 0 vs blank"
+            + ("; no dashboard rows" if s["no_dashboard_rows"] else "")
+            + ("; no Cube rows" if s["no_cube_rows"] else "")
+        )
+    lines += ["", "## Filters"]
+    for sheet, checked in r.filters.items():
+        for caption, differing in checked.items():
+            lines.append(f"- {sheet}, every {caption}: {differing} cells differ")
+        for caption in r.cube_gaps.get(sheet, []):
+            lines.append(f"- {sheet}: Cube can't filter by {caption}")
+    lines += ["", "## Served numbers"]
+    for s in r.served:
+        note = ""
+        if s.differing:
+            note = " (rollup refresh lag)" if s.lag_explains else " (counts)"
+        lines.append(f"- {s.sheet}: {s.differing} served cells differ from logic{note}")
+    lines += [
+        "",
+        "## Combinations",
+        f"- {r.combos_checked} checked, {r.combos_redrawn} redrawn for fewer than 10 "
+        f"students, {r.combos_differing} differ unexplained",
+        "",
+        "## Rules",
+    ]
+    for res in r.rules:
+        flag = "" if res.in_range else " (OUTSIDE its expected range)"
+        lines.append(
+            f"- {res.rule}: {res.students} students, explains {res.cells_explained} "
+            f"cells{flag}"
+        )
+    lines += ["", "## Unexplained"]
+    for c in r.clusters:
+        d = c["drill"]
+        lines.append(
+            f"- {c['sheet']}: {c['label']} ({c['cells']} cells): "
+            f"{d['dashboard_only']} dashboard only, {d['cube_only']} Cube only, "
+            f"{d['value_differs']} value differs; sample {d['sample']}"
+        )
+    lines += [
+        "",
+        f"## Matching cells drilled: {r.matching_checked}, "
+        f"{r.matching_hidden} hide a student-level difference",
+    ]
+    if r.not_checked:
+        lines += ["", "## Not checked"]
+        lines += [f"- {where}: {why}" for where, why in r.not_checked]
+    return "\n".join(lines) + "\n"
+
+
+def result_json(r: RunResult) -> dict:
+    """Return the result file's content: counts only, masked, no keys or students."""
+    return {
+        "dashboard": r.dashboard,
+        "target": r.target,
+        "checked_at": r.started,
+        "validated": validated(r),
+        "confidence_line": r.confidence_line,
+        "seconds": r.seconds,
+        "gb_billed": round(r.bytes_billed / 1e9, 2),
+        "steps_reached": r.steps_reached,
+        "formulas_to_reconfirm": [f.number for f in r.to_reconfirm],
+        "sheets": {
+            name: {
+                "default": {k: mask(v) for k, v in summary.items()},
+                "filters": {k: mask(v) for k, v in r.filters.get(name, {}).items()},
+                "cube_gaps": r.cube_gaps.get(name, []),
+                "unexplained": mask(r.unexplained.get(name, 0)),
+                "clusters": sum(c["sheet"] == name for c in r.clusters),
+            }
+            for name, summary in r.default.items()
+        },
+        "served": [
+            {
+                "sheet": s.sheet,
+                "differing": mask(s.differing),
+                "lag_explains": s.lag_explains,
+            }
+            for s in r.served
+        ],
+        "combinations": {
+            "checked": r.combos_checked,
+            "redrawn": r.combos_redrawn,
+            "differing": mask(r.combos_differing),
+            "exhaustive": r.exhaustive,
+        },
+        "rules": [
+            {
+                "id": res.rule,
+                "students": mask(res.students),
+                "in_range": res.in_range,
+                "cells_explained": res.cells_explained,
+            }
+            for res in r.rules
+        ],
+        "matching": {"checked": r.matching_checked, "hidden": mask(r.matching_hidden)},
+        "not_checked": [{"where": w, "why": why} for w, why in r.not_checked],
+    }
