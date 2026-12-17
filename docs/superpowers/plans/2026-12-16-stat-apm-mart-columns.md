@@ -201,7 +201,12 @@ line the session gives.
 
 ### Gate 0: Anthony approves the Pearson route and the Cambium rule
 
-- [ ] **Step 1: Ask, in plain text, and wait for the answer**
+- [x] **Step 1: Ask, in plain text, and wait for the answer**
+
+  Answered December 17, 2026: (a) and (c) stand; (b) went the other way. A row
+  is `ML` when its status is `Y` or `F1`-`F4`, or when the file's
+  current-learner flag is `Y` with a blank status. Task 1's case, and rows `p5`
+  and `c2`, read `ML` accordingly.
 
   Ask Anthony to approve 3 things: (a) the Pearson route above, in place of the
   spec's package edit; (b) the strict NJDOE rule for Cambium's 94 rows (the

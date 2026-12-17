@@ -316,3 +316,26 @@ otherwise.
   selection.
 - Rewrite the PR body: its row counts, test names and current-learner statements
   are out of date.
+
+## Revision 2026-12-17: Pearson route and the multilingual learner rule
+
+Planning found that the Pearson route in _Approaches_ cannot ship, and Anthony
+Walters settled one rule. These replace the matching parts of sections 1 and 8.
+
+- Pearson's score models are frozen: all 3 NJ districts disable them, so an edit
+  to the Pearson package never builds. The student-group values are derived in
+  `int_assessments__state_nj_scores` instead, which joins kipptaf's Pearson
+  staging models to each score on region and `studenttestuuid`. The package
+  models are not edited for Pearson. The data model owner reviews this join as
+  an owner decision.
+- `aligned_ml_status` is recomputed in `int_assessments__state_nj_scores` for
+  both vendors, from one conformed `nj_ml_status`.
+- A row counts as a multilingual learner when its status is `Y` or `F1` to `F4`,
+  or when the file's own current-learner flag is `Y` with a blank status
+  (decided December 17, 2026). Every value still comes from the state file.
+- Pearson NJGPA files carry no status, economic or gender field. Those rows use
+  the file's current-learner flag for multilingual learner, and stay null on
+  economic disadvantage and gender.
+- Section 8 splits in two. Economic disadvantage for both vendors and Pearson
+  gender need only kipptaf. Cambium gender is the one part that needs a package
+  edit and staged district copies.
