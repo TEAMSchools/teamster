@@ -184,10 +184,10 @@ def run(
             loaded = cube.load(sheet.cube_query)
             cube_sql = ctx.compile(sheet.cube_query)
             stamps = wh.modified(wh.tables_in(cube_sql)).values()
-            fact_modified = max(stamps, default=datetime.now(UTC))
+            fact_modified = max(stamps, default=None)
             r.served.append(
                 freshness.served(
-                    sheet, found, loaded.rows, loaded.last_refresh, fact_modified
+                    sheet, found, loaded.rows, loaded.rollup_refreshed, fact_modified
                 )
             )
 

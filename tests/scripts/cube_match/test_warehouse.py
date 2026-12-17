@@ -24,7 +24,11 @@ class FakeClient:
         else:
             rows = self.rows
         return SimpleNamespace(
-            result=lambda: [dict(r) for r in rows], total_bytes_billed=1024
+            result=lambda: [dict(r) for r in rows],
+            total_bytes_billed=1024,
+            referenced_tables=[
+                SimpleNamespace(dataset_id="kipptaf_marts", table_id="base_table")
+            ],
         )
 
 
@@ -60,3 +64,20 @@ def test_run_settled_reruns_once_after_recent_write():
 
 def test_run_settled_runs_once_when_tables_are_quiet():
     assert len(_queries_run(minutes_ago=10)) == 1
+
+
+def test_run_reports_the_base_tables_bigquery_read():
+    out = warehouse.Warehouse(client=FakeClient()).run(
+        "SELECT * FROM kipptaf_tableau.v"
+    )
+    assert out.tables == ["kipptaf_marts.base_table"]
+
+
+def test_run_settled_checks_base_tables_behind_a_view():
+    client = FakeClient(modified_minutes_ago=2)
+    wh = warehouse.Warehouse(client=client)
+    warehouse.run_settled(
+        wh, "SELECT * FROM kipptaf_tableau.some_view", now=lambda: NOW
+    )
+    tables_queries = [q for q in client.queries if "__TABLES__" in q]
+    assert any("base_table" in q for q in tables_queries)

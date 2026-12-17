@@ -12,7 +12,7 @@ import urllib.parse
 import urllib.request
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from datetime import date, datetime
+from datetime import UTC, date, datetime
 from typing import Any
 
 import jwt
@@ -45,13 +45,16 @@ class Loaded:
 
     Attributes:
         rows: One dict per row, keyed by full member name.
-        last_refresh: When the data Cube served was last refreshed, if it says.
+        last_refresh: When Cube's cache for the answer was refreshed, if it says.
         rollups: Rollup tables Cube answered from.
+        rollup_refreshed: The oldest build time of those rollups; None when Cube
+            answered from the warehouse.
     """
 
     rows: list[dict]
     last_refresh: datetime | None = None
     rollups: list[str] = field(default_factory=list)
+    rollup_refreshed: datetime | None = None
 
 
 def mint_token(secret: str, email: str, now: int, ttl: int = 300) -> str:
@@ -255,8 +258,14 @@ class Cube:
         """Return the rows Cube serves for `query`, rollups included."""
         out = self._call("POST", "/load", {"query": query})
         used = out.get("usedPreAggregations") or {}
+        built = [
+            datetime.fromtimestamp(v["lastUpdatedAt"] / 1000, tz=UTC)
+            for v in used.values()
+            if isinstance(v, dict) and v.get("lastUpdatedAt")
+        ]
         return Loaded(
             rows=list(out.get("data", [])),
             last_refresh=_parse_time(out.get("lastRefreshTime")),
             rollups=list(used),
+            rollup_refreshed=min(built, default=None),
         )

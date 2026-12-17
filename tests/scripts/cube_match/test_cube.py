@@ -158,3 +158,21 @@ def test_member_fingerprint_asks_for_a_dimension_as_a_dimension():
     fetch = FakeFetch([_sql_reply("SELECT d FROM t", [])])
     _client(fetch).member_fingerprint("v.d", "dimension")
     assert _query_of(fetch.calls[0]) == {"dimensions": ["v.d"]}
+
+
+def test_load_reads_rollup_build_time_not_cache_time():
+    fetch = FakeFetch(
+        [
+            {
+                "data": [],
+                "lastRefreshTime": "2026-12-17T12:00:00.000Z",
+                "usedPreAggregations": {
+                    "r1": {"lastUpdatedAt": 1797400000000},
+                    "r2": {"lastUpdatedAt": 1797300000000},
+                },
+            }
+        ]
+    )
+    loaded = _client(fetch).load({"measures": ["v.m"]})
+    assert loaded.rollups == ["r1", "r2"]
+    assert loaded.rollup_refreshed.timestamp() == 1797300000

@@ -8,6 +8,7 @@ its compiled SQL. An unrelated Cube change touches nothing.
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from datetime import datetime
 
@@ -40,6 +41,20 @@ def to_reconfirm(
     return stale
 
 
+_MIDNIGHT = re.compile(r"^(\d{4}-\d{2}-\d{2})T00:00:00(?:\.0+)?Z?$")
+
+
+def norm_key(value) -> str:
+    """Write a served key the way BigQuery casts it to text in the comparison."""
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    text = str(value).strip()
+    if text in ("True", "False"):
+        return text.lower()
+    m = _MIDNIGHT.match(text)
+    return m.group(1) if m else text
+
+
 @dataclass
 class Served:
     """How the default cells Cube serves compare with its logic.
@@ -48,7 +63,8 @@ class Served:
         sheet: The sheet.
         differing: Cells where the served value differs from the logic value,
             or appears on one side only.
-        rollup_refreshed: When Cube's served data was last refreshed, if known.
+        rollup_refreshed: When the rollup Cube answered from was built; None when
+            it answered from the warehouse.
         lag_explains: Whether the rollup refreshed before the fact table last
             changed, so a gap is refresh lag and noted, not counted.
     """
@@ -64,21 +80,24 @@ def served(
     logic_cells: list[Cell],
     served_rows: list[dict],
     rollup_refreshed: datetime | None,
-    fact_modified: datetime,
+    fact_modified: datetime | None,
 ) -> Served:
     """Compare Cube's served default cells with the logic check's Cube values."""
     dims = sheet.cube_query.get("dimensions") or []
     measure = sheet.cube_query["measures"][0]
     logic = {tuple(str(v) for v in c.key): c.cube for c in logic_cells if c.in_cube}
     got = {
-        tuple(str(r.get(d)).strip() for d in dims): display(r.get(measure), sheet)
+        tuple(norm_key(r.get(d)) for d in dims): display(r.get(measure), sheet)
         for r in served_rows
     }
     keys = set(logic) | set(got)
     differing = sum(1 for k in keys if logic.get(k) != got.get(k))
+    # Lag explains a gap only when Cube answered from a rollup built before the
+    # fact table last changed; with either time unknown, the gap counts.
     lag = (
         bool(differing)
         and rollup_refreshed is not None
+        and fact_modified is not None
         and rollup_refreshed < fact_modified
     )
     return Served(sheet.name, differing, rollup_refreshed, lag)

@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 import time
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -26,11 +26,14 @@ class QueryResult:
         rows: One dict per row.
         bytes_billed: Bytes BigQuery billed.
         seconds: Wall time of the query.
+        tables: The base tables BigQuery read, as `dataset.table`; views are
+            resolved to the tables under them.
     """
 
     rows: list[dict]
     bytes_billed: int
     seconds: float
+    tables: list[str] = field(default_factory=list)
 
 
 class Warehouse:
@@ -54,8 +57,12 @@ class Warehouse:
         start = time.monotonic()
         job = self._client.query(sql)
         rows = [dict(r) for r in job.result()]
+        tables = [
+            f"{t.dataset_id}.{t.table_id}"
+            for t in getattr(job, "referenced_tables", None) or []
+        ]
         return QueryResult(
-            rows, int(job.total_bytes_billed or 0), time.monotonic() - start
+            rows, int(job.total_bytes_billed or 0), time.monotonic() - start, tables
         )
 
     def tables_in(self, sql: str) -> list[str]:
@@ -98,9 +105,13 @@ def run_settled(
     """
     started = now()
     result = wh.run(sql)
-    tables = wh.tables_in(sql)
+    # The base tables BigQuery read: a dashboard model is a view, whose own
+    # modified time is its definition's, not its data's.
+    tables = result.tables or wh.tables_in(sql)
     if tables and any(
         started - stamp < SETTLE for stamp in wh.modified(tables).values()
     ):
+        first = result.bytes_billed
         result = wh.run(sql)
+        result.bytes_billed += first
     return result

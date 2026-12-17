@@ -99,3 +99,16 @@ def test_fresh_rollup_gap_counts():
 def test_served_matches_on_display_scale():
     out = _served(None, datetime(2026, 12, 17, 9, 0, tzinfo=UTC), 0.22499999)
     assert out.differing == 0
+
+
+def test_boolean_and_date_keys_match_bigquery_text():
+    assert freshness.norm_key(True) == "true"
+    assert freshness.norm_key("False") == "false"
+    assert freshness.norm_key("2026-08-24T00:00:00.000") == "2026-08-24"
+    assert freshness.norm_key(3) == "3"
+
+
+def test_unknown_fact_time_never_explains():
+    out = _served(datetime(2026, 12, 17, 8, 0, tzinfo=UTC), None, 0.2)
+    assert out.differing == 1
+    assert out.lag_explains is False
