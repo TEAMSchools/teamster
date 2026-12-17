@@ -440,3 +440,17 @@ def test_report_prints_current_fingerprints_to_record():
     )
     assert r.fingerprints == {f"{V}.pct": "fp-new"}
     assert f"{V}.pct: fp-new" in report.render(r)
+
+
+def test_result_json_writes_no_rows_as_true_or_false():
+    r = run.run(
+        _dashboard(),
+        FakeCube(),
+        FakeWarehouse(empty=True),
+        PUBLISHED,
+        "production",
+        seed=1,
+    )
+    default = report.result_json(r)["sheets"]["BAN 1"]["default"]
+    assert default["no_dashboard_rows"] is True
+    assert default["no_cube_rows"] is True

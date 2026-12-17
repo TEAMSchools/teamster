@@ -12,7 +12,7 @@ def _sheet(**changes):
             "measures": ["v.pct_aimline_meeting"],
             "dimensions": ["v.region_name"],
         },
-        sql="SELECT region, 0.2 AS value FROM t GROUP BY region",
+        sql="SELECT region{dims}, 0.2 AS value FROM t WHERE {where} GROUP BY region{dims}",
         keys=["region"],
         decimals=1,
         percent=True,
@@ -112,3 +112,10 @@ def test_skipped_sheet_needs_no_queries():
         "Sight Words Overview", "Cube has no sight words view"
     )
     assert dashfile.validate(_dashboard(sheets=[sheet], rules=[])) == []
+
+
+def test_sheet_sql_needs_both_slots():
+    sheet = _sheet(sql="SELECT region, 0.2 AS value FROM t GROUP BY region")
+    problems = dashfile.validate(_dashboard(sheets=[sheet]))
+    assert any("{where}" in p for p in problems)
+    assert any("{dims}" in p for p in problems)

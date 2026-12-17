@@ -149,7 +149,10 @@ def result_json(r: RunResult) -> dict:
         "formulas_to_reconfirm": [f.number for f in r.to_reconfirm],
         "sheets": {
             name: {
-                "default": {k: mask(v) for k, v in summary.items()},
+                "default": {
+                    k: bool(v) if k.startswith("no_") else mask(v)
+                    for k, v in summary.items()
+                },
                 "filters": {k: mask(v) for k, v in r.filters.get(name, {}).items()},
                 "cube_gaps": r.cube_gaps.get(name, []),
                 "unexplained": mask(r.unexplained.get(name, 0)),

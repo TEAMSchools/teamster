@@ -115,3 +115,9 @@ def test_rule_only_applies_to_its_sheets():
     )
     assert left == [_cell("Camden")]
     assert results == []
+
+
+def test_a_student_on_both_sides_is_never_one_sided():
+    sql = rules.rows_diff_sql(_sheet(), "SELECT 1")
+    assert "d.__present IS NULL THEN 'cube_only'" in sql
+    assert "c.__present IS NULL THEN 'dashboard_only'" in sql

@@ -16,7 +16,6 @@ from decimal import ROUND_HALF_UP, Decimal
 
 from .compare import dash_where, display, fill
 from .dashfile import Dashboard, Sheet
-from .tableau import SessionEnded
 
 
 @dataclass
@@ -113,7 +112,8 @@ def setup(
                     )
                     result.mismatches.append(f"{label}: {differing} cells differ")
             result.matched = not result.mismatches
-        except SessionEnded as exc:
+        except Exception as exc:  # noqa: BLE001 - one sheet never stops the rest
+            result.matched = False
             result.mismatches = [f"not set up: {exc}"]
         out.append(result)
     return out

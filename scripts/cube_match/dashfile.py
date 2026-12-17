@@ -234,6 +234,12 @@ def validate(d: Dashboard) -> list[str]:
             )
         if not s.sql or not s.cube_query.get("measures"):
             problems.append(f"{s.name}: needs both its SQL and a Cube measure")
+        for slot in ("{where}", "{dims}"):
+            if s.sql and slot not in s.sql:
+                problems.append(
+                    f"{s.name}: its SQL needs the {slot} slot, or filter checks "
+                    "cannot reach the dashboard side"
+                )
     ids = [r.id for r in d.rules]
     for r in d.rules:
         if ids.count(r.id) > 1:

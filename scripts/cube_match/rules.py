@@ -92,11 +92,11 @@ def rows_diff_sql(sheet: Sheet, cube_rows_sql: str, where: str = "TRUE") -> str:
     )
     rows = sheet.rows_sql.replace("{where}", f"({where})")
     return (
-        f"WITH d AS (SELECT DISTINCT {dash_cols} FROM ({rows})),\n"
-        f"c AS (SELECT DISTINCT {cube_cols} FROM ({cube_rows_sql})),\n"
+        f"WITH d AS (SELECT DISTINCT {dash_cols}, TRUE AS __present FROM ({rows})),\n"
+        f"c AS (SELECT DISTINCT {cube_cols}, TRUE AS __present FROM ({cube_rows_sql})),\n"
         f"j AS (SELECT {out_keys},\n"
-        f"  CASE WHEN d.student IS NULL THEN 'cube_only'\n"
-        f"       WHEN c.student IS NULL THEN 'dashboard_only'\n"
+        f"  CASE WHEN d.__present IS NULL THEN 'cube_only'\n"
+        f"       WHEN c.__present IS NULL THEN 'dashboard_only'\n"
         f"       WHEN {differs} THEN 'value_differs' END AS kind\n"
         f"  FROM d FULL OUTER JOIN c ON {on})\n"
         f"SELECT * FROM j WHERE kind IS NOT NULL"

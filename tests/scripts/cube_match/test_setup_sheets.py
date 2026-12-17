@@ -94,3 +94,21 @@ def test_export_values_parse_percent_and_commas():
     assert setup_sheets.parse_number("22.5%") == 22.5
     assert setup_sheets.parse_number("1,234") == 1234.0
     assert setup_sheets.parse_number("") is None
+
+
+class BrokenWarehouse(FakeWarehouse):
+    def run(self, sql):
+        if "FROM t" in sql and "SELECT DISTINCT" not in sql and "region_b" in sql:
+            raise RuntimeError("400 Unrecognized name: region_b")
+        return super().run(sql)
+
+
+def test_one_sheets_error_never_stops_the_others():
+    broken = _sheet("B")
+    broken.sql = broken.sql.replace("SELECT region", "SELECT region_b AS region")
+    out = setup_sheets.setup(
+        _dashboard([broken, _sheet("C")]), FakeTableau(), BrokenWarehouse(), seed=1
+    )
+    assert out[0].matched is False
+    assert out[0].mismatches[0].startswith("not set up")
+    assert out[1].matched is True
