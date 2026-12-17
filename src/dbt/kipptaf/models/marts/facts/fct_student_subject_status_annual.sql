@@ -32,6 +32,11 @@ select
     -- 2025 is the first year of the 4-bucket model; no assignment means Bucket 4
     if(sy.academic_year >= 2025, coalesce(ba.bucket, 'Bucket 4'), null) as bucket,
 
+    coalesce(ie.is_magoosh, false) as is_magoosh,
+
+    -- Magoosh exempts its subject, and the SIPPS course exempts both
+    coalesce(ie.is_magoosh or ie.is_sipps, false) as is_iready_exempt,
+
     -- Low 25: below the 25.5th percentile on last spring's FAST PM3
     if(sy.fast_dynamic_percentile_rank < .255, true, false) as is_prior_year_low_25,
 
@@ -63,3 +68,9 @@ left join
     on sy.student_number = gp.student_number
     and sy._dbt_source_project = gp._dbt_source_project
     and sy.discipline = gp.discipline
+left join
+    {{ ref("int_students__iready_exemptions") }} as ie
+    on sy.student_number = ie.student_number
+    and sy.academic_year = ie.academic_year
+    and sy._dbt_source_project = ie._dbt_source_project
+    and sy.discipline = ie.discipline

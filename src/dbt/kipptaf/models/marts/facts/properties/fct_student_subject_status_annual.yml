@@ -104,6 +104,24 @@ models:
           meta:
             contains_pii: true
             source_column: int_students__graduation_pathways.is_graduation_iep_exempt
+      - name: is_magoosh
+        data_type: boolean
+        description: >-
+          True when the student is in a Magoosh section in this subject that
+          school year, which exempts the subject from i-Ready.
+        config:
+          meta:
+            contains_pii: true
+            source_column: int_students__iready_exemptions.is_magoosh
+      - name: is_iready_exempt
+        data_type: boolean
+        description: >-
+          True when the student is exempt from i-Ready in this subject that
+          school year: a Magoosh section in the subject, or the SIPPS reading
+          intervention course, which exempts both subjects.
+        config:
+          meta:
+            contains_pii: true
 
 unit_tests:
   - name: test_fct_student_subject_status_annual_by_discipline
@@ -114,7 +132,8 @@ unit_tests:
       turns on below the 25.5th percentile, the graduation IEP exemption reaches
       each discipline's row from its own subject (FALSE with no pathway code),
       and the bucket is the year's latest assignment in the subject or Bucket 4
-      when there is none.
+      when there is none. The Magoosh and i-Ready exempt flags read the
+      student's own region and subject, and default to FALSE with no row.
     model: fct_student_subject_status_annual
     overrides:
       vars:
@@ -172,6 +191,23 @@ unit_tests:
           select 7, 2025, 'kippmiami', 'Composite', 'overall', false, 'Below Benchmark'
           union all
           select 7, 2025, 'kippnewark', 'Composite', 'overall', true, 'Well Below Benchmark'
+      - input: ref("int_students__iready_exemptions")
+        format: sql
+        rows: |
+          select
+              8 as student_number,
+              2025 as academic_year,
+              'kippnewark' as _dbt_source_project,
+              'Math' as discipline,
+              true as is_magoosh,
+              false as is_sipps
+          union all
+          select 7, 2025, 'kippmiami', 'ELA', false, true
+          union all
+          select 7, 2025, 'kippmiami', 'Math', false, true
+          union all
+          -- a row from another region does not reach student 8 in Newark
+          select 8, 2025, 'kippcamden', 'ELA', true, false
       - input: ref("int_students__bucket_assignments")
         format: sql
         rows: |
@@ -195,21 +231,29 @@ unit_tests:
           prior_year_state_test_proficiency: Level 3
           is_prior_year_low_25: false
           is_graduation_iep_exempt: null
+          is_magoosh: false
+          is_iready_exempt: true
         - discipline: Math
           latest_dibels_composite_level: null
           bucket: Bucket 4
           prior_year_state_test_proficiency: No Test
           is_prior_year_low_25: true
           is_graduation_iep_exempt: null
+          is_magoosh: false
+          is_iready_exempt: true
         - discipline: ELA
           latest_dibels_composite_level: null
           bucket: Bucket 4
           prior_year_state_test_proficiency: Level 4
           is_prior_year_low_25: false
           is_graduation_iep_exempt: true
+          is_magoosh: false
+          is_iready_exempt: false
         - discipline: Math
           latest_dibels_composite_level: null
           bucket: Bucket 4
           prior_year_state_test_proficiency: No Test
           is_prior_year_low_25: false
           is_graduation_iep_exempt: false
+          is_magoosh: true
+          is_iready_exempt: true

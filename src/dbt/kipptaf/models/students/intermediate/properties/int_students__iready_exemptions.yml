@@ -1,0 +1,149 @@
+models:
+  - name: int_students__iready_exemptions
+    description: >-
+      One row per student, region, school year and subject (ELA, Math) that has
+      a Magoosh section or the SIPPS course. Magoosh exempts the student from
+      i-Ready in its one subject; SIPPS in both.
+    config:
+      meta:
+        contains_pii: true
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns:
+              - _dbt_source_project
+              - student_number
+              - academic_year
+              - discipline
+          config:
+            severity: error
+    columns:
+      - name: _dbt_source_project
+        description:
+          District code location, passed through from the source union view.
+      - name: student_number
+        description: Student number.
+        config:
+          meta:
+            contains_pii: true
+      - name: academic_year
+        description: Starting calendar year of the school year.
+      - name: discipline
+        description: Subject the exemption applies to, ELA or Math.
+      - name: is_magoosh
+        description: >-
+          True when the student is in a Magoosh section in this subject that
+          school year.
+        config:
+          meta:
+            contains_pii: true
+      - name: is_sipps
+        description: >-
+          True when the student is in the SIPPS reading intervention course that
+          school year. The course exempts both subjects.
+        config:
+          meta:
+            contains_pii: true
+
+unit_tests:
+  - name: int_students__iready_exemptions__flags
+    description: >-
+      A Magoosh section flags its one subject; a dropped Magoosh section, a
+      different section of the study hall course, and a repeat course row flag
+      nothing; the SIPPS course flags both subjects; a student with both gets
+      one row per subject carrying both flags.
+    model: int_students__iready_exemptions
+    given:
+      - input: ref('int_students__course_enrollments')
+        rows:
+          - {
+              _dbt_source_project: kippnewark,
+              students_student_number: 1,
+              cc_academic_year: 2025,
+              courses_course_number: LOG300,
+              sections_section_number: mgmath,
+              rn_course_number_year: 1,
+              is_dropped_section: false,
+            }
+          - {
+              _dbt_source_project: kippnewark,
+              students_student_number: 2,
+              cc_academic_year: 2025,
+              courses_course_number: LOG300,
+              sections_section_number: mgela,
+              rn_course_number_year: 1,
+              is_dropped_section: true,
+            }
+          - {
+              _dbt_source_project: kippnewark,
+              students_student_number: 3,
+              cc_academic_year: 2025,
+              courses_course_number: LOG300,
+              sections_section_number: sh01,
+              rn_course_number_year: 1,
+              is_dropped_section: false,
+            }
+          - {
+              _dbt_source_project: kippcamden,
+              students_student_number: 4,
+              cc_academic_year: 2025,
+              courses_course_number: SEM01099G1,
+              sections_section_number: s1,
+              rn_course_number_year: 1,
+              is_dropped_section: false,
+            }
+          - {
+              _dbt_source_project: kippcamden,
+              students_student_number: 5,
+              cc_academic_year: 2025,
+              courses_course_number: SEM01099G1,
+              sections_section_number: s1,
+              rn_course_number_year: 1,
+              is_dropped_section: false,
+            }
+          - {
+              _dbt_source_project: kippcamden,
+              students_student_number: 5,
+              cc_academic_year: 2025,
+              courses_course_number: LOG300,
+              sections_section_number: mgmath,
+              rn_course_number_year: 1,
+              is_dropped_section: false,
+            }
+    expect:
+      rows:
+        - {
+            _dbt_source_project: kippnewark,
+            student_number: 1,
+            discipline: Math,
+            is_magoosh: true,
+            is_sipps: false,
+          }
+        - {
+            _dbt_source_project: kippcamden,
+            student_number: 4,
+            discipline: ELA,
+            is_magoosh: false,
+            is_sipps: true,
+          }
+        - {
+            _dbt_source_project: kippcamden,
+            student_number: 4,
+            discipline: Math,
+            is_magoosh: false,
+            is_sipps: true,
+          }
+        - {
+            _dbt_source_project: kippcamden,
+            student_number: 5,
+            discipline: ELA,
+            is_magoosh: false,
+            is_sipps: true,
+          }
+        - {
+            _dbt_source_project: kippcamden,
+            student_number: 5,
+            discipline: Math,
+            is_magoosh: true,
+            is_sipps: true,
+          }
