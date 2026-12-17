@@ -96,6 +96,7 @@ async function attachToIssue(ctx, childGid, issueNumber, moveParent) {
     core.warning(`No Issue task for #${issueNumber}; task left top-level`);
     return;
   }
+  if (!moveParent && parent.completed) return;
   await asana.setParent(childGid, parent.gid);
   if (moveParent && !parent.completed)
     await asana.addToSection(C.SECTIONS.inProgress, parent.gid);
@@ -222,10 +223,16 @@ async function reconcile(ctx) {
     await asana.addToSection(C.SECTIONS.ready, t.gid);
   }
   for (const { t, fill } of assign) await asana.updateTask(t.gid, fill);
-  for (const { task, parent } of plan.nest)
-    await asana.setParent(task.gid, parent.gid);
   for (const item of create)
     await createInBacklog(asana, item, item.is_pr, core);
+  // A nest Asana refuses must not stop the rest of the run.
+  for (const { task, parent } of plan.nest) {
+    try {
+      await asana.setParent(task.gid, parent.gid);
+    } catch (e) {
+      core.warning(`Could not nest ${task.name.split(" |")[0]}: ${e.message}`);
+    }
+  }
 }
 
 module.exports = async function run({

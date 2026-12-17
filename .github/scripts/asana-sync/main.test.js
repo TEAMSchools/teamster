@@ -588,3 +588,81 @@ test("reconcile nests open sub-issue tasks under their parent's task", async () 
     [["parent", "i93", "i92"]],
   );
 });
+
+test("a failed nest warns and still creates missing tasks", async () => {
+  const items = [
+    {
+      number: 92,
+      html_url: `${repo}/issues/92`,
+      title: "p",
+      state: "open",
+      user: { login: "cbini" },
+      created_at: "2026-01-01T00:00:00Z",
+    },
+    {
+      number: 93,
+      html_url: `${repo}/issues/93`,
+      title: "c",
+      state: "open",
+      user: { login: "cbini" },
+      created_at: "2026-01-01T00:00:00Z",
+    },
+    {
+      number: 94,
+      html_url: `${repo}/issues/94`,
+      title: "feat: new",
+      state: "open",
+      user: { login: "cbini" },
+      created_at: "2026-12-10T00:00:00Z",
+    },
+  ];
+  const asana = fakeAsana([
+    issueTask(92, { parent: null }),
+    issueTask(93, { parent: null }),
+  ]);
+  asana.setParent = async () => {
+    throw new Error("Asana POST setParent failed: 400");
+  };
+  const core = await go(
+    asana,
+    ctx("schedule", undefined, {}),
+    fakeGithub({ items, subIssues: [[93, 92]] }),
+    fakeCore(),
+    { dryRun: false, now },
+  );
+  assert.equal(creates(asana).length, 1);
+  assert.match(core.warnings.join(), /#93/);
+});
+
+test("onOpened does not nest a sub-issue under a completed parent task", async () => {
+  const asana = fakeAsana([issueTask(95, { completed: true })]);
+  await go(
+    asana,
+    ctx("issues", "opened", { issue: issue(96) }),
+    fakeGithub({ parent: 95 }),
+  );
+  assert.equal(
+    asana.calls.some((c) => c[0] === "parent"),
+    false,
+  );
+});
+
+test("onOpened ignores a sub-issue parent in another repository", async () => {
+  const asana = fakeAsana([issueTask(97)]);
+  const github = fakeGithub();
+  github.graphql = async () => ({
+    repository: {
+      issue: {
+        parent: {
+          number: 97,
+          repository: { nameWithOwner: "TEAMSchools/other" },
+        },
+      },
+    },
+  });
+  await go(asana, ctx("issues", "opened", { issue: issue(98) }), github);
+  assert.equal(
+    asana.calls.some((c) => c[0] === "parent"),
+    false,
+  );
+});
