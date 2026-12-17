@@ -14,7 +14,7 @@ import random
 from dataclasses import dataclass, field
 from decimal import ROUND_HALF_UP, Decimal
 
-from .compare import dash_where, fill
+from .compare import dash_where, display, fill
 from .dashfile import Dashboard, Sheet
 from .tableau import SessionEnded
 
@@ -64,11 +64,9 @@ def _from_export(sheet: Sheet, rows: list[dict]) -> dict[tuple, float | None]:
 
 
 def _from_sql(sheet: Sheet, rows: list[dict]) -> dict[tuple, float | None]:
-    scale = 100 if sheet.percent else 1
     return {
-        tuple(str(r.get(k) or "").strip() for k in sheet.keys): _round(
-            None if r.get("value") is None else float(r["value"]) * scale,
-            sheet.decimals,
+        tuple(str(r.get(k) or "").strip() for k in sheet.keys): display(
+            r.get("value"), sheet
         )
         for r in rows
     }

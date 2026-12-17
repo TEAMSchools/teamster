@@ -44,8 +44,8 @@ def _result(*rows):
 
 def test_percent_sheet_compares_on_display_scale():
     sql = compare.cell_sql(_sheet(), "SELECT 1", compare.cube_columns(_sheet()))
-    assert "ROUND(d.value * 100, 1)" in sql
-    assert "ROUND(c.value * 100, 1)" in sql
+    assert "ROUND(CAST(d.value AS NUMERIC) * 100, 1)" in sql
+    assert "ROUND(CAST(c.value AS NUMERIC) * 100, 1)" in sql
     cells = compare.cells(_result(("Camden", True, True, 22.5, 22.5)), ["region"])
     assert cells[0].status == "match"
 
@@ -120,3 +120,58 @@ def test_filter_values_reach_both_sides():
     where = compare.dash_where(_sheet(), {"Grade Level": [3, 4]})
     assert where == "CAST(grade_level AS STRING) IN ('3', '4')"
     assert grade.member  # mapped filters only
+
+
+def _with_default():
+    sheet = _sheet()
+    sheet.filters[0] = dashfile.FilterMap(
+        "Grade Level", "grade_level", f"{V}.grade_level", [3, 4]
+    )
+    return sheet
+
+
+def test_defaults_apply_to_both_sides():
+    values = compare.effective_values(_with_default())
+    assert values == {"Grade Level": [3, 4]}
+    assert "CAST(grade_level AS STRING) IN ('3', '4')" in compare.dash_where(
+        _with_default(), values
+    )
+
+
+def test_filter_under_test_drops_its_default():
+    assert compare.effective_values(_with_default(), testing="Grade Level") == {}
+
+
+def test_overrides_replace_defaults():
+    values = compare.effective_values(_with_default(), {"Grade Level": ["5"]})
+    assert values == {"Grade Level": ["5"]}
+
+
+def test_rounding_is_numeric_like_python():
+    sql = compare.cell_sql(_sheet(), "SELECT 1", compare.cube_columns(_sheet()))
+    assert "ROUND(CAST(d.value AS NUMERIC) * 100, 1)" in sql
+    ban = dataclasses.replace(_sheet(), decimals=0)
+    assert compare.display(0.285, ban) == 29.0
+    assert compare.display(None, ban) is None
+
+
+def test_sheet_with_no_dimensions_builds_valid_sql():
+    ban = dataclasses.replace(
+        _sheet(),
+        keys=[],
+        cube_query={"measures": [f"{V}.pct_aimline_meeting"]},
+        sql="SELECT AVG(x) AS value FROM t WHERE {where}{dims}",
+    )
+    sql = compare.cell_sql(ban, "SELECT 1", compare.cube_columns(ban))
+    assert "SELECT ," not in sql and "SELECT  ," not in sql
+    assert "ON TRUE" in sql
+
+
+def test_filter_on_a_key_column_is_not_added_twice():
+    region = dashfile.FilterMap("Region", "region", f"{V}.region_name", None)
+    sheet = dataclasses.replace(_sheet(), filters=[region])
+    assert compare.extra_groupings(sheet, [region]) == []
+    query = compare.cube_query(sheet, group_by=[region])
+    assert query["dimensions"].count(f"{V}.region_name") == 1
+    assert "{dims}" not in compare.fill(sheet, group_by=[region])
+    assert "region, region" not in compare.fill(sheet, group_by=[region])

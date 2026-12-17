@@ -9,9 +9,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import datetime
-from decimal import ROUND_HALF_UP, Decimal
 
-from .compare import Cell
+from .compare import Cell, display
 from .dashfile import Dashboard, Formula, Sheet
 
 
@@ -51,15 +50,6 @@ class Served:
     lag_explains: bool
 
 
-def _display(value, sheet: Sheet) -> float | None:
-    """Round like BigQuery's ROUND (half away from zero) on the display scale."""
-    if value is None:
-        return None
-    scaled = Decimal(str(value)) * (100 if sheet.percent else 1)
-    quantum = Decimal(1).scaleb(-sheet.decimals)
-    return float(scaled.quantize(quantum, rounding=ROUND_HALF_UP))
-
-
 def served(
     sheet: Sheet,
     logic_cells: list[Cell],
@@ -72,7 +62,7 @@ def served(
     measure = sheet.cube_query["measures"][0]
     logic = {tuple(str(v) for v in c.key): c.cube for c in logic_cells if c.in_cube}
     got = {
-        tuple(str(r.get(d)).strip() for d in dims): _display(r.get(measure), sheet)
+        tuple(str(r.get(d)).strip() for d in dims): display(r.get(measure), sheet)
         for r in served_rows
     }
     keys = set(logic) | set(got)

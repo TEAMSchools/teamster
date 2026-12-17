@@ -17,6 +17,7 @@ from __future__ import annotations
 import copy
 from collections.abc import Sequence
 from dataclasses import dataclass
+from decimal import ROUND_HALF_UP, Decimal
 from typing import Literal
 
 from .cube import alias
@@ -51,6 +52,42 @@ def _literal(value) -> str:
     if isinstance(value, bool):
         return "TRUE" if value else "FALSE"
     return "'" + str(value).replace("\\", "\\\\").replace("'", "\\'") + "'"
+
+
+def effective_values(
+    sheet: Sheet, overrides: dict[str, list] | None = None, testing: str | None = None
+) -> dict[str, list]:
+    """Return the filter values a check applies: the published defaults, minus the
+    filter under test, with any chosen values in place of their defaults.
+
+    A sheet's SQL and Cube query hold only its fixed logic; a filter's default
+    selection lives on its `FilterMap`, so a check can reach every other value.
+    """
+    values = {
+        f.caption: list(f.values)
+        for f in sheet.filters
+        if f.member and f.column and f.values and f.caption != testing
+    }
+    values.update(overrides or {})
+    return values
+
+
+def display(value, sheet: Sheet) -> float | None:
+    """Round a value for display the way the comparison query does.
+
+    The query casts to NUMERIC before scaling and rounds half away from zero, so
+    0.285 on a percent sheet at 0 decimals reads 29 on both sides.
+    """
+    if value is None:
+        return None
+    scaled = Decimal(str(value)) * (100 if sheet.percent else 1)
+    quantum = Decimal(1).scaleb(-sheet.decimals)
+    return float(scaled.quantize(quantum, rounding=ROUND_HALF_UP))
+
+
+def extra_groupings(sheet: Sheet, group_by: Sequence[FilterMap]) -> list[FilterMap]:
+    """Return the groupings a check adds: mapped filters not already a sheet key."""
+    return [f for f in group_by if f.column and f.member and f.column not in sheet.keys]
 
 
 def dash_where(sheet: Sheet, values: dict[str, list]) -> str:
@@ -88,8 +125,8 @@ def cube_query(
                     "values": [str(v) for v in chosen],
                 }
             )
-    for f in group_by:
-        if f.member and f.member not in query.setdefault("dimensions", []):
+    for f in extra_groupings(sheet, group_by):
+        if f.member not in query.setdefault("dimensions", []):
             query["dimensions"].append(f.member)
     return query
 
@@ -98,16 +135,15 @@ def cube_columns(sheet: Sheet, group_by: Sequence[FilterMap] = ()) -> dict[str, 
     """Map each dashboard key, extra grouping and `value` to Cube's column names."""
     dims = sheet.cube_query.get("dimensions") or []
     cols = {key: alias(dim) for key, dim in zip(sheet.keys, dims, strict=False)}
-    for f in group_by:
-        if f.column and f.member:
-            cols[f.column] = alias(f.member)
+    for f in extra_groupings(sheet, group_by):
+        cols[f.column] = alias(f.member)
     cols["value"] = alias(sheet.cube_query["measures"][0])
     return cols
 
 
 def fill(sheet: Sheet, where: str = "TRUE", group_by: Sequence[FilterMap] = ()) -> str:
     """Return the sheet's SQL with its `{where}` and `{dims}` slots filled."""
-    extra = "".join(f", {f.column}" for f in group_by if f.column and f.member)
+    extra = "".join(f", {f.column}" for f in extra_groupings(sheet, group_by))
     return sheet.sql.replace("{where}", f"({where})").replace("{dims}", extra)
 
 
@@ -130,22 +166,25 @@ def cell_sql(
     """
     keys = [k for k in columns if k != "value"]
     scale = "100" if sheet.percent else "1"
-    picked = ", ".join(f"{columns[k]} AS {k}" for k in keys)
-    joined = " AND ".join(
-        f"IFNULL({_key_expr('d', k)}, '') = IFNULL({_key_expr('c', k)}, '')"
-        for k in keys
+    picked = "".join(f"{columns[k]} AS {k}, " for k in keys)
+    joined = (
+        " AND ".join(
+            f"IFNULL({_key_expr('d', k)}, '') = IFNULL({_key_expr('c', k)}, '')"
+            for k in keys
+        )
+        or "TRUE"
     )
-    out_keys = ", ".join(
-        f"COALESCE({_key_expr('d', k)}, {_key_expr('c', k)}) AS {k}" for k in keys
+    out_keys = "".join(
+        f"COALESCE({_key_expr('d', k)}, {_key_expr('c', k)}) AS {k}, " for k in keys
     )
     return (
         f"WITH dash AS (SELECT *, TRUE AS __present FROM ({fill(sheet, where, group_by)})),\n"
-        f"cube_side AS (SELECT {picked}, {columns['value']} AS value, "
+        f"cube_side AS (SELECT {picked}{columns['value']} AS value, "
         f"TRUE AS __present FROM ({cube_sql}))\n"
-        f"SELECT {out_keys},\n"
+        f"SELECT {out_keys}\n"
         f"  d.__present IS NOT NULL AS in_dash, c.__present IS NOT NULL AS in_cube,\n"
-        f"  ROUND(d.value * {scale}, {sheet.decimals}) AS dash_value,\n"
-        f"  ROUND(c.value * {scale}, {sheet.decimals}) AS cube_value\n"
+        f"  ROUND(CAST(d.value AS NUMERIC) * {scale}, {sheet.decimals}) AS dash_value,\n"
+        f"  ROUND(CAST(c.value AS NUMERIC) * {scale}, {sheet.decimals}) AS cube_value\n"
         f"FROM dash AS d FULL OUTER JOIN cube_side AS c ON {joined}"
     )
 
