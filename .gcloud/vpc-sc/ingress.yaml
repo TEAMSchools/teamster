@@ -120,6 +120,21 @@
           - method: "*"
     resources:
       - projects/624231820004
+# The Claude runner pilot's sessions (.gcloud/claude-runner/). IAM grants in
+# 04-identity.sh decide what it can read and write.
+- title: claude-runner-bigquery
+  ingressFrom:
+    identities:
+      - serviceAccount:claude-runner@teamster-claude-runner.iam.gserviceaccount.com
+    sources:
+      - accessLevel: "*"
+  ingressTo:
+    operations:
+      - serviceName: bigquery.googleapis.com
+        methodSelectors:
+          - method: "*"
+    resources:
+      - projects/624231820004
 # Staff, including the claude.ai BigQuery connector, which signs in as the
 # person. IAM still decides what each one can read; an IP limit would block
 # the connector and remote work.
