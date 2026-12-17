@@ -12,6 +12,161 @@ tasks:
   cube_fix: "#6817"
   dashboard_fix: https://app.asana.com/0/0/1221179394581546
 
+shared:
+  # DIBELS Benchmark composite level counts: the Literacy sheets that split
+  # students by composite level (Measure Standard Grouping on its published
+  # Standard setting) and export the distinct count of scheduled students.
+  bm_level_count: &bm_level_count
+    measure: count_students
+    confirmed: true
+    rebuild_check: null
+    workbook: 72b16a4a-b3a9-47e5-bdff-ae641d9ee9e6
+    dashboard_view: kipptaf_tableau.rpt_tableau__dibels_dashboard
+    sheet_field: Distinct count of Schedule Student Number
+    decimals: 0
+    parameters:
+      Measure Standard Grouping Parameter: Standard
+    # Measure Standard Grouping on Standard is the composite level itself.
+    dashboard_columns:
+      Calculation_1322932457061154817: measure_standard_level
+    cuts: []
+    # The sheets keep Benchmark composite rows; Cube's composite is the DIBELS
+    # Benchmark overall row.
+    dashboard_filters:
+      - { dashboard: model_type, values: [BM] }
+      - { dashboard: measure_standard, values: [Composite] }
+    scope:
+      - { cube: assessment_type, values: [dibels] }
+      - { cube: test_type, values: [Benchmark] }
+      - { cube: response_type, values: [overall] }
+    sheet_query: COUNT(DISTINCT schedule_student_number)
+    rows:
+      grain:
+        - { dashboard: student_number, cube: lea_student_identifier }
+        - { dashboard: academic_year, cube: academic_year }
+        - { dashboard: expected_test, cube: administration_period }
+      values:
+        - { dashboard: measure_standard_level, cube: proficiency_level }
+      dashboard_scope:
+        - { dashboard: model_type, values: [BM] }
+        - { dashboard: measure_standard, values: [Composite] }
+    definitions:
+      dashboard: >-
+        Distinct scheduled students with a Benchmark composite score at each
+        composite level.
+      cube: >-
+        Distinct students (per student-year) with a DIBELS Benchmark overall
+        score at each proficiency_level.
+
+  # DIBELS Benchmark composite level shares on sheets that export only the
+  # percent (no count field). Needs a Cube measure that does not exist yet;
+  # `pct_students_at_proficiency_level` is a proposed name, not a member.
+  bm_level_share: &bm_level_share
+    measure: pct_students_at_proficiency_level
+    confirmed: false
+    why_off:
+      reason: >-
+        Cube has no measure for the share of students at each composite level.
+      task: "#6817"
+    rebuild_check: null
+    workbook: 72b16a4a-b3a9-47e5-bdff-ae641d9ee9e6
+    dashboard_view: kipptaf_tableau.rpt_tableau__dibels_dashboard
+    decimals: 2
+    cuts: []
+    scope:
+      - { cube: assessment_type, values: [dibels] }
+      - { cube: test_type, values: [Benchmark] }
+      - { cube: response_type, values: [overall] }
+    rows:
+      grain:
+        - { dashboard: student_number, cube: lea_student_identifier }
+        - { dashboard: academic_year, cube: academic_year }
+        - { dashboard: expected_test, cube: administration_period }
+      values:
+        - { dashboard: measure_standard_level, cube: proficiency_level }
+      dashboard_scope:
+        - { dashboard: model_type, values: [BM] }
+        - { dashboard: measure_standard, values: [Composite] }
+
+  # LP - Board Report and its Totals copy share filters and measure.
+  board_report: &board_report
+    measure: pct_students_at_proficiency_level
+    confirmed: false
+    why_off:
+      reason: >-
+        The sheet exports only the percent by composite level, and Cube has no
+        measure for the share of students at each composite level.
+      task: "#6817"
+    rebuild_check: null
+    workbook: 72b16a4a-b3a9-47e5-bdff-ae641d9ee9e6
+    dashboard_view: kipptaf_tableau.rpt_tableau__dibels_dashboard
+    sheet_field: "% of Total Distinct count of mClass Student Number"
+    decimals: 2
+    parameters:
+      Academic Year or Admin Parameter: Admin
+    # Academic Year or Admin on its Admin setting is the score's window.
+    dashboard_columns:
+      Calculation_1197394617259945984: period
+    filters:
+      Academic Year: { dashboard: academic_year, cube: academic_year }
+      "Grade Level ": { dashboard: grade_level, cube: grade_level }
+      Grade Level: { dashboard: grade_level, cube: grade_level }
+      Region: { dashboard: region, cube: region_name }
+      Testing Window: { dashboard: period, cube: administration_period }
+    # The sheets' saved selections.
+    defaults:
+      Academic Year: 2026
+      "Grade Level ": [0, 1, 2]
+      Region: Camden
+    cuts: []
+    # Measure Standard holds only Composite, so the rebuild copy drops it.
+    # Measure Level (Board), on color, is a copy of measure_standard_level (on
+    # text) under a name that is not a plain identifier; shelves cannot drop
+    # an encoding, so it stays unmapped (Cristina's call).
+    shelves:
+      drop: [Measure Standard]
+    # Enroll Status 0 is the student's status today; Cube codes it as
+    # enrollment_status. The level filter keeps the 4 levels plus NA.
+    dashboard_filters:
+      - { dashboard: model_type, values: [BM] }
+      - { dashboard: measure_standard, values: [Composite] }
+      - { dashboard: enroll_status, values: [0] }
+      - {
+          dashboard: measure_standard_level,
+          values:
+            [
+              Above Benchmark,
+              At Benchmark,
+              Below Benchmark,
+              NA,
+              Well Below Benchmark,
+            ],
+        }
+    scope:
+      - { cube: assessment_type, values: [dibels] }
+      - { cube: test_type, values: [Benchmark] }
+      - { cube: response_type, values: [overall] }
+      - { cube: enrollment_status, values: [Currently Enrolled] }
+    rows:
+      grain:
+        - { dashboard: student_number, cube: lea_student_identifier }
+        - { dashboard: academic_year, cube: academic_year }
+        - { dashboard: period, cube: administration_period }
+      values:
+        - { dashboard: measure_standard_level, cube: proficiency_level }
+      dashboard_scope:
+        - { dashboard: model_type, values: [BM] }
+        - { dashboard: measure_standard, values: [Composite] }
+        - { dashboard: enroll_status, values: [0] }
+    definitions:
+      dashboard: >-
+        Scored students (mClass student number) at each composite level, over
+        scored students in the region, grade and window; currently enrolled
+        students only.
+      cube: >-
+        Students at each proficiency_level over students with a DIBELS Benchmark
+        overall score in the slice, currently enrolled.
+
 comparisons:
   # BOY to MOY, the published default of the 2 window parameters.
   - id: pct_students_by_growth_since_first_period__growth_by_school
@@ -143,7 +298,669 @@ comparisons:
       cube: >-
         Students per growth group over the students with both a BOY and a MOY
         composite in the school.
+
+  # 1. Composite level counts by school and window. The sheet shows each
+  # level's share of the school's students in the window (% of Total, Cell);
+  # its tooltip count is what Cube can compare.
+  - id: count_students__composite_by_school
+    <<: *bm_level_count
+    sheet: Region Overview BM - Composite Performance by School
+    dims:
+      - { dashboard: school, cube: abbreviation }
+      - { dashboard: expected_test, cube: administration_period }
+      - { dashboard: Calculation_1322932457061154817, cube: proficiency_level }
+    filters:
+      Academic Year: { dashboard: academic_year, cube: academic_year }
+      Expected Test: { dashboard: expected_test, cube: administration_period }
+      Admin Window: { dashboard: expected_test, cube: administration_period }
+      Region: { dashboard: region, cube: region_name }
+      School Name: { dashboard: school, cube: abbreviation }
+      "504": { dashboard: is_504, cube: is_504 }
+      "Grade Level ": { dashboard: grade_level, cube: grade_level }
+      LEP: { dashboard: lep_status, cube: is_ell }
+      Tutoring NJ: { dashboard: tutoring_nj, cube: is_tutoring }
+      HOS: { dashboard: hos, cube: staff_head_of_school_full_name }
+      NJ Student Tier: { dashboard: nj_student_tier, cube: bucket }
+    # Expected Test's saved selection leaves out the PM seasons and null.
+    defaults:
+      Academic Year: 2026
+      Expected Test: [BOY, MOY, EOY]
+    # Admin Window is expected_test under a name that is not a plain
+    # identifier; Measure (copy) only drops null measure standards, which the
+    # Composite filter already drops.
+    shelves:
+      drop: [Admin Window]
+      add: { cols: [Expected Test] }
+      clear_filters: [Measure (copy)]
+    rebuild_check:
+      fingerprint: 7bcd7c2a6df5b1d4b9313fdd9677c63ba74bc6b3ecd388712e210386a6297009
+      cells: 80
+      matched_at: "2026-12-16T16:49:04.596044+00:00"
+      workbook_updated_at: "2026-12-16T10:10:29+00:00"
+      sheet_query_fingerprint: 2c448048878d023a694af1fe06a158af46e4ea698f0b64c00af27a3a3fc28965
+      source_fingerprint: e5c0b80e7d9a55e6ed9dbb5fe3376b00f28ac5535032fc65a077421f468e7e29
+      published: true
+      cuts:
+        - "{}"
+      totals_skipped: 0
+      shelves:
+        drop:
+          - Admin Window
+        clear_filters:
+          - Measure (copy)
+        add:
+          cols:
+            - Expected Test
+      missing_cuts: []
+      missing_filters:
+        - Enroll Status
+        - GT
+        - Has IEP
+        - MTSS Enrollment
+        - Measure (copy)
+        - Measure Standard
+        - Model Type
+        - SIPPS
+        - School Level
+      restricting_filters:
+        - Measure Standard
+        - Model Type
+      filter_notes: {}
+      missing_columns:
+        Has IEP: iep_status
+        MTSS Enrollment: mtss_enrollment
+        Measure Standard: measure_standard
+        School Level: school_level
+        GT: gifted_and_talented
+        Enroll Status: enroll_status
+        Model Type: model_type
+
+  # 3. School Overview level counts by school, grade and window, for every
+  # school (the sheet is saved on 1 school).
+  - id: count_students__school_performance
+    <<: *bm_level_count
+    sheet: School Overview BM - Performance
+    parameters:
+      Measure Standard Grouping Parameter: Standard
+      "School Overview - Benchmark Column #1 Parameter": Grade Level
+      "School Overview - Benchmark Column #2 Parameter": Measure
+      "School Overview - Benchmark Column #3 Parameter": Admin
+      "School Overview - Benchmark Column #4 Parameter": Admin
+    dims:
+      - { dashboard: school, cube: abbreviation }
+      - { dashboard: grade_level, cube: grade_level }
+      - { dashboard: expected_test, cube: administration_period }
+      - { dashboard: Calculation_1322932457061154817, cube: proficiency_level }
+    filters:
+      Academic Year: { dashboard: academic_year, cube: academic_year }
+      Expected Test (copy):
+        { dashboard: expected_test, cube: administration_period }
+      School Name: { dashboard: school, cube: abbreviation }
+      "Grade Level ": { dashboard: grade_level, cube: grade_level }
+      "504": { dashboard: is_504, cube: is_504 }
+      LEP: { dashboard: lep_status, cube: is_ell }
+      HOS: { dashboard: hos, cube: staff_head_of_school_full_name }
+      NJ Student Tier: { dashboard: nj_student_tier, cube: bucket }
+      Section: { dashboard: section_number, cube: identifier }
+    defaults:
+      Academic Year: 2026
+      Expected Test (copy): [BOY, MOY, EOY]
+    # The 4 Benchmark columns are grade, measure, window and window at the
+    # published default, under names that are not plain identifiers; measure
+    # is always Composite here. The saved 1-school filter is cleared so every
+    # school is checked (needs a network-scope viewer), as on
+    # pct_tested__school_overview. Measure Standard Grouping (copy), on text,
+    # repeats the color's level; shelves cannot drop it.
+    shelves:
+      drop:
+        [
+          "School Overview - Benchmark Column #1",
+          "School Overview - Benchmark Column #2",
+          "School Overview - Benchmark Column #3",
+          "School Overview - Benchmark Column #4",
+        ]
+      add: { rows: [School Name], cols: [Grade Level, Expected Test] }
+      clear_filters: [School Name, Measure (copy)]
+    rebuild_check:
+      fingerprint: ad4e13350f7f3cf89c0d0516ce74331563e181b0794fc9dee5b03a156f939f0c
+      cells: 359
+      matched_at: "2026-12-16T16:49:35.649344+00:00"
+      workbook_updated_at: "2026-12-16T10:10:29+00:00"
+      sheet_query_fingerprint: bd908540650104a593399422962292a2a3284490f7212c37a8de25cfa17bf10e
+      source_fingerprint: e5c0b80e7d9a55e6ed9dbb5fe3376b00f28ac5535032fc65a077421f468e7e29
+      published: true
+      cuts:
+        - "{}"
+      totals_skipped: 0
+      shelves:
+        drop:
+          - "School Overview - Benchmark Column #1"
+          - "School Overview - Benchmark Column #2"
+          - "School Overview - Benchmark Column #3"
+          - "School Overview - Benchmark Column #4"
+        clear_filters:
+          - School Name
+          - Measure (copy)
+        add:
+          rows:
+            - School Name
+          cols:
+            - Grade Level
+            - Expected Test
+      missing_cuts:
+        - Measure Standard Grouping (copy)
+      missing_filters:
+        - Admin Window
+        - Enroll Status
+        - GT
+        - Has IEP
+        - MTSS Enrollment
+        - Measure (copy)
+        - Measure Standard
+        - Model Type
+        - SIPPS
+        - "School Overview - Benchmark Column #1"
+        - "School Overview - Benchmark Column #2"
+        - "School Overview - Benchmark Column #3"
+        - "School Overview - Benchmark Column #4"
+      restricting_filters:
+        - Measure Standard
+        - Model Type
+      filter_notes:
+        Admin Window: copy of Expected Test (copy)
+      missing_columns:
+        Has IEP: iep_status
+        MTSS Enrollment: mtss_enrollment
+        Measure Standard: measure_standard
+        GT: gifted_and_talented
+        Enroll Status: enroll_status
+        Model Type: model_type
+
+  # 4. Composite growth share by section, the closest template being
+  # pct_students_by_growth_since_first_period__growth_by_school. BOY to MOY,
+  # the published default of the 2 window parameters.
+  - id: pct_students_by_growth_since_first_period__growth_by_teacher
+    measure: pct_students_by_growth_since_first_period
+    confirmed: true
+    rebuild_check:
+      fingerprint: c0d25f427a1128e546418f7d7e9f832337d40c433dad292e52f13df3feff2c47
+      cells: 1461
+      matched_at: "2026-12-16T16:57:05.079130+00:00"
+      workbook_updated_at: "2026-12-16T10:10:29+00:00"
+      sheet_query_fingerprint: cedf29a7185662f07c21c277741ed284c2ff9e5efb7f0d534b23f547cd223cde
+      source_fingerprint: e5c0b80e7d9a55e6ed9dbb5fe3376b00f28ac5535032fc65a077421f468e7e29
+      published: true
+      cuts:
+        - '{"Academic Year": 2025}'
+      totals_skipped: 0
+      shelves:
+        drop:
+          - "Grade Level "
+        clear_filters:
+          - School Name
+        add:
+          cols:
+            - School Name
+            - Grade Level
+      missing_cuts: []
+      missing_filters:
+        - Enroll Status
+        - GT
+        - Has IEP
+        - MTSS Enrollment
+        - Measure Standard
+        - Model Type
+        - SIPPS
+      restricting_filters:
+        - Model Type
+      filter_notes: {}
+      missing_columns:
+        Model Type: model_type
+        Has IEP: iep_status
+        MTSS Enrollment: mtss_enrollment
+        GT: gifted_and_talented
+        Measure Standard: measure_standard
+        Enroll Status: enroll_status
+    workbook: 72b16a4a-b3a9-47e5-bdff-ae641d9ee9e6
+    sheet: School Overview BM - Composite Performance Growth by Teacher
+    sheet_field: >-
+      Positive Standard Label Measure Level Growth End vs Start Cat Course
+      Section
+    dashboard_view: kipptaf_tableau.rpt_tableau__dibels_dashboard
+    decimals: 2
+    parameters:
+      Select Start Window Parameter: BOY
+      Select End Window Parameter: MOY
+    dims:
+      - { dashboard: school, cube: abbreviation }
+      - { dashboard: grade_level, cube: grade_level }
+      - { dashboard: section_number, cube: identifier }
+      - {
+          dashboard: Calculation_1415537719276290071,
+          cube: proficiency_level_growth_since_first_period,
+        }
+    filters:
+      Academic Year: { dashboard: academic_year, cube: academic_year }
+      School Name: { dashboard: school, cube: abbreviation }
+      Section: { dashboard: section_number, cube: identifier }
+      "504": { dashboard: is_504, cube: is_504 }
+      "Grade Level ": { dashboard: grade_level, cube: grade_level }
+      LEP: { dashboard: lep_status, cube: is_ell }
+      HOS: { dashboard: hos, cube: staff_head_of_school_full_name }
+      NJ Student Tier: { dashboard: nj_student_tier, cube: bucket }
+    defaults:
+      Academic Year: 2026
+    # 2025-26, as a cut: the saved year has no MOY Composite yet.
+    cuts:
+      - { Academic Year: 2025 }
+    # Grade Level is a text copy of grade_level under a name that is not a
+    # plain identifier; the saved 1-school filter is cleared so every school
+    # is checked.
+    shelves:
+      drop: ["Grade Level "]
+      add: { cols: [School Name, Grade Level] }
+      clear_filters: [School Name]
+    # The sheet keeps every BM row, whatever the measure standard.
+    dashboard_filters:
+      - { dashboard: model_type, values: [BM] }
+    scope:
+      - { cube: assessment_type, values: [dibels] }
+      - { cube: response_type, values: [overall] }
+      - { cube: administration_period, values: [MOY] }
+    # Composite Measure Level Growth at End vs Start Category, copied from the
+    # growth-by-school comparison.
+    dashboard_columns:
+      Calculation_1415537719276290071: >-
+        CASE WHEN (AVG(IF(period = 'MOY' AND measure_standard = 'Composite',
+        measure_standard_level_int, NULL)) OVER (PARTITION BY academic_year,
+        schedule_student_number) - AVG(IF(period = 'BOY' AND measure_standard =
+        'Composite', measure_standard_level_int, NULL)) OVER (PARTITION BY
+        academic_year, schedule_student_number)) IS NULL THEN 'Missing
+        Assessment' WHEN (AVG(IF(period = 'MOY' AND measure_standard =
+        'Composite', measure_standard_level_int, NULL)) OVER (PARTITION BY
+        academic_year, schedule_student_number) - AVG(IF(period = 'BOY' AND
+        measure_standard = 'Composite', measure_standard_level_int, NULL)) OVER
+        (PARTITION BY academic_year, schedule_student_number)) >= 2 THEN '2+
+        Level Growth' WHEN (AVG(IF(period = 'MOY' AND measure_standard =
+        'Composite', measure_standard_level_int, NULL)) OVER (PARTITION BY
+        academic_year, schedule_student_number) - AVG(IF(period = 'BOY' AND
+        measure_standard = 'Composite', measure_standard_level_int, NULL)) OVER
+        (PARTITION BY academic_year, schedule_student_number)) = 1 THEN '1 Level
+        Growth' WHEN (AVG(IF(period = 'MOY' AND measure_standard = 'Composite',
+        measure_standard_level_int, NULL)) OVER (PARTITION BY academic_year,
+        schedule_student_number) - AVG(IF(period = 'BOY' AND measure_standard =
+        'Composite', measure_standard_level_int, NULL)) OVER (PARTITION BY
+        academic_year, schedule_student_number)) = 0 THEN 'No Change' ELSE '1+
+        Negative Growth' END
+    # The 2 FIXED counts of scored students (per section and growth group, and
+    # per section) ignore the sheet's non-context filters, so they run over
+    # every row before {where}; the sheet then averages their ratio over its
+    # BM rows.
+    sheet_query_sql: >-
+      WITH f AS (SELECT *, COUNT(DISTINCT mclass_student_number) OVER
+        (PARTITION BY academic_year, school, schedule_student_grade_level,
+        course_name, section_number, Calculation_1415537719276290071) AS
+      n_group,
+        COUNT(DISTINCT mclass_student_number) OVER (PARTITION BY academic_year,
+        school, course_name, section_number, schedule_student_grade_level) AS
+        n_section FROM ({rows}))
+      SELECT {dims}, AVG(SAFE_DIVIDE(n_group, n_section)) AS value FROM f WHERE
+      {where} GROUP BY {dims}
+    rows:
+      grain:
+        - { dashboard: student_number, cube: lea_student_identifier }
+        - { dashboard: academic_year, cube: academic_year }
+      values:
+        - {
+            dashboard: Calculation_1415537719276290071,
+            cube: proficiency_level_growth_since_first_period,
+          }
+      dashboard_scope:
+        - { dashboard: model_type, values: [BM] }
+        - { dashboard: measure_standard, values: [Composite] }
+        - { dashboard: period, values: [MOY] }
+    definitions:
+      dashboard: >-
+        Students per growth group over every scored student in the section (any
+        Benchmark or PM row there, by course, section and the schedule's grade),
+        Missing Assessment included.
+      cube: >-
+        Students per growth group over the students with both a BOY and a MOY
+        composite, by the section of their MOY composite.
+
+  # 5. Average Benchmark measure scores (composite left out), school level, K-2
+  # (the saved grade group). The other 3 levels share the same rows.
+  - id: avg_scale_score__lp_average_scores_school
+    measure: avg_scale_score
+    confirmed: true
+    rebuild_check:
+      fingerprint: 4da25d986f40168c44dbe287aebcd956844428c5249431af335819794a4a2559
+      cells: 1890
+      matched_at: "2026-12-16T16:50:37.395359+00:00"
+      workbook_updated_at: "2026-12-16T10:10:29+00:00"
+      sheet_query_fingerprint: 44aa200769ffe5b14cef58a6b816e41e8f1d42dedbbd0fa312d0b1bf2b145e98
+      source_fingerprint: e5c0b80e7d9a55e6ed9dbb5fe3376b00f28ac5535032fc65a077421f468e7e29
+      published: true
+      cuts:
+        - "{}"
+      totals_skipped: 0
+      shelves:
+        drop:
+          - Count
+          - Advisory
+          - Expected Round
+          - Expected Grade Level
+          - School
+        clear_filters:
+          - Measure Names
+        add:
+          rows:
+            - School Name
+            - Grade Level
+      missing_cuts: []
+      missing_filters:
+        - Expected Grade Level
+        - Expected Round
+        - Grade Level (group)
+        - Model Type
+        - School
+      restricting_filters:
+        - Grade Level (group)
+        - Model Type
+      filter_notes:
+        School: copy of School Name
+      missing_columns:
+        Model Type: model_type
+        Expected Grade Level: expected_grade_level
+        Expected Round: expected_round_number
+    workbook: 72b16a4a-b3a9-47e5-bdff-ae641d9ee9e6
+    sheet: LP - Average Scores
+    sheet_field: Avg Scores by Standard - School-Level
+    dashboard_view: kipptaf_tableau.rpt_tableau__dibels_dashboard
+    decimals: 2
+    dims:
+      - { dashboard: academic_year, cube: academic_year }
+      - { dashboard: region, cube: region_name }
+      - { dashboard: school, cube: abbreviation }
+      - { dashboard: expected_test, cube: administration_period }
+      - { dashboard: grade_level, cube: grade_level }
+      - { dashboard: expected_measure_standard, cube: response_type_code }
+    filters:
+      Region: { dashboard: region, cube: region_name }
+      Grade Level: { dashboard: grade_level, cube: grade_level }
+      School Name: { dashboard: school, cube: abbreviation }
+      Expected Test: { dashboard: expected_test, cube: administration_period }
+      Is SIPPS: { dashboard: is_sipps, cube: is_sipps }
+    # Grade Level (group) K-2 is grades 0 to 2 of grade_level.
+    defaults:
+      Grade Level: [0, 1, 2]
+    cuts: []
+    # Count is a row counter, Advisory has no Cube member (lit-6), Expected
+    # Round is 1 per Benchmark window, and Expected Grade Level and School
+    # are grade_level and school written out; the copy shows the plain fields.
+    shelves:
+      drop: [Count, Advisory, Expected Round, Expected Grade Level, School]
+      add: { rows: [School Name, Grade Level] }
+      clear_filters: [Measure Names]
+    dashboard_filters:
+      - { dashboard: model_type, values: [BM] }
+      - {
+          dashboard: expected_measure_standard,
+          operator: not_equals,
+          values: [Composite],
+        }
+    scope:
+      - { cube: assessment_type, values: [dibels] }
+      - { cube: test_type, values: [Benchmark] }
+      - { cube: response_type, values: [standard] }
+      # Keeps Cube off proficiency_rollup, which serves the averages from stored
+      # data the validator cannot read as of the run's moment; every score row
+      # has a key.
+      - { cube: assessment_score_key, operator: set }
+    # Avg Scores by Standard - School-Level is a FIXED average, so it runs over
+    # every row before {where}, as Tableau's FIXED ignores non-context filters.
+    sheet_query_sql: >-
+      WITH f AS (SELECT *, AVG(measure_standard_score) OVER (PARTITION BY
+        academic_year, school, expected_test, expected_round_number,
+        expected_grade_level, expected_measure_standard) AS school_avg
+        FROM ({rows}))
+      SELECT {dims}, AVG(school_avg) AS value FROM f WHERE {where} GROUP BY
+      {dims}
+    rows:
+      grain:
+        - { dashboard: student_number, cube: lea_student_identifier }
+        - { dashboard: academic_year, cube: academic_year }
+        - { dashboard: expected_test, cube: administration_period }
+        - { dashboard: expected_measure_standard, cube: response_type_code }
+      values:
+        - { dashboard: measure_standard_score, cube: scale_score }
+      dashboard_scope:
+        - { dashboard: model_type, values: [BM] }
+        - {
+            dashboard: expected_measure_standard,
+            operator: not_equals,
+            values: [Composite],
+          }
+        - { dashboard: measure_standard, operator: set }
+    definitions:
+      dashboard: >-
+        Average measure score per school, year, window, grade and measure
+        standard, over every scored Benchmark row.
+      cube: >-
+        Average scale_score of DIBELS Benchmark standard rows in the slice.
+
+  # 6. LP - Board Report: share by composite level per region, grade and
+  # window. Off until Cube has a share measure (see bm_level_share).
+  - id: pct_students_at_proficiency_level__board_report
+    <<: *board_report
+    sheet: LP - Board Report
+    dims:
+      - { dashboard: region, cube: region_name }
+      - { dashboard: grade_level, cube: grade_level }
+      - {
+          dashboard: Calculation_1197394617259945984,
+          cube: administration_period,
+        }
+      - { dashboard: measure_standard_level, cube: proficiency_level }
+    shelves:
+      drop: [Measure Standard, "Grade Level "]
+      add: { rows: [Grade Level] }
+    # % of Total along the 2 level fields: the share of distinct scored
+    # students within each region, grade and window.
+    sheet_query_sql: >-
+      WITH base AS (SELECT *, COUNT(DISTINCT mclass_student_number) OVER
+        (PARTITION BY region, grade_level, Calculation_1197394617259945984) AS
+        n_cell FROM ({rows}) WHERE {where})
+      SELECT {dims}, SAFE_DIVIDE(COUNT(DISTINCT mclass_student_number),
+        ANY_VALUE(n_cell)) AS value
+      FROM base GROUP BY {dims}
+
+  # 7. LP - Board Report (Totals): the same, every grade together ("All").
+  - id: pct_students_at_proficiency_level__board_report_totals
+    <<: *board_report
+    sheet: LP - Board Report (Totals)
+    dims:
+      - { dashboard: region, cube: region_name }
+      - {
+          dashboard: Calculation_1197394617259945984,
+          cube: administration_period,
+        }
+      - { dashboard: measure_standard_level, cube: proficiency_level }
+    # "All" is a constant label.
+    shelves:
+      drop: [Measure Standard, '"All"']
+    sheet_query_sql: >-
+      WITH base AS (SELECT *, COUNT(DISTINCT mclass_student_number) OVER
+        (PARTITION BY region, Calculation_1197394617259945984) AS n_cell
+        FROM ({rows}) WHERE {where})
+      SELECT {dims}, SAFE_DIVIDE(COUNT(DISTINCT mclass_student_number),
+        ANY_VALUE(n_cell)) AS value
+      FROM base GROUP BY {dims}
+
+  # 8. Composite level counts by cohort (graduation year), year and window,
+  # network-wide; the sheet counts rows (COUNT), 1 per student and window here.
+  - id: count_students__composite_cohort_over_time
+    <<: *bm_level_count
+    sheet: LP - Composite Cohort Over Time
+    sheet_field: Count of Schedule Student Number
+    sheet_query: COUNT(schedule_student_number)
+    dims:
+      - { dashboard: cohort, cube: graduation_year }
+      - { dashboard: academic_year, cube: academic_year }
+      - { dashboard: expected_test, cube: administration_period }
+      - { dashboard: Calculation_1322932457061154817, cube: proficiency_level }
+    filters:
+      Academic Year: { dashboard: academic_year, cube: academic_year }
+      Region: { dashboard: region, cube: region_name }
+      School Name: { dashboard: school, cube: abbreviation }
+    defaults:
+      Academic Year: [2025, 2026]
+    shelves:
+      drop: [Admin Window]
+      add: { cols: [Expected Test] }
+    rebuild_check:
+      fingerprint: 5ac0ba8856b50b8e5f34f84a97cb14df2c6f13f4bb2e7a6c16cdb339b8f3d9f3
+      cells: 144
+      matched_at: "2026-12-16T16:50:07.761816+00:00"
+      workbook_updated_at: "2026-12-16T10:10:29+00:00"
+      sheet_query_fingerprint: 1e6e56a550e126e7b2c561c1825c4a18687d9bb6d83312d8a2416927f2f9b488
+      source_fingerprint: e5c0b80e7d9a55e6ed9dbb5fe3376b00f28ac5535032fc65a077421f468e7e29
+      published: true
+      cuts:
+        - "{}"
+      totals_skipped: 0
+      shelves:
+        drop:
+          - Admin Window
+        add:
+          cols:
+            - Expected Test
+      missing_cuts: []
+      missing_filters:
+        - Enroll Status
+        - Measure Standard
+        - Model Type
+      restricting_filters:
+        - Measure Standard
+        - Model Type
+      filter_notes: {}
+      missing_columns:
+        Measure Standard: measure_standard
+        Enroll Status: enroll_status
+        Model Type: model_type
+
+  # 10. School Overview BM - Measure Level by GL Overall exports only its
+  # share (% of Total along Pane), so it needs the share measure too.
+  - id: pct_students_at_proficiency_level__measure_level_by_gl
+    <<: *bm_level_share
+    sheet: School Overview BM - Measure Level by GL Overall
+    sheet_field: "% of Total Distinct count of Schedule Student Number"
+    dims:
+      - { dashboard: school, cube: abbreviation }
+      - { dashboard: expected_test, cube: administration_period }
+      - { dashboard: grade_level, cube: grade_level }
+      - { dashboard: measure_standard_level, cube: proficiency_level }
+    filters:
+      Academic Year: { dashboard: academic_year, cube: academic_year }
+      Expected Test (copy):
+        { dashboard: expected_test, cube: administration_period }
+      School Name: { dashboard: school, cube: abbreviation }
+      "504": { dashboard: is_504, cube: is_504 }
+      LEP: { dashboard: lep_status, cube: is_ell }
+      NJ Student Tier: { dashboard: nj_student_tier, cube: bucket }
+    defaults:
+      Academic Year: 2026
+      Expected Test (copy): [BOY, MOY, EOY]
+    # Measure Standard is always Composite here; Measure Names filters fields
+    # no shelf shows.
+    shelves:
+      drop: [Admin Window, Measure Standard]
+      add: { rows: [School Name, Expected Test] }
+      clear_filters: [Measure Names, School Name]
+    dashboard_filters:
+      - { dashboard: model_type, values: [BM] }
+      - { dashboard: measure_standard, values: [Composite] }
+    # Pane (across then down): the denominator is the grade's distinct
+    # students across every window and level, not the window's.
+    sheet_query_sql: >-
+      WITH base AS (SELECT *, COUNT(DISTINCT schedule_student_number) OVER
+        (PARTITION BY school, grade_level) AS n_pane FROM ({rows}) WHERE
+        {where})
+      SELECT {dims}, SAFE_DIVIDE(COUNT(DISTINCT schedule_student_number),
+        ANY_VALUE(n_pane)) AS value
+      FROM base GROUP BY {dims}
+
+  # 11. Region Overview PM - Goals SL Report: the internal PM word goals from
+  # the goals sheet. Off: a comparison needs a Cube measure, and the goals are
+  # dimensions on score rows (starting_score_goal, cumulative_growth_goal).
+  # `avg_cumulative_growth_goal` is a proposed name, not a member.
+  - id: avg_cumulative_growth_goal__goals_sl_report
+    measure: avg_cumulative_growth_goal
+    confirmed: false
+    why_off:
+      reason: >-
+        Cube serves the PM word goals as dimensions on score rows, and a
+        comparison needs a measure.
+      task: "#6817"
+    rebuild_check: null
+    workbook: 72b16a4a-b3a9-47e5-bdff-ae641d9ee9e6
+    sheet: Region Overview PM - Goals SL Report
+    sheet_field: AVG(Cumulative Growth Words)
+    dashboard_view: kipptaf_google_sheets.stg_google_sheets__dibels_pm_goals
+    decimals: 2
+    dims:
+      - { dashboard: admin_season, cube: pm_season }
+      - { dashboard: region, cube: region_name }
+      - { dashboard: assessment_grade, cube: grade_level }
+      - { dashboard: measure_standard, cube: response_type_code }
+      - { dashboard: round_number, cube: pm_round_number }
+    filters:
+      Academic Year: { dashboard: academic_year, cube: academic_year }
+      Admin Season: { dashboard: admin_season, cube: pm_season }
+      Assessment Grade: { dashboard: assessment_grade, cube: grade_level }
+      Region: { dashboard: region, cube: region_name }
+    defaults:
+      Academic Year: 2026
+      Admin Season: [BOY->MOY, MOY->EOY]
+      Assessment Grade: [K, "1", "2"]
+      Region: Camden
+    cuts: []
+    # PM Goals - Measure + SW joins measure_standard and starting_words (a
+    # measure, so it cannot be a row) into 1 label; the copy shows the measure.
+    shelves:
+      drop: [PM Goals - Measure + SW]
+      add: { rows: [Measure Standard] }
+    # PM Goal Include is saved on null (rows the sheet keeps).
+    dashboard_filters:
+      - { dashboard: pm_goal_include, operator: set }
+    scope:
+      - { cube: assessment_type, values: [dibels] }
+      - { cube: test_type, values: [Progress Monitoring] }
+      - { cube: response_type, values: [standard] }
+    sheet_query: AVG(cumulative_growth_words)
+    rows:
+      grain:
+        - { dashboard: region, cube: region_name }
+        - { dashboard: admin_season, cube: pm_season }
+        - { dashboard: round_number, cube: pm_round_number }
+        - { dashboard: assessment_grade, cube: grade_level }
+        - { dashboard: measure_standard, cube: response_type_code }
+      values:
+        - { dashboard: cumulative_growth_words, cube: cumulative_growth_goal }
+
 not_compared:
+  - sheet: Region Overview BM - Demographics
+    why: >-
+      At its published default (Region, then School, Demographics All) it shows
+      the composite level shares by region and school with the same filters and
+      formula as Region Overview BM - Composite Performance by School, compared
+      in count_students__composite_by_school, pooled over the windows. Its
+      columns are a hierarchy the viewer picks.
+  - sheet: LP - Composite Over Time
+    why: >-
+      The composite level counts by year and window of LP - Composite Cohort
+      Over Time, compared in count_students__composite_cohort_over_time, without
+      the cohort split.
   - sheet: Region Overview PM - Met Growth
     why: >-
       Growth between 2 rounds the user picks: each student's score in 1 round
@@ -155,6 +972,22 @@ not_compared:
       A student roster of the same growth between 2 chosen rounds. Cube serves
       each student's score per round; the tool reading Cube computes the change
       and its label (decided Dec 15).
+  - sheet: Percent Mastery Aggregate
+    why: >-
+      Reads the sight words extract (rpt_tableau__sight_words_dashboard), which
+      no Cube view serves.
+  - sheet: Student Mastery Quiz
+    why: >-
+      Reads the sight words extract (rpt_tableau__sight_words_dashboard), which
+      no Cube view serves.
+  - sheet: Student Mastery by Term
+    why: >-
+      Reads the sight words extract (rpt_tableau__sight_words_dashboard), which
+      no Cube view serves.
+  - sheet: School Overview BM - School-Grade Measure Level Roster
+    why: >-
+      A student roster: 1 row per student with that student's Benchmark measure
+      score. Cube serves the same scores as 1 row per student and measure.
 decisions:
   - id: litg-1
     missing_filter: Enroll Status

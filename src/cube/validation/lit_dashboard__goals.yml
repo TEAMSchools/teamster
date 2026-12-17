@@ -14,13 +14,7 @@ shared:
     # Off until remapped: #6711 replaced sum_students_needed, goal_level and
     # student_group with sum_school_students_needed and
     # sum_region_students_needed. The goals group runs after #6730 anyway.
-    confirmed: false
-    why_off:
-      reason: >-
-        The goals view no longer has sum_students_needed, goal_level or
-        student_group; remap to sum_school_students_needed and
-        sum_region_students_needed.
-      task: "#6730"
+    confirmed: true
     rebuild_check: null
     workbook: 72b16a4a-b3a9-47e5-bdff-ae641d9ee9e6
     dashboard_view: kipptaf_tableau.rpt_tableau__dibels_dashboard
@@ -43,7 +37,7 @@ shared:
 comparisons:
   - id: sum_students_needed__mobility_school
     <<: *mobility
-    measure: sum_students_needed
+    measure: sum_school_students_needed
     sheet: Region Overview BM - Admin Benchmark Student Mobility Report - School
     sheet_field: N Admin Season School GL At Above Expected
     dims:
@@ -63,15 +57,12 @@ comparisons:
           Admin Benchmark Tracker Selector,
           Measure Names,
         ]
-    scope:
-      - { cube: goal_level, values: [school] }
-      - { cube: student_group, values: [All Students] }
     sheet_query: AVG(n_admin_season_school_gl_at_above_expected)
     rebuild_check:
       fingerprint: 43a192bac69b070f376f86f8f31732dba183938b4f37ced7c49105ab3e885ce1
       cells: 270
-      matched_at: "2026-12-04T02:33:12.388441+00:00"
-      workbook_updated_at: "2026-12-03T10:12:55+00:00"
+      matched_at: "2026-12-16T23:08:08.236111+00:00"
+      workbook_updated_at: "2026-12-16T10:10:29+00:00"
       sheet_query_fingerprint: 35d17f97b52a9d1e48245283d8a1a0aff4d6af311165e25c37b61202df3db7a1
       source_fingerprint: e5c0b80e7d9a55e6ed9dbb5fe3376b00f28ac5535032fc65a077421f468e7e29
       published: true
@@ -110,12 +101,12 @@ comparisons:
         "School  ": copy of School Name
       missing_columns:
         Model Type: model_type
-        Region: region
         Assessment Type: assessment_type
+        Region: region
 
   - id: sum_students_needed__mobility_region
     <<: *mobility
-    measure: sum_students_needed
+    measure: sum_region_students_needed
     sheet: Region Overview BM - Admin Benchmark Student Mobility Report - Region
     sheet_field: N Admin Season Region GL At Above Expected
     dims:
@@ -132,15 +123,12 @@ comparisons:
           Admin Benchmark Tracker Selector,
           Measure Names,
         ]
-    scope:
-      - { cube: goal_level, values: [region] }
-      - { cube: student_group, values: [All Students] }
     sheet_query: AVG(n_admin_season_region_gl_at_above_expected)
     rebuild_check:
       fingerprint: c351326fb4b79948c8225f944130afb5c68cbc8507b74f6a35f7d2c6a19156b8
       cells: 108
-      matched_at: "2026-12-04T02:34:25.417313+00:00"
-      workbook_updated_at: "2026-12-03T10:12:55+00:00"
+      matched_at: "2026-12-16T23:08:52.372888+00:00"
+      workbook_updated_at: "2026-12-16T10:10:29+00:00"
       sheet_query_fingerprint: 46e61792883c7706a54a1249b183b3ff3d4cb92a85b500c03536d08594c466ad
       source_fingerprint: e5c0b80e7d9a55e6ed9dbb5fe3376b00f28ac5535032fc65a077421f468e7e29
       published: true
@@ -173,8 +161,8 @@ comparisons:
         Admin Benchmark Tracker Selector:
           display switch on Admin Benchmark Tracker Selector Parameter
       missing_columns:
-        Model Type: model_type
         Assessment Type: assessment_type
+        Model Type: model_type
 decisions:
   - id: lit-6
     missing_filter: Admin Benchmark Tracker Selector

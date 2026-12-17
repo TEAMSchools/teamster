@@ -1,58 +1,6 @@
 [
   {
     "id": "Q1",
-    "reason": "Cube keeps a student only when the student record its section enrollment reaches reads Currently Enrolled; the dashboard reads the student's current status. T&L to decide whether a student enrolled now drops out because an earlier school record no longer reads Currently Enrolled. <10 students",
-    "decisions": ["lit-19", "lit-20"],
-    "views": ["student_assessment_expectations_view"],
-    "definitions": {
-      "dashboard": [
-        "`pct_tested__lp_region` in `student_assessment_expectations_view`: Scheduled students who completed the round (tested on every measure the round expected), over scheduled students, per year and window",
-        "`pct_tested__lp_school` in `student_assessment_expectations_view`: Scheduled students who completed the round, over scheduled students, per school, grade and window"
-      ],
-      "cube": [
-        "`pct_tested__lp_region` in `student_assessment_expectations_view`: Expected students with a Composite score, over expected students (those with an ELA section), per student and window",
-        "`pct_tested__lp_school` in `student_assessment_expectations_view`: Expected students with a Composite score, over expected students (those with an ELA section), per school, grade and window"
-      ]
-    },
-    "evidence": [
-      "cause (cube side): the student record Cube reaches through the expectation's section enrollment is not Currently Enrolled (enrollment_status), so the comparison's Cube scope drops it; the dashboard reads the student's current enroll_status",
-      "lead: read docs/models/ddi-stack-data-model.md (mentions bridge_assessment_expectations_enrollment_scoped), docs/models/dibels-dashboard-data-model.md (mentions rpt_tableau__dibels_dashboard, bridge_assessment_expectations_enrollment_scoped)"
-    ],
-    "counts": [
-      "cause `the student record Cube reaches through the expectation's section enrollment is not Currently Enrolled (enrollment_status), so the comparison's Cube scope drops it; the dashboard reads the student's current enroll_status` on the cube side",
-      "`pct_tested__lp_region` (dashboard_only): <10 row groups, <10 rows",
-      "`pct_tested__lp_school` (dashboard_only): <10 row groups, <10 rows"
-    ],
-    "hand_checks": [
-      {
-        "none": "no group cell with 10+ students differs; find an example under your own access",
-        "view": "student_assessment_expectations_view",
-        "comparisons": ["pct_tested__lp_region", "pct_tested__lp_school"]
-      }
-    ],
-    "moment": {
-      "start": "2026-12-14T20:41:12.597000+00:00",
-      "end": "2026-12-14T20:41:30.496000+00:00",
-      "job_id": "adbc-cd6a769b-6eed-48a6-9208-3d058bfd2fff"
-    },
-    "expires": "2026-12-21T20:41:12.597000+00:00",
-    "expired": false,
-    "reproduce": {
-      "queries": [],
-      "explanations": [
-        {
-          "bucket": "C3",
-          "query": null,
-          "path": "explanations/lit_dashboard__expectations/pct_tested__lp_region__dashboard_only.sql"
-        }
-      ],
-      "blob": "https://github.com/TEAMSchools/teamster/blob/cristinabaldor/test/claude-lit-dashboard-validation-files/src/cube/validation",
-      "cube": [],
-      "expires": "2026-12-21T20:41:12.597000+00:00"
-    }
-  },
-  {
-    "id": "Q2",
     "reason": "Cube expects a student to test only when an ELA section enrollment resolves for the window; the dashboard expects every rostered student and counts one with no section as not tested. T&L to decide whether students with no ELA section count in the participation denominator. 98 rows",
     "decisions": ["lit-24"],
     "views": ["student_assessment_expectations_view"],
@@ -80,11 +28,11 @@
       }
     ],
     "moment": {
-      "start": "2026-12-14T20:41:12.597000+00:00",
-      "end": "2026-12-14T20:41:30.496000+00:00",
-      "job_id": "adbc-cd6a769b-6eed-48a6-9208-3d058bfd2fff"
+      "start": "2026-12-16T22:33:10.352000+00:00",
+      "end": "2026-12-16T22:33:20.590000+00:00",
+      "job_id": "adbc-4ec7d528-2e92-4a33-8a1b-ca2b052dfa40"
     },
-    "expires": "2026-12-21T20:41:12.597000+00:00",
+    "expires": "2026-12-23T22:33:10.352000+00:00",
     "expired": false,
     "reproduce": {
       "queries": [],
@@ -97,11 +45,11 @@
       ],
       "blob": "https://github.com/TEAMSchools/teamster/blob/cristinabaldor/test/claude-lit-dashboard-validation-files/src/cube/validation",
       "cube": [],
-      "expires": "2026-12-21T20:41:12.597000+00:00"
+      "expires": "2026-12-23T22:33:10.352000+00:00"
     }
   },
   {
-    "id": "Q3",
+    "id": "Q2",
     "reason": "Cube files a student who changed schools this year under the school of the enrollment their ELA section belongs to for the window; the dashboard files them under their other enrollment. T&L to decide which school such a student counts at. <10 students",
     "decisions": ["lit-26", "lit-27"],
     "views": ["student_assessment_expectations_view"],
@@ -132,11 +80,11 @@
       }
     ],
     "moment": {
-      "start": "2026-12-14T20:41:12.597000+00:00",
-      "end": "2026-12-14T20:41:30.496000+00:00",
-      "job_id": "adbc-cd6a769b-6eed-48a6-9208-3d058bfd2fff"
+      "start": "2026-12-16T22:33:10.352000+00:00",
+      "end": "2026-12-16T22:33:20.590000+00:00",
+      "job_id": "adbc-4ec7d528-2e92-4a33-8a1b-ca2b052dfa40"
     },
-    "expires": "2026-12-21T20:41:12.597000+00:00",
+    "expires": "2026-12-23T22:33:10.352000+00:00",
     "expired": false,
     "reproduce": {
       "queries": [],
@@ -149,12 +97,12 @@
       ],
       "blob": "https://github.com/TEAMSchools/teamster/blob/cristinabaldor/test/claude-lit-dashboard-validation-files/src/cube/validation",
       "cube": [],
-      "expires": "2026-12-21T20:41:12.597000+00:00"
+      "expires": "2026-12-23T22:33:10.352000+00:00"
     }
   },
   {
-    "id": "Q4",
-    "reason": "Cube leaves the growth category blank for a student with no BOY composite; the dashboard labels the same student <redacted> and counts them. Same question as the growth denominator. 426 rows",
+    "id": "Q3",
+    "reason": "Cube leaves the growth category blank for a student with no BOY composite; the dashboard labels the same student as missing an assessment and counts them. Same question as the growth denominator. 426 rows",
     "decisions": ["litg-12"],
     "views": ["student_assessment_scores_view"],
     "definitions": {
@@ -183,11 +131,11 @@
       }
     ],
     "moment": {
-      "start": "2026-12-15T05:34:37.884000+00:00",
-      "end": "2026-12-15T05:34:48.917000+00:00",
-      "job_id": "adbc-bf6794c3-9528-483c-8a90-e872ce4607b8"
+      "start": "2026-12-16T22:33:35.895000+00:00",
+      "end": "2026-12-16T22:33:45.325000+00:00",
+      "job_id": "adbc-73497b03-7591-4dd8-a726-d14d453444d2"
     },
-    "expires": "2026-12-22T05:34:37.884000+00:00",
+    "expires": "2026-12-23T22:33:35.895000+00:00",
     "expired": false,
     "reproduce": {
       "queries": [],
@@ -200,11 +148,11 @@
       ],
       "blob": "https://github.com/TEAMSchools/teamster/blob/cristinabaldor/test/claude-lit-dashboard-validation-files/src/cube/validation",
       "cube": [],
-      "expires": "2026-12-22T05:34:37.884000+00:00"
+      "expires": "2026-12-23T22:33:35.895000+00:00"
     }
   },
   {
-    "id": "Q5",
+    "id": "Q4",
     "reason": "The dashboard's growth covers students on its expected-test roster; Cube's covers every student with a scored, section-matched composite. T&L to decide whether growth covers expected students only. Here the student had no BOY expected-test row. <10 rows",
     "decisions": ["litg-13"],
     "views": ["student_assessment_scores_view"],
@@ -234,11 +182,11 @@
       }
     ],
     "moment": {
-      "start": "2026-12-15T05:34:37.884000+00:00",
-      "end": "2026-12-15T05:34:48.917000+00:00",
-      "job_id": "adbc-bf6794c3-9528-483c-8a90-e872ce4607b8"
+      "start": "2026-12-16T22:33:35.895000+00:00",
+      "end": "2026-12-16T22:33:45.325000+00:00",
+      "job_id": "adbc-73497b03-7591-4dd8-a726-d14d453444d2"
     },
-    "expires": "2026-12-22T05:34:37.884000+00:00",
+    "expires": "2026-12-23T22:33:35.895000+00:00",
     "expired": false,
     "reproduce": {
       "queries": [],
@@ -251,11 +199,11 @@
       ],
       "blob": "https://github.com/TEAMSchools/teamster/blob/cristinabaldor/test/claude-lit-dashboard-validation-files/src/cube/validation",
       "cube": [],
-      "expires": "2026-12-22T05:34:37.884000+00:00"
+      "expires": "2026-12-23T22:33:35.895000+00:00"
     }
   },
   {
-    "id": "Q6",
+    "id": "Q5",
     "reason": "The dashboard's growth covers students on its expected-test roster; Cube's covers every student with a scored, section-matched composite. T&L to decide whether growth covers expected students only. Here the student had no MOY expected-test row. 14 rows",
     "decisions": ["litg-14"],
     "views": ["student_assessment_scores_view"],
@@ -285,11 +233,11 @@
       }
     ],
     "moment": {
-      "start": "2026-12-15T05:34:37.884000+00:00",
-      "end": "2026-12-15T05:34:48.917000+00:00",
-      "job_id": "adbc-bf6794c3-9528-483c-8a90-e872ce4607b8"
+      "start": "2026-12-16T22:33:35.895000+00:00",
+      "end": "2026-12-16T22:33:45.325000+00:00",
+      "job_id": "adbc-73497b03-7591-4dd8-a726-d14d453444d2"
     },
-    "expires": "2026-12-22T05:34:37.884000+00:00",
+    "expires": "2026-12-23T22:33:35.895000+00:00",
     "expired": false,
     "reproduce": {
       "queries": [],
@@ -302,11 +250,11 @@
       ],
       "blob": "https://github.com/TEAMSchools/teamster/blob/cristinabaldor/test/claude-lit-dashboard-validation-files/src/cube/validation",
       "cube": [],
-      "expires": "2026-12-22T05:34:37.884000+00:00"
+      "expires": "2026-12-23T22:33:35.895000+00:00"
     }
   },
   {
-    "id": "Q7",
+    "id": "Q6",
     "reason": "Cube keeps a composite score only when it resolves to a DIBELS section enrollment; the dashboard keeps every expected student's score. T&L to decide whether students with no ELA section count, the same question as lit-5 and lit-24. 10 rows",
     "decisions": ["litg-15"],
     "views": ["student_assessment_scores_view"],
@@ -336,11 +284,11 @@
       }
     ],
     "moment": {
-      "start": "2026-12-15T05:34:37.884000+00:00",
-      "end": "2026-12-15T05:34:48.917000+00:00",
-      "job_id": "adbc-bf6794c3-9528-483c-8a90-e872ce4607b8"
+      "start": "2026-12-16T22:33:35.895000+00:00",
+      "end": "2026-12-16T22:33:45.325000+00:00",
+      "job_id": "adbc-73497b03-7591-4dd8-a726-d14d453444d2"
     },
-    "expires": "2026-12-22T05:34:37.884000+00:00",
+    "expires": "2026-12-23T22:33:35.895000+00:00",
     "expired": false,
     "reproduce": {
       "queries": [],
@@ -353,11 +301,11 @@
       ],
       "blob": "https://github.com/TEAMSchools/teamster/blob/cristinabaldor/test/claude-lit-dashboard-validation-files/src/cube/validation",
       "cube": [],
-      "expires": "2026-12-22T05:34:37.884000+00:00"
+      "expires": "2026-12-23T22:33:35.895000+00:00"
     }
   },
   {
-    "id": "Q8",
+    "id": "Q7",
     "reason": "Dashboard: students per growth group over every student in the school, Missing Assessment (no BOY or no MOY composite) included. Cube: over the students with both a BOY and a MOY composite. T&L to decide whether a student missing BOY or MOY counts in growth, as Missing Assessment",
     "decisions": ["litg-11"],
     "views": ["student_assessment_scores_view"],
@@ -385,11 +333,11 @@
       }
     ],
     "moment": {
-      "start": "2026-12-15T05:34:37.884000+00:00",
-      "end": "2026-12-15T05:34:48.917000+00:00",
-      "job_id": "adbc-bf6794c3-9528-483c-8a90-e872ce4607b8"
+      "start": "2026-12-16T22:33:35.895000+00:00",
+      "end": "2026-12-16T22:33:45.325000+00:00",
+      "job_id": "adbc-73497b03-7591-4dd8-a726-d14d453444d2"
     },
-    "expires": "2026-12-22T05:34:37.884000+00:00",
+    "expires": "2026-12-23T22:33:35.895000+00:00",
     "expired": false
   }
 ]

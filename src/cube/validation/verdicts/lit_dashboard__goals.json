@@ -1,0 +1,49 @@
+{
+  "key": "lit_dashboard__goals",
+  "view": "student_assessment_goals_view",
+  "asana_dashboard": "1213823922716082",
+  "moment": "2026-12-16T223201Z",
+  "stale": false,
+  "members": {
+    "student_assessment_goals_view.academic_year": {
+      "verdict": "pass",
+      "role": "dimension",
+      "comparisons": ["sum_students_needed__mobility_region"],
+      "why": ""
+    },
+    "student_assessment_goals_view.administration_period": {
+      "verdict": "pass",
+      "role": "dimension",
+      "comparisons": ["sum_students_needed__mobility_region"],
+      "why": ""
+    },
+    "student_assessment_goals_view.grade_level": {
+      "verdict": "pass",
+      "role": "dimension",
+      "comparisons": ["sum_students_needed__mobility_region"],
+      "why": ""
+    },
+    "student_assessment_goals_view.region_name": {
+      "verdict": "pass",
+      "role": "dimension",
+      "comparisons": ["sum_students_needed__mobility_region"],
+      "why": ""
+    },
+    "student_assessment_goals_view.sum_region_students_needed": {
+      "verdict": "pass",
+      "role": "measure",
+      "comparisons": ["sum_students_needed__mobility_region"],
+      "why": ""
+    },
+    "student_assessment_goals_view.sum_school_students_needed": {
+      "verdict": "fail",
+      "role": "measure",
+      "comparisons": ["sum_students_needed__mobility_school"],
+      "why": "sum_students_needed__mobility_school: missing filter not decided"
+    }
+  },
+  "sheets": {
+    "checked": "2026-12-16T23:39:24Z",
+    "not_covered": []
+  }
+}
