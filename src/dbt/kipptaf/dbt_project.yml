@@ -121,7 +121,10 @@ models:
         {'project': 'teamster-332318', 'dataset': 'kipptaf_collegeboard'},
         {'project': 'teamster-332318', 'dataset': 'kipptaf_extracts'},
         {'project': 'teamster-332318', 'dataset': 'kipptaf_fldoe'}, {'project':
+        'teamster-332318', 'dataset': 'kipptaf_focus'}, {'project':
+        'teamster-332318', 'dataset': 'kipptaf_google_appsheet'}, {'project':
         'teamster-332318', 'dataset': 'kipptaf_google_sheets'}, {'project':
+        'teamster-332318', 'dataset': 'kipptaf_illuminate'}, {'project':
         'teamster-332318', 'dataset': 'kipptaf_kippadb'}, {'project':
         'teamster-332318', 'dataset': 'kipptaf_renlearn'}, {'project':
         'teamster-332318', 'dataset': 'kipptaf_students'}, ] if target.name ==

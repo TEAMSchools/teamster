@@ -158,10 +158,15 @@ A fact driven from primary stints (`rn_year = 1`) filters out
 ## Table-materialized marts
 
 Marts default to `materialized: view`;
-`git grep -l 'materialized: table' marts/*/properties` lists the exceptions. The
-assessment marts share `int_assessments__response_rollup`'s cron tick — Cube is
-their only consumer, and its `proficiency_rollup` pre-aggregation follows the
-scores fact's rebuilds, so an eager view would buy no freshness.
+`git grep -l 'materialized: table' -- 'marts/*/properties/*'` lists the
+exceptions. Before moving a table mart to a view, weigh its reads, not only its
+builds and tests: every read of a view pays for the view's query, so a mart read
+thousands of times a month can cost more as a view than its table builds cost.
+`dim_dates` stays a table because a range join filters it before the join only
+as a table. The table-materialized assessment marts share
+`int_assessments__response_rollup`'s cron tick — Cube is their only consumer,
+and its `proficiency_rollup` pre-aggregation follows the scores fact's rebuilds,
+so an eager view would buy no freshness.
 `fct_assessment_scores_enrollment_scoped` is partitioned by month on
 `assessment_date_key` so each of the rollup's quarterly partitions reads exactly
 three; keep the fact's grain no coarser than the rollup's.
@@ -227,8 +232,8 @@ parents can stay views.
   absence from `<schema>.__TABLES__`). Finish the migration post-merge with ONE
   ordered run of the whole closure — a single Dagster `launch_run` selecting all
   closure assets is one `dbt build` that dbt topologically sorts — not the
-  sensor. `git grep -l 'materialized: table' marts/*/properties` lists the
-  current closure.
+  sensor. `git grep -l 'materialized: table' -- 'marts/*/properties/*'` lists
+  the current closure.
 
 ## Constraints are informational (views)
 

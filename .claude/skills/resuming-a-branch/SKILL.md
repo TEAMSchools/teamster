@@ -36,9 +36,10 @@ description:
 - **A mid-session Codespace restart can delete `.claude/worktrees/` and desync
   local git refs** (stale `main`, `git ls-remote <branch>` empty for a live
   branch, a HEAD that reads as the pre-session commit yet holds merged content).
-  Trust GitHub over local git for ground truth: `gh api .../branches/main` and
-  `gh api .../pulls/<n>` (`merged` / `merge_commit_sha`), then re-fetch and
-  recreate any lost worktree off `origin/main`.
+  Trust GitHub over local git for ground truth: `mcp__github__list_commits`
+  (`sha: main`, one result) and `mcp__github__pull_request_read`, method `get`
+  (`merged` / `merge_commit_sha`), then re-fetch and recreate any lost worktree
+  off `origin/main`.
 
 - **Reverting experimental code to a docs-only PR**:
   `git checkout origin/main -- <file>` restores main's CURRENT blob, which can
