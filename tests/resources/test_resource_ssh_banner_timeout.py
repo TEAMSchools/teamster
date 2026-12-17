@@ -48,7 +48,7 @@ from paramiko.ssh_exception import (
 from tenacity import stop_after_attempt, wait_none
 
 from teamster.libraries.edplan.sensors import build_edplan_sftp_sensor
-from teamster.libraries.ssh.resources import SSHResource
+from teamster.libraries.ssh.resources import HostKeyNotKnownError, SSHResource
 
 
 class _SilentBannerServer:
@@ -144,6 +144,30 @@ def test_host_keys_checked_against_mounted_known_hosts():
     assert resource.no_host_key_check is False
     # a renamed upstream field would leave our default read by nothing
     assert "known_hosts_file" in DagsterSSHResource.model_fields
+
+
+def _unlisted_host_resource(tmp_path) -> SSHResource:
+    known_hosts = tmp_path / "known_hosts"
+    known_hosts.write_text("")
+    # port 1: if the check were skipped, the connect would fail differently
+    return SSHResource(
+        remote_host="127.0.0.1",
+        remote_port=1,
+        username="u",
+        password="p",
+        known_hosts_file=str(known_hosts),
+    )
+
+
+def test_unlisted_host_fails_fast_without_retry(tmp_path):
+    with pytest.raises(HostKeyNotKnownError):
+        _unlisted_host_resource(tmp_path).get_connection()
+
+
+def test_unlisted_host_fails_the_sensor_tick_instead_of_skipping(tmp_path):
+    """A host missing from known_hosts must alert, not read as "no new files"."""
+    with pytest.raises(HostKeyNotKnownError):
+        _unlisted_host_resource(tmp_path).listdir_attr_r_or_skip(remote_dir=".")
 
 
 def test_default_timeout_outlasts_paramiko_negotiation():

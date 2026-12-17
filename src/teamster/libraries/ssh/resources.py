@@ -12,6 +12,7 @@ from cryptography.hazmat.primitives import hashes
 from dagster import SkipReason
 from dagster_shared import check
 from dagster_ssh import SSHResource as DagsterSSHResource
+from dagster_ssh.host_keys import known_hosts_name
 from paramiko import RSAKey, SFTPAttributes, SFTPClient, SSHClient, Transport
 from paramiko.ssh_exception import (
     AuthenticationException,
@@ -67,6 +68,11 @@ _NEGOTIATION_TIMEOUT_SECONDS = 45
 # against a black-holed host.
 _RETRY_DEADLINE_SECONDS = 120
 
+
+class HostKeyNotKnownError(SSHException):
+    """The host has no entry in known_hosts; add its key to the 1Password item."""
+
+
 # Deterministic `SSHException` subclasses: a config/compatibility mismatch that
 # fails identically on every attempt, so retrying only burns backoff.
 # `AuthenticationException` covers `BadAuthenticationType` and
@@ -74,6 +80,7 @@ _RETRY_DEADLINE_SECONDS = 120
 _NON_RETRYABLE_SSH_EXCEPTIONS = (
     AuthenticationException,
     BadHostKeyException,
+    HostKeyNotKnownError,
     IncompatiblePeer,
     ProxyCommandFailure,
 )
@@ -245,6 +252,12 @@ class SSHResource(DagsterSSHResource):
     )
     def get_connection(self) -> SSHClient:
         _demote_paramiko_transport_errors()
+
+        # dagster-ssh rejects an unlisted host with a bare SSHException, which
+        # the retry predicate and listdir_attr_r_or_skip read as transient
+        entry = known_hosts_name(self.remote_host, self.remote_port or 22)
+        if not self.no_host_key_check and not self._known_host_keys(entry).known:
+            raise HostKeyNotKnownError(f"{entry} is not in {self.known_hosts_file}")
 
         if not self.enable_legacy_rsa:
             return super().get_connection()
