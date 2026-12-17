@@ -1,0 +1,251 @@
+"""The dashboard file: one YAML file per dashboard in `src/cube/match/`.
+
+It holds the dashboard's sheets (how each one maps to Cube), the formulas the
+analyst confirmed, and the rules: every judgment call about a difference.
+Nothing in it may hold a student or staff value; owners are named by role.
+"""
+
+from __future__ import annotations
+
+import dataclasses
+import re
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Literal
+
+import yaml
+
+RuleKind = Literal[
+    "deliberate", "dashboard_fix", "cube_fix", "source_fix", "owner_question"
+]
+RULE_KINDS = ("deliberate", "dashboard_fix", "cube_fix", "source_fix", "owner_question")
+
+_ID_LIKE = re.compile(r"\d{6,}")
+
+
+@dataclass
+class FilterMap:
+    """One sheet filter and where it lives on each side.
+
+    Attributes:
+        caption: The filter's caption on the sheet.
+        column: The dashboard source column it filters, if any.
+        member: The Cube member for it; None means Cube has no member, so the
+            report lists it as "Cube can't filter by <caption>".
+        values: The published default selection; None means every value.
+    """
+
+    caption: str
+    column: str | None
+    member: str | None
+    values: list | None = None
+
+
+@dataclass
+class Formula:
+    """One number on the dashboard and Cube's member for it, as confirmed.
+
+    Attributes:
+        number: The field the sheet shows.
+        dashboard: The dashboard's definition in plain words (the workbook
+            calculation and the dbt SQL under it).
+        cube: Cube's member and its definition in plain words.
+        confirmed_on: The date the analyst confirmed the pair.
+        workbook_published: The workbook's last-published time at confirmation.
+        member_text: Each Cube member's definition text at confirmation.
+    """
+
+    number: str
+    dashboard: str
+    cube: str
+    confirmed_on: str
+    workbook_published: str
+    member_text: dict[str, str] = field(default_factory=dict)
+
+
+@dataclass
+class Sheet:
+    """How one published sheet maps to Cube.
+
+    Attributes:
+        name: The worksheet's name.
+        measure: The Cube measure the sheet's number is compared with.
+        cube_query: The Cube query at the sheet's grain.
+        sql: The dashboard side at the sheet's grain: columns `keys` + `value`.
+        keys: The dimension columns of `sql`, in the order of the Cube query's
+            dimensions.
+        decimals: Decimals the sheet displays.
+        percent: Whether the sheet shows the value as a percent.
+        filters: Every filter on the sheet.
+        formulas: The confirmed formula pairs for the sheet's numbers.
+        rows_sql: The students behind each cell: `keys`, the student column,
+            and any per-student value columns.
+        student_column: The student column of `rows_sql`.
+        cube_rows_query: The Cube query for the same rows.
+        student_member: The Cube member holding the student.
+        skip: Why the sheet is left out; set only on a skipped sheet.
+    """
+
+    name: str
+    measure: str = ""
+    cube_query: dict = field(default_factory=dict)
+    sql: str = ""
+    keys: list[str] = field(default_factory=list)
+    decimals: int = 0
+    percent: bool = False
+    filters: list[FilterMap] = field(default_factory=list)
+    formulas: list[Formula] = field(default_factory=list)
+    rows_sql: str = ""
+    student_column: str = ""
+    cube_rows_query: dict = field(default_factory=dict)
+    student_member: str = ""
+    skip: str | None = None
+
+    @classmethod
+    def skipped(cls, name: str, why: str) -> Sheet:
+        """Return a sheet left out, with the one-line reason."""
+        return cls(name=name, skip=why)
+
+
+@dataclass
+class Rule:
+    """One judgment call about a difference between the dashboard and Cube.
+
+    Attributes:
+        id: A short name, unique in the file.
+        text: The rule in a plain sentence.
+        higher: Which side counts more where the rule applies.
+        students: SQL returning one column, `student`: the students the rule
+            covers.
+        expected: The expected number of covered students, low to high.
+        kind: What the rule is: a deliberate difference, a fix owed, or a
+            question for the domain owner.
+        task: The fix's or question's task link; empty only when deliberate.
+        sheets: The sheets the rule applies to.
+    """
+
+    id: str
+    text: str
+    higher: Literal["dashboard", "cube"]
+    students: str
+    expected: tuple[int, int]
+    kind: RuleKind
+    task: str | None
+    sheets: list[str]
+
+
+@dataclass
+class Dashboard:
+    """One dashboard's file.
+
+    Attributes:
+        key: The file's name without `.yml`.
+        workbook: The Tableau workbook's id.
+        views: The Cube views the dashboard reads.
+        owner_role: The domain owner's role, never a person.
+        asana_task: The Asana dashboard task's id.
+        raw_members: Per view, the member `Cube.compile` filters on to keep a
+            check off rollups.
+        sheets: The published sheets.
+        rules: The judgment calls.
+    """
+
+    key: str
+    workbook: str
+    views: list[str]
+    owner_role: str
+    asana_task: str
+    raw_members: dict[str, str] = field(default_factory=dict)
+    sheets: list[Sheet] = field(default_factory=list)
+    rules: list[Rule] = field(default_factory=list)
+
+
+def _drop_empty(d: dict) -> dict:
+    return {k: v for k, v in d.items() if v not in (None, "", [], {})}
+
+
+def to_dict(d: Dashboard) -> dict:
+    """Return the dashboard as plain data, skipping empty fields."""
+    out = dataclasses.asdict(d)
+    out["sheets"] = [_drop_empty(s) for s in out["sheets"]]
+    for r in out["rules"]:
+        r["expected"] = list(r["expected"])
+    return out
+
+
+def from_dict(data: dict) -> Dashboard:
+    """Build a dashboard from plain data."""
+    sheets = []
+    for s in data.get("sheets") or []:
+        s = dict(s)
+        s["filters"] = [FilterMap(**f) for f in s.get("filters") or []]
+        s["formulas"] = [Formula(**f) for f in s.get("formulas") or []]
+        sheets.append(Sheet(**s))
+    rules = []
+    for r in data.get("rules") or []:
+        r = dict(r)
+        r["expected"] = tuple(r["expected"])
+        rules.append(Rule(**r))
+    return Dashboard(
+        key=data["key"],
+        workbook=data["workbook"],
+        views=list(data.get("views") or []),
+        owner_role=data["owner_role"],
+        asana_task=str(data["asana_task"]),
+        raw_members=dict(data.get("raw_members") or {}),
+        sheets=sheets,
+        rules=rules,
+    )
+
+
+def load(path: Path) -> Dashboard:
+    """Read a dashboard file."""
+    return from_dict(yaml.safe_load(Path(path).read_text(encoding="utf-8")))
+
+
+def save(d: Dashboard, path: Path) -> None:
+    """Write a dashboard file, keeping field order."""
+    Path(path).write_text(
+        yaml.safe_dump(to_dict(d), sort_keys=False, allow_unicode=True, width=88),
+        encoding="utf-8",
+    )
+
+
+def validate(d: Dashboard) -> list[str]:
+    """Return the file's problems as plain sentences; empty when it is fine."""
+    problems: list[str] = []
+    if "@" in d.owner_role:
+        problems.append(
+            "owner_role must be a role, such as Teaching & Learning, not an email"
+        )
+    names = [s.name for s in d.sheets]
+    for s in d.sheets:
+        if s.skip:
+            continue
+        dims = s.cube_query.get("dimensions") or []
+        if len(dims) != len(s.keys):
+            problems.append(
+                f"{s.name}: {len(s.keys)} keys but {len(dims)} Cube dimensions; "
+                "give one key per dimension, in the same order"
+            )
+        if not s.sql or not s.cube_query.get("measures"):
+            problems.append(f"{s.name}: needs both its SQL and a Cube measure")
+    ids = [r.id for r in d.rules]
+    for r in d.rules:
+        if ids.count(r.id) > 1:
+            problems.append(f"rule {r.id}: the id is used more than once")
+        if r.kind not in RULE_KINDS:
+            problems.append(f"rule {r.id}: kind {r.kind!r} is not one of {RULE_KINDS}")
+        if r.kind != "deliberate" and not r.task:
+            problems.append(f"rule {r.id}: a {r.kind} rule needs its task link")
+        if _ID_LIKE.search(r.students) or _ID_LIKE.search(r.text):
+            problems.append(
+                f"rule {r.id}: holds a run of 6 or more digits, which may be a "
+                "student id; describe the students by their columns instead"
+            )
+        if r.expected[0] > r.expected[1]:
+            problems.append(f"rule {r.id}: expected range runs high to low")
+        for sheet in r.sheets:
+            if sheet not in names:
+                problems.append(f"rule {r.id}: names no sheet {sheet!r}")
+    return problems
