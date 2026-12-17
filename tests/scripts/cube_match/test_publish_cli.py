@@ -1,0 +1,140 @@
+import json
+from datetime import UTC, datetime
+
+# trunk-ignore(pyright/reportMissingImports): registered by conftest.py
+from cube_match import cli, dashfile, publish
+from cube_match.run import RunResult
+
+
+def _dashboard():
+    sheet = dashfile.Sheet(
+        name="BAN 1",
+        measure="pct",
+        cube_query={"measures": ["v.pct"], "dimensions": ["v.region_name"]},
+        sql="SELECT region{dims}, 1 AS value FROM t WHERE {where} GROUP BY region{dims}",
+        keys=["region"],
+        decimals=1,
+        percent=True,
+    )
+    rules = [
+        dashfile.Rule(
+            "sc",
+            "Cube leaves out self-contained-only students.",
+            "dashboard",
+            "SELECT 1 AS student",
+            (20, 40),
+            "deliberate",
+            None,
+            ["BAN 1"],
+        ),
+        dashfile.Rule(
+            "roster",
+            "Should growth cover only expected students?",
+            "cube",
+            "SELECT 1 AS student",
+            (10, 30),
+            "owner_question",
+            "https://app.asana.com/0/0/1",
+            ["BAN 1"],
+        ),
+        dashfile.Rule(
+            "blank",
+            "The dashboard shows a blank flag before testing.",
+            "cube",
+            "SELECT 1 AS student",
+            (10, 30),
+            "dashboard_fix",
+            "https://app.asana.com/0/0/2",
+            ["BAN 1"],
+        ),
+    ]
+    return dashfile.Dashboard(
+        key="lit_dashboard",
+        workbook="wb",
+        views=["v"],
+        owner_role="Teaching & Learning",
+        asana_task="1",
+        sheets=[sheet],
+        rules=rules,
+    )
+
+
+RESULT = {
+    "dashboard": "lit_dashboard",
+    "checked_at": "2026-12-17T16:00:00+00:00",
+    "validated": False,
+    "confidence_line": "At 95% confidence, fewer than 5% of filter combinations of 10 or more students differ.",
+}
+
+
+def test_docs_page_lists_owner_questions_by_role():
+    page = publish.docs_page(_dashboard(), RESULT)
+    assert "Waiting on Teaching & Learning" in page
+    assert "Should growth cover only expected students?" in page
+    assert "Cube leaves out self-contained-only students." in page
+    assert "The dashboard shows a blank flag before testing." in page
+    assert "fewer than 5%" in page
+
+
+def test_ai_context_only_from_deliberate_rules():
+    drafts = publish.ai_context(_dashboard())
+    assert drafts == {
+        "v.pct": "Differs from lit_dashboard on purpose: Cube leaves out "
+        "self-contained-only students."
+    }
+
+
+def test_asana_text_has_date_and_confidence():
+    text = publish.asana_text(_dashboard(), RESULT)
+    assert "2026-12-17" in text and "fewer than 5%" in text
+
+
+def _fake_run(validated):
+    def fake(d, cube, wh, published, target, budget_s=900, seed=None, **_):
+        r = RunResult(d.key, target, "2026-12-17T16:00:00+00:00", steps_reached=7)
+        if not validated:
+            r.unexplained = {"BAN 1": 3}
+        return r
+
+    return fake
+
+
+def _wire(monkeypatch, tmp_path, validated):
+    path = tmp_path / "lit_dashboard.yml"
+    dashfile.save(_dashboard(), path)
+    monkeypatch.setattr(cli, "make_cube", lambda args: object())
+    monkeypatch.setattr(cli, "make_warehouse", lambda: object())
+    monkeypatch.setattr(
+        cli, "workbook_published", lambda d: datetime(2026, 12, 16, tzinfo=UTC)
+    )
+    monkeypatch.setattr(cli.run_mod, "run", _fake_run(validated))
+    return path
+
+
+def test_check_on_branch_writes_no_result_file(monkeypatch, tmp_path, capsys):
+    path = _wire(monkeypatch, tmp_path, validated=True)
+    assert cli.main(["check", str(path), "--target", "my-branch"]) == 0
+    assert not (tmp_path / "results").exists()
+    assert "my-branch" in capsys.readouterr().out
+
+
+def test_check_on_production_writes_the_result_file(monkeypatch, tmp_path):
+    path = _wire(monkeypatch, tmp_path, validated=True)
+    assert cli.main(["check", str(path)]) == 0
+    written = json.loads((tmp_path / "results" / "lit_dashboard.json").read_text())
+    assert written["target"] == "production"
+
+
+def test_check_exits_0_when_not_validated(monkeypatch, tmp_path, capsys):
+    path = _wire(monkeypatch, tmp_path, validated=False)
+    assert cli.main(["check", str(path), "--target", "b"]) == 0
+    assert "NOT VALIDATED" in capsys.readouterr().out
+
+
+def test_check_refuses_an_invalid_file(monkeypatch, tmp_path, capsys):
+    path = _wire(monkeypatch, tmp_path, validated=True)
+    d = _dashboard()
+    d.owner_role = "someone@example.org"
+    dashfile.save(d, path)
+    assert cli.main(["check", str(path)]) == 2
+    assert "role" in capsys.readouterr().err
