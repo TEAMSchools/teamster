@@ -8,6 +8,19 @@ locations:
     working_directory: /app
     container_context:
       k8s:
+        volume_mounts:
+          - name: secret-volume
+            readOnly: true
+            mountPath: /etc/secret-volume
+        volumes:
+          - name: secret-volume
+            projected:
+              sources:
+                - secret:
+                    name: op-ssh-known-hosts
+                    items:
+                      - key: known_hosts
+                        path: known_hosts
         server_k8s_config:
           pod_spec_config:
             affinity:
