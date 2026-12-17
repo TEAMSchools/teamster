@@ -185,8 +185,8 @@ with
             student_growth_percentile,
             nj_ml_status,
             economic_disadvantage_status,
+            gender,
 
-            cast(null as string) as gender,
             true as has_nj_ml_status_field,
 
             case

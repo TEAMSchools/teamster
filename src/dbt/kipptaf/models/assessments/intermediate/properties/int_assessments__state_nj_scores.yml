@@ -486,17 +486,80 @@ unit_tests:
       - input: ref('stg_pearson__parcc')
         rows: []
       - input: ref('int_cambium__all_assessments')
-        rows:
-          - {
-              student_test_uuid: c1,
-              student_number: 200,
-              student_growth_percentile: 57,
-            }
-          - {
-              student_test_uuid: c2,
-              student_number: 999,
-              student_growth_percentile: 12,
-            }
+        format: sql
+        rows: |
+          select
+            cast(null as string) as _dbt_source_relation,
+            cast(null as int64) as academic_year,
+            cast(null as string) as administration_round,
+            cast(null as string) as administration_period,
+            cast(null as string) as aligned_iep_status,
+            cast(null as string) as aligned_ml_status,
+            cast(null as string) as aligned_performance_band_group,
+            cast(null as string) as aligned_subject,
+            cast(null as string) as aligned_test_code,
+            cast(null as string) as american_indian_or_alaska_native,
+            cast(null as string) as asian,
+            cast(null as string) as assessment_name,
+            cast(null as string) as assessment_type,
+            cast(null as string) as assessment_version,
+            cast(null as string) as assessment_grade,
+            cast(null as string) as assessment_year,
+            cast(null as string) as black_or_african_american,
+            cast(null as string) as discipline,
+            cast(null as string) as district_state,
+            cast(null as string) as multilingual_learner,
+            cast(null as string) as first_name,
+            cast(null as int64) as grade_level_when_assessed,
+            cast(null as string) as hispanic_or_latino_ethnicity,
+            cast(null as string) as iep_status,
+            cast(null as bool) as is_504,
+            cast(null as int64) as is_approaching_int,
+            cast(null as int64) as is_below_int,
+            cast(null as bool) as is_bl_fb,
+            cast(null as bool) as is_proficient,
+            cast(null as int64) as is_proficient_int,
+            cast(null as string) as last_or_surname,
+            cast(null as bool) as lep_status,
+            cast(null as string) as module_code,
+            cast(null as string) as native_hawaiian_or_other_pacific_islander,
+            cast(null as string) as aggregated_proficiency,
+            cast(null as string) as performance_band_group_label,
+            cast(null as string) as `period`,
+            cast(null as string) as race_ethnicity,
+            cast(null as string) as results_type,
+            cast(null as int64) as state_student_id,
+            cast(null as string) as student_with_disabilities,
+            cast(null as string) as raw_subject,
+            cast(null as string) as subject_area,
+            cast(null as date) as test_date,
+            cast(null as int64) as test_grade,
+            cast(null as string) as test_code,
+            cast(null as int64) as performance_level,
+            cast(null as string) as performance_level_label,
+            cast(null as numeric) as scale_score,
+            cast(null as numeric) as test_score_complete,
+            cast(null as string) as two_or_more_races,
+            cast(null as string) as white,
+            cast(null as string) as aligned_aggregate_ethnicity,
+            cast(null as string) as _dbt_source_project,
+            cast(null as string) as nj_ml_status,
+            cast(null as string) as economic_disadvantage_status,
+            cast(null as string) as gender,
+            t.student_test_uuid,
+            t.student_number,
+            t.student_growth_percentile,
+          from
+              unnest(
+                  [
+                      struct(
+                          'c1' as student_test_uuid,
+                          200 as student_number,
+                          57 as student_growth_percentile
+                      ),
+                      struct('c2', 999, 12)
+                  ]
+              ) as t
       - input: ref('stg_google_sheets__pearson__student_crosswalk')
         rows:
           - { student_test_uuid: c2, student_number: 300 }
@@ -526,7 +589,7 @@ unit_tests:
       falls back to the current-learner flag. A Pearson row with no staging
       match and no flag is null. Economic disadvantage passes through from both
       vendors' files, Y true and N false; Pearson gender comes from whichever of
-      its 2 gender fields the file fills, and Cambium gender is null.
+      its 2 gender fields the file fills, and Cambium gender passes through.
     model: int_assessments__state_nj_scores
     given:
       - input: ref('int_pearson__all_assessments')
@@ -639,19 +702,88 @@ unit_tests:
               sex: null,
             }
       - input: ref('int_cambium__all_assessments')
-        rows:
-          - {
-              student_test_uuid: c1,
-              nj_ml_status: F1,
-              multilingual_learner: N,
-              economic_disadvantage_status: N,
-            }
-          - {
-              student_test_uuid: c2,
-              nj_ml_status: null,
-              multilingual_learner: Y,
-              economic_disadvantage_status: null,
-            }
+        format: sql
+        rows: |
+          select
+            cast(null as string) as _dbt_source_relation,
+            cast(null as int64) as academic_year,
+            cast(null as string) as administration_round,
+            cast(null as string) as administration_period,
+            cast(null as string) as aligned_iep_status,
+            cast(null as string) as aligned_ml_status,
+            cast(null as string) as aligned_performance_band_group,
+            cast(null as string) as aligned_subject,
+            cast(null as string) as aligned_test_code,
+            cast(null as string) as american_indian_or_alaska_native,
+            cast(null as string) as asian,
+            cast(null as string) as assessment_name,
+            cast(null as string) as assessment_type,
+            cast(null as string) as assessment_version,
+            cast(null as string) as assessment_grade,
+            cast(null as string) as assessment_year,
+            cast(null as string) as black_or_african_american,
+            cast(null as string) as discipline,
+            cast(null as string) as district_state,
+            cast(null as string) as first_name,
+            cast(null as int64) as grade_level_when_assessed,
+            cast(null as string) as hispanic_or_latino_ethnicity,
+            cast(null as string) as iep_status,
+            cast(null as bool) as is_504,
+            cast(null as int64) as is_approaching_int,
+            cast(null as int64) as is_below_int,
+            cast(null as bool) as is_bl_fb,
+            cast(null as bool) as is_proficient,
+            cast(null as int64) as is_proficient_int,
+            cast(null as string) as last_or_surname,
+            cast(null as bool) as lep_status,
+            cast(null as int64) as student_number,
+            cast(null as string) as module_code,
+            cast(null as string) as native_hawaiian_or_other_pacific_islander,
+            cast(null as string) as aggregated_proficiency,
+            cast(null as string) as performance_band_group_label,
+            cast(null as string) as `period`,
+            cast(null as string) as race_ethnicity,
+            cast(null as string) as results_type,
+            cast(null as int64) as state_student_id,
+            cast(null as string) as student_with_disabilities,
+            cast(null as string) as raw_subject,
+            cast(null as string) as subject_area,
+            cast(null as date) as test_date,
+            cast(null as int64) as test_grade,
+            cast(null as string) as test_code,
+            cast(null as int64) as performance_level,
+            cast(null as string) as performance_level_label,
+            cast(null as numeric) as scale_score,
+            cast(null as numeric) as test_score_complete,
+            cast(null as string) as two_or_more_races,
+            cast(null as string) as white,
+            cast(null as string) as aligned_aggregate_ethnicity,
+            cast(null as string) as _dbt_source_project,
+            cast(null as int64) as student_growth_percentile,
+            t.student_test_uuid,
+            t.nj_ml_status,
+            t.multilingual_learner,
+            t.economic_disadvantage_status,
+            t.gender,
+          from
+              unnest(
+                  [
+                      struct(
+                          'c1' as student_test_uuid,
+                          'F1' as nj_ml_status,
+                          'N' as multilingual_learner,
+                          'N' as economic_disadvantage_status,
+                          'F' as gender
+                      ),
+                      struct(
+                          'c2',
+                          cast(null as string),
+                          'Y',
+                          cast(null as string),
+                          cast(null as string)
+                      )
+                  ]
+              ) as t
       - input: ref('stg_google_sheets__pearson__student_crosswalk')
         rows: []
     expect:
@@ -726,7 +858,7 @@ unit_tests:
             aligned_ml_status: ML,
             economic_disadvantage_status: N,
             is_economically_disadvantaged: false,
-            gender: null,
+            gender: F,
           }
         - {
             student_test_uuid: c2,
