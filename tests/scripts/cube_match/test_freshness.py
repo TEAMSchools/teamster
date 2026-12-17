@@ -14,7 +14,7 @@ def _dashboard():
         cube="pct_aimline_meeting",
         confirmed_on="2026-12-17",
         workbook_published=PUBLISHED,
-        member_text={"v.pct_aimline_meeting": "COUNT(meeting)"},
+        member_fingerprints={"v.pct_aimline_meeting": "aaa"},
     )
     sheet = dashfile.Sheet(
         name="BAN 1",
@@ -37,19 +37,8 @@ def _dashboard():
     )
 
 
-def _members(text="COUNT(meeting)"):
-    return {
-        "v.pct_aimline_meeting": {
-            "kind": "measure",
-            "type": "number",
-            "sql_text": text,
-        },
-        "v.unrelated": {
-            "kind": "measure",
-            "type": "number",
-            "sql_text": "SUM(changed)",
-        },
-    }
+def _members(fp="aaa"):
+    return {"v.pct_aimline_meeting": fp, "v.unrelated": "changed"}
 
 
 def test_unrelated_member_change_reconfirms_nothing():
@@ -59,7 +48,7 @@ def test_unrelated_member_change_reconfirms_nothing():
 
 def test_changed_member_text_reconfirms_its_formula():
     published = datetime.fromisoformat(PUBLISHED)
-    stale = freshness.to_reconfirm(_dashboard(), published, _members("COUNT(other)"))
+    stale = freshness.to_reconfirm(_dashboard(), published, _members("bbb"))
     assert [f.number for f in stale] == ["BAN 1 - Rate"]
 
 
@@ -67,6 +56,11 @@ def test_newer_workbook_reconfirms_its_formulas():
     newer = datetime(2026, 12, 17, 9, 0, tzinfo=UTC)
     stale = freshness.to_reconfirm(_dashboard(), newer, _members())
     assert [f.number for f in stale] == ["BAN 1 - Rate"]
+
+
+def test_empty_fingerprint_reconfirms_its_formula():
+    published = datetime.fromisoformat(PUBLISHED)
+    assert len(freshness.to_reconfirm(_dashboard(), published, _members(""))) == 1
 
 
 def test_missing_member_reconfirms_its_formula():

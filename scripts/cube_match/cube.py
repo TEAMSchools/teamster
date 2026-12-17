@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import copy
+import hashlib
 import json
 import re
 import time
@@ -239,6 +240,16 @@ class Cube:
             )
             compiled = self._compile_once(retry)
         return compiled
+
+    def member_fingerprint(self, member: str, kind: str) -> str:
+        """Fingerprint the SQL Cube compiles for one member alone.
+
+        A change to the member's own definition, its filters or the joins it
+        needs changes the fingerprint; whitespace does not.
+        """
+        key = "measures" if kind == "measure" else "dimensions"
+        sql = self._compile_once({key: [member]}).sql
+        return hashlib.sha256(" ".join(sql.split()).encode()).hexdigest()[:16]
 
     def load(self, query: dict) -> Loaded:
         """Return the rows Cube serves for `query`, rollups included."""

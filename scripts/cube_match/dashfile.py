@@ -52,7 +52,8 @@ class Formula:
         cube: Cube's member and its definition in plain words.
         confirmed_on: The date the analyst confirmed the pair.
         workbook_published: The workbook's last-published time at confirmation.
-        member_text: Each Cube member's definition text at confirmation.
+        member_fingerprints: Each Cube member's compiled-SQL fingerprint at
+            confirmation (`Cube.member_fingerprint`).
     """
 
     number: str
@@ -60,7 +61,7 @@ class Formula:
     cube: str
     confirmed_on: str
     workbook_published: str
-    member_text: dict[str, str] = field(default_factory=dict)
+    member_fingerprints: dict[str, str] = field(default_factory=dict)
 
 
 @dataclass

@@ -143,3 +143,18 @@ def test_alias_matches_cube_output_columns():
 def test_refuses_plain_http_off_loopback():
     with pytest.raises(cube.CubeError):
         cube.Cube("http://cube.example/api", "s", "e@x.org")
+
+
+def test_member_fingerprint_follows_the_compiled_sql():
+    a = _client(FakeFetch([_sql_reply("SELECT COUNT(x) FROM t", [])]))
+    b = _client(FakeFetch([_sql_reply("SELECT COUNT(x)  FROM t", [])]))
+    c = _client(FakeFetch([_sql_reply("SELECT COUNT(y) FROM t", [])]))
+    fa = a.member_fingerprint("v.m", "measure")
+    assert fa == b.member_fingerprint("v.m", "measure")
+    assert fa != c.member_fingerprint("v.m", "measure")
+
+
+def test_member_fingerprint_asks_for_a_dimension_as_a_dimension():
+    fetch = FakeFetch([_sql_reply("SELECT d FROM t", [])])
+    _client(fetch).member_fingerprint("v.d", "dimension")
+    assert _query_of(fetch.calls[0]) == {"dimensions": ["v.d"]}

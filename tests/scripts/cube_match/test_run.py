@@ -60,13 +60,10 @@ class FakeCube:
         self.member_text = member_text
 
     def members(self):
-        return {
-            f"{V}.pct": {
-                "kind": "measure",
-                "type": "number",
-                "sql_text": self.member_text,
-            }
-        }
+        return {f"{V}.pct": {"kind": "measure", "type": "number"}}
+
+    def member_fingerprint(self, member, kind):
+        return self.member_text
 
     def compile(self, query, raw_member=None):
         if self.fail:

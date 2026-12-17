@@ -134,7 +134,7 @@ def run(
     d: Dashboard,
     cube,
     wh,
-    published: datetime,
+    published: datetime | None,
     target: str,
     budget_s: int = 900,
     clock: Callable[[], float] = time.monotonic,
@@ -146,7 +146,8 @@ def run(
         d: The dashboard file.
         cube: A `Cube` client (production, or a local Cube for a branch).
         wh: A `Warehouse`.
-        published: The workbook's last-published time, from Tableau.
+        published: The workbook's last-published time, from Tableau; None when
+            Tableau could not be read, which the report names.
         target: `production` or the branch name, for the report.
         budget_s: Seconds the run may take; steps 1 and 2 ignore it.
         clock: Seconds, monotonic; replaced in tests.
@@ -159,7 +160,17 @@ def run(
 
     # 0. Formulas still current.
     try:
-        r.to_reconfirm = freshness.to_reconfirm(d, published, cube.members())
+        kinds = {m: v["kind"] for m, v in cube.members().items()}
+        wanted = {
+            m for s in d.sheets for f in s.formulas for m in f.member_fingerprints
+        }
+        fingerprints = {}
+        for m in wanted:
+            if m in kinds:
+                fingerprints[m] = cube.member_fingerprint(m, kinds[m])
+        r.to_reconfirm = freshness.to_reconfirm(d, published, fingerprints)
+        if published is None:
+            r.not_checked.append(("formulas", "Tableau error: workbook date not read"))
     except Exception as exc:  # noqa: BLE001
         r.not_checked.append(("formulas", str(exc)))
 

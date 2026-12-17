@@ -27,7 +27,7 @@ def _sheet(**changes):
                 cube="pct_aimline_meeting",
                 confirmed_on="2026-12-17",
                 workbook_published="2026-12-16T10:10:29+00:00",
-                member_text={"v.pct_aimline_meeting": "COUNT(...)"},
+                member_fingerprints={"v.pct_aimline_meeting": "abc123"},
             )
         ],
         rows_sql="SELECT region, student_number FROM t",

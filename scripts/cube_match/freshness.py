@@ -1,8 +1,9 @@
 """Whether confirmed formulas still hold, and whether Cube serves what its logic gives.
 
 A formula is reconfirmed only when its own inputs changed: the workbook was
-published again, or the text of a Cube member it uses changed. An unrelated
-Cube change touches nothing.
+published again, or the SQL Cube compiles for a member it uses changed. Cube's
+model list returns no member definitions, so each member is fingerprinted by
+its compiled SQL. An unrelated Cube change touches nothing.
 """
 
 from __future__ import annotations
@@ -15,18 +16,26 @@ from .dashfile import Dashboard, Formula, Sheet
 
 
 def to_reconfirm(
-    d: Dashboard, published: datetime, members: dict[str, dict]
+    d: Dashboard, published: datetime | None, fingerprints: dict[str, str]
 ) -> list[Formula]:
-    """Return the confirmed formulas whose workbook or Cube members changed since."""
+    """Return the confirmed formulas whose workbook or Cube members changed since.
+
+    Args:
+        d: The dashboard file.
+        published: The workbook's last-published time; None when Tableau could
+            not be read, which leaves only the member check.
+        fingerprints: Each member's current fingerprint; a missing or empty one
+            counts as changed.
+    """
     stale = []
     for sheet in d.sheets:
         for f in sheet.formulas:
             confirmed = datetime.fromisoformat(f.workbook_published)
             changed = any(
-                members.get(m, {}).get("sql_text") != text
-                for m, text in f.member_text.items()
+                not fingerprints.get(m) or fingerprints.get(m) != fp
+                for m, fp in f.member_fingerprints.items()
             )
-            if published > confirmed or changed:
+            if (published is not None and published > confirmed) or changed:
                 stale.append(f)
     return stale
 
