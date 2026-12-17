@@ -287,6 +287,51 @@ def test_compile_sql_reaches_rows():
     assert "'TEAM'" in sql  # params inlined
 
 
+STAFF_DATES_CONTEXTS = {
+    "staff_directory": {"groups": ["staff-directory"]},
+    "staff_pii": {
+        "groups": ["staff-pii-all_in_scope"],
+        "allowed_abbreviations": ["TEAM"],
+        "allowed_department_groups": ["Teaching"],
+    },
+}
+
+
+@pytest.mark.parametrize("view", sorted(STAFF_DATES_CONTEXTS))
+def test_staff_work_history_dates_are_bounded(view):
+    # BigQuery does not push an ON-clause bound into a LEFT range join, so the
+    # dates input itself must be bounded or every query scans dim_dates to 9999.
+    dims = sorted(d for d in _compiled_views()[view]["dimensions"] if ".dates_" in d)
+    assert dims, f"{view} exposes no dates_* members"
+    query = {
+        "dimensions": dims,
+        "filters": [
+            {
+                "member": f"{view}.dates_academic_year",
+                "operator": "equals",
+                "values": ["2025"],
+            }
+        ],
+        "timezone": "America/New_York",
+        "limit": 1,
+    }
+    if view == "staff_directory":
+        query["measures"] = ["staff_directory.count_employees"]
+    sql = compile_sql(query, STAFF_DATES_CONTEXTS[view])
+    assert "1 = 0" not in sql, f"{view}: access policy denied the test context"
+    assert "DATE '2021-01-01'" in sql
+    assert "INTERVAL 2 YEAR" in sql
+    joined = sql.split("AS `staff_work_history_dates`", 1)
+    assert len(joined) == 2, sql
+    on = re.search(r"\bON\b(.*?)(?:LEFT JOIN|WHERE|$)", joined[1], re.S)
+    assert on, sql
+    assert (
+        "`staff_work_history_dates`.date_key BETWEEN"
+        " `staff_work_history`.effective_start_date"
+    ) in on[1]
+    assert "date_day" not in on[1]
+
+
 def test_cases_cover_every_public_multi_stage_measure():
     measures = {c.measure.split(".")[1] for c in build_cases(current_year=2025)}
     assert {

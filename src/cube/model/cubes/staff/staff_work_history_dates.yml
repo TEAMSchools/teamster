@@ -1,0 +1,23 @@
+cubes:
+  # The dates input of the staff_work_history range join, bounded before the
+  # join. Cube emits every join as a LEFT JOIN, and BigQuery does not push an
+  # ON-clause bound into the dates side of a LEFT range join: it compares every
+  # work history period with every dim_dates row, out to 9999-12-31. Bounding
+  # the input here cuts that to the days a period can cover.
+  # - Floor: work history starts no earlier than 2021-01-01
+  #   (int_people__staff_roster_history clamps it; a dim_staff_work_history test
+  #   guards it).
+  # - Ceiling: 2 years out, so future-dated hires and next-year queries resolve.
+  # The column list is every dim_dates column a dates dimension reads. Members
+  # and their contains_pii tags come from dates.
+  - name: staff_work_history_dates
+    extends: dates
+    public: false
+    sql: >
+      SELECT date_key, date_timestamp, academic_year, fiscal_year,
+      is_current_academic_year, year_number, quarter_number, month_number,
+      month_name, day_of_week, day_of_week_name, is_weekday,
+      school_week_start_date, school_week_end_date, calendar_week_start_date,
+      calendar_week_end_date FROM kipptaf_marts.dim_dates WHERE date_key BETWEEN
+      DATE '2021-01-01' AND DATE_ADD(CURRENT_DATE('America/New_York'), INTERVAL
+      2 YEAR)
