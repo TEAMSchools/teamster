@@ -20,12 +20,6 @@ models:
       staff.
     config:
       materialized: table
-      # WITH RECURSIVE is incompatible with the contract-validation subquery
-      # wrapper; orphan detection is preserved via the relationships tests below.
-      # The CTAS wrapper is fine with recursion — int_illuminate__root_standards
-      # is WITH RECURSIVE plus materialized: table in prod.
-      contract:
-        enforced: false
       meta:
         dagster:
           # 5x/day, matching the assessment marts. cube.js queries this mart
@@ -39,6 +33,13 @@ models:
             combination_of_columns:
               - manager_staff_key
               - reportee_staff_key
+      # depth 20 means the walk may have cut a chain short, or the reporting
+      # data has a loop
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: depth < 20
+          config:
+            severity: error
     columns:
       - name: manager_staff_key
         data_type: string
@@ -71,6 +72,7 @@ models:
         description: >-
           Minimum number of hops from manager to reportee through the reporting
           tree — 0 for the self-pair, 1 for a direct report, increasing with
-          organizational distance.
+          organizational distance. The walk stops at 20, so a chain deeper than
+          20 levels is cut off there.
         data_tests:
           - not_null
