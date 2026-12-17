@@ -325,3 +325,310 @@ models:
           matching the official model's convention so the two union without
           translation. Null on group rows, which are response-group detail and
           are not ranked — only subject and total rows carry a rank.
+unit_tests:
+  - name: test_int_assessments__college_assessment_practice__previous_total_score_change
+    description: >-
+      Growth comes from Total rows and spreads to every row of the
+      administration. Student 1 sits SAT1 then SAT2 in 2025 (change 100, which
+      the SAT2 Group and Subject rows carry too), then a 2026 SAT1 missing a
+      section (null total, so null change) and a 2026 SAT2 whose change is null
+      because the previous total is null. Student 2 sits both 2025 rounds on one
+      date, so scope_round orders them (change 100 on SAT2).
+    model: int_assessments__college_assessment_practice
+    given:
+      - input: ref("int_assessments__response_rollup")
+        format: sql
+        rows: |
+          select
+              cast(null as int64) as illuminate_student_id,
+              r.student_number,
+              'illuminate' as source,
+              r.academic_year,
+              cast(null as string) as scope,
+              cast(null as string) as subject_area,
+              cast(null as string) as discipline,
+              cast(null as string) as module_type,
+              cast(null as string) as module_code,
+              cast(null as string) as region,
+              cast(null as string) as _dbt_source_project,
+              cast(null as int64) as powerschool_school_id,
+              false as is_internal_assessment,
+              false as is_replacement,
+              r.response_type,
+              cast(null as int64) as response_type_id,
+              cast(null as string) as response_type_code,
+              r.response_type_description,
+              cast(null as string) as response_type_root_description,
+              r.date_taken,
+              cast(r.points as numeric) as points,
+              cast(20 as numeric) as points_possible,
+              cast(50 as numeric) as percent_correct,
+              'Practice Test' as title,
+              r.assessment_id,
+              cast(null as date) as administered_at,
+              cast(null as int64) as grade_level_id,
+              cast(null as int64) as performance_band_set_id,
+              1 as n_assessments,
+              false as is_multipart_assessment,
+              [r.assessment_id] as assessment_ids,
+              cast(null as int64) as cc_dcid,
+              cast(null as string) as section_match_method,
+              cast(null as string) as term_administered,
+              cast(null as string) as term_taken,
+              cast(null as string) as performance_band_label,
+              cast(null as numeric) as performance_band_label_number,
+              cast(null as bool) as is_mastery,
+          from
+              unnest(
+                  [
+                      struct(
+                          1 as student_number,
+                          2025 as academic_year,
+                          101 as assessment_id,
+                          'overall' as response_type,
+                          cast(null as string) as response_type_description,
+                          date '2025-10-01' as date_taken,
+                          10 as points
+                      ),
+                      (1, 2025, 101, 'group', 'Group A', date '2025-10-01', 5),
+                      (1, 2025, 102, 'overall', null, date '2025-10-01', 10),
+                      (1, 2025, 103, 'overall', null, date '2026-03-01', 10),
+                      (1, 2025, 103, 'group', 'Group A', date '2026-03-01', 5),
+                      (1, 2025, 104, 'overall', null, date '2026-03-01', 10),
+                      (1, 2026, 105, 'overall', null, date '2026-10-01', 10),
+                      (1, 2026, 107, 'overall', null, date '2026-12-01', 10),
+                      (1, 2026, 108, 'overall', null, date '2026-12-01', 10),
+                      (2, 2025, 101, 'overall', null, date '2025-10-01', 10),
+                      (2, 2025, 102, 'overall', null, date '2025-10-01', 10),
+                      (2, 2025, 103, 'overall', null, date '2025-10-01', 10),
+                      (2, 2025, 104, 'overall', null, date '2025-10-01', 10)
+                  ]
+              ) as r
+      - input: ref("stg_google_sheets__kippfwd__practice_scale_score_conversion")
+        format: sql
+        rows: |
+          select
+              cast(null as int64) as uses_bands_of,
+              c.assessment_id,
+              c.academic_year,
+              'SAT' as scope,
+              c.scope_round,
+              c.subject,
+              c.grade_level,
+              0 as raw_score_low,
+              100 as raw_score_high,
+              c.scale_score,
+              c.scale_score as aligned_scale_score,
+              c.score_type,
+              2 as expected_total_subjects_tested,
+          from
+              unnest(
+                  [
+                      struct(
+                          101 as assessment_id,
+                          2025 as academic_year,
+                          'SAT1' as scope_round,
+                          'Mathematics' as subject,
+                          11 as grade_level,
+                          500 as scale_score,
+                          'sat_math' as score_type
+                      ),
+                      (102, 2025, 'SAT1', 'Reading and Writing', 11, 500, 'sat_ebrw'),
+                      (103, 2025, 'SAT2', 'Mathematics', 11, 560, 'sat_math'),
+                      (104, 2025, 'SAT2', 'Reading and Writing', 11, 540, 'sat_ebrw'),
+                      (105, 2026, 'SAT1', 'Mathematics', 12, 600, 'sat_math'),
+                      (106, 2026, 'SAT1', 'Reading and Writing', 12, 610, 'sat_ebrw'),
+                      (107, 2026, 'SAT2', 'Mathematics', 12, 620, 'sat_math'),
+                      (108, 2026, 'SAT2', 'Reading and Writing', 12, 630, 'sat_ebrw')
+                  ]
+              ) as c
+      - input: ref("stg_google_sheets__kippfwd__scaffold")
+        format: sql
+        rows: |
+          select
+              s.academic_year,
+              'Practice' as expected_aligned_test_type,
+              'Practice' as expected_test_type,
+              '11' as expected_grade_level,
+              'SAT' as expected_scope,
+              'ACT/SAT' as expected_aligned_scope,
+              cast(null as string) as expected_practice_test_subject,
+              s.expected_subject_area,
+              s.expected_course_discipline,
+              s.expected_subject_area as expected_aligned_subject_area,
+              s.expected_grouping,
+              'Section' as expected_score_category,
+              s.expected_score_type,
+              cast(null as int64) as a1_attempt_min_score,
+              cast(null as int64) as a2_plus_attempts_min_score,
+              cast(null as int64) as hs_grad_ready_min_score,
+              cast(null as int64) as college_ready_min_score,
+          from
+              unnest(
+                  [
+                      struct(
+                          2025 as academic_year,
+                          'Math' as expected_subject_area,
+                          'MATH' as expected_course_discipline,
+                          'Math' as expected_grouping,
+                          'sat_math' as expected_score_type
+                      ),
+                      (2025, 'EBRW', 'ENG', 'EBRW', 'sat_ebrw'),
+                      (2026, 'Math', 'MATH', 'Math', 'sat_math'),
+                      (2026, 'EBRW', 'ENG', 'EBRW', 'sat_ebrw')
+                  ]
+              ) as s
+    expect:
+      rows:
+        - {
+            powerschool_student_number: 1,
+            academic_year: 2025,
+            scope_round: SAT1,
+            response_type: Group,
+            assessment_id: 101,
+            previous_total_score_change: null,
+          }
+        - {
+            powerschool_student_number: 1,
+            academic_year: 2025,
+            scope_round: SAT1,
+            response_type: Subject,
+            assessment_id: 101,
+            previous_total_score_change: null,
+          }
+        - {
+            powerschool_student_number: 1,
+            academic_year: 2025,
+            scope_round: SAT1,
+            response_type: Subject,
+            assessment_id: 102,
+            previous_total_score_change: null,
+          }
+        - {
+            powerschool_student_number: 1,
+            academic_year: 2025,
+            scope_round: SAT1,
+            response_type: Total,
+            assessment_id: null,
+            previous_total_score_change: null,
+          }
+        - {
+            powerschool_student_number: 1,
+            academic_year: 2025,
+            scope_round: SAT2,
+            response_type: Group,
+            assessment_id: 103,
+            previous_total_score_change: 100,
+          }
+        - {
+            powerschool_student_number: 1,
+            academic_year: 2025,
+            scope_round: SAT2,
+            response_type: Subject,
+            assessment_id: 103,
+            previous_total_score_change: 100,
+          }
+        - {
+            powerschool_student_number: 1,
+            academic_year: 2025,
+            scope_round: SAT2,
+            response_type: Subject,
+            assessment_id: 104,
+            previous_total_score_change: 100,
+          }
+        - {
+            powerschool_student_number: 1,
+            academic_year: 2025,
+            scope_round: SAT2,
+            response_type: Total,
+            assessment_id: null,
+            previous_total_score_change: 100,
+          }
+        - {
+            powerschool_student_number: 1,
+            academic_year: 2026,
+            scope_round: SAT1,
+            response_type: Subject,
+            assessment_id: 105,
+            previous_total_score_change: null,
+          }
+        - {
+            powerschool_student_number: 1,
+            academic_year: 2026,
+            scope_round: SAT1,
+            response_type: Total,
+            assessment_id: null,
+            previous_total_score_change: null,
+          }
+        - {
+            powerschool_student_number: 1,
+            academic_year: 2026,
+            scope_round: SAT2,
+            response_type: Subject,
+            assessment_id: 107,
+            previous_total_score_change: null,
+          }
+        - {
+            powerschool_student_number: 1,
+            academic_year: 2026,
+            scope_round: SAT2,
+            response_type: Subject,
+            assessment_id: 108,
+            previous_total_score_change: null,
+          }
+        - {
+            powerschool_student_number: 1,
+            academic_year: 2026,
+            scope_round: SAT2,
+            response_type: Total,
+            assessment_id: null,
+            previous_total_score_change: null,
+          }
+        - {
+            powerschool_student_number: 2,
+            academic_year: 2025,
+            scope_round: SAT1,
+            response_type: Subject,
+            assessment_id: 101,
+            previous_total_score_change: null,
+          }
+        - {
+            powerschool_student_number: 2,
+            academic_year: 2025,
+            scope_round: SAT1,
+            response_type: Subject,
+            assessment_id: 102,
+            previous_total_score_change: null,
+          }
+        - {
+            powerschool_student_number: 2,
+            academic_year: 2025,
+            scope_round: SAT1,
+            response_type: Total,
+            assessment_id: null,
+            previous_total_score_change: null,
+          }
+        - {
+            powerschool_student_number: 2,
+            academic_year: 2025,
+            scope_round: SAT2,
+            response_type: Subject,
+            assessment_id: 103,
+            previous_total_score_change: 100,
+          }
+        - {
+            powerschool_student_number: 2,
+            academic_year: 2025,
+            scope_round: SAT2,
+            response_type: Subject,
+            assessment_id: 104,
+            previous_total_score_change: 100,
+          }
+        - {
+            powerschool_student_number: 2,
+            academic_year: 2025,
+            scope_round: SAT2,
+            response_type: Total,
+            assessment_id: null,
+            previous_total_score_change: 100,
+          }
