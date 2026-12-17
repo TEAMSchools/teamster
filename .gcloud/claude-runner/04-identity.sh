@@ -12,8 +12,9 @@ host_project=teamster-332318
 bq_location=REPLACE_ME_BQ_LOCATION
 gsa_name=claude-runner
 gsa="${gsa_name}@${pilot_project}.iam.gserviceaccount.com"
-# a dbt project with a profile in .dbt/profiles.yml and a folder in src/dbt
-dbt_projects="kippnewark kippcamden kippmiami kipppaterson kipptaf deanslist overgrad powerschool amplify finalsite"
+# a dbt project with a profile in .dbt/profiles.yml and a folder in src/dbt.
+# Not powerschool: it parses only inside a district, whose parse covers it.
+dbt_projects="kippnewark kippcamden kippmiami kipppaterson kipptaf deanslist overgrad amplify finalsite"
 
 repo_root=$(git rev-parse --show-toplevel)
 cd "${repo_root}"
