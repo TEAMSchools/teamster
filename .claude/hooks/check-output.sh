@@ -224,12 +224,6 @@ for page_token in "${page_tokens[@]}"; do
 	entropy_input=${entropy_input//"${page_token}"/pageToken=}
 done
 
-# VPC Service Controls audit metadata (cloudaudit.googleapis.com/policy log)
-# carries a vpcServiceControlsTroubleshootToken / troubleshootToken: an opaque
-# id Google's troubleshooter decodes, not a credential, and long enough to trip
-# the run test below. Blank only that key's value; named patterns still scan it.
-[[ ${entropy_input} == *roubleshootToken* ]] && entropy_input=$(echo "${entropy_input}" | sed -E 's#(\\?"(vpcServiceControlsT|t)roubleshootToken\\?"[[:space:]]*:[[:space:]]*\\?")[A-Za-z0-9+/=_-]+#\1#g')
-
 # Dagster multi-partition cursors (Dagster+ list_asset_partition_keys) are
 # base64 of {"last_seen_key": {<dimension>: <key>, ...}}, 130+ chars for two
 # dimensions. Blank a whole run only when all of it decodes to exactly that shape
