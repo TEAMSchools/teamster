@@ -45,13 +45,13 @@ description:
   against the guide text + `git grep` before relaying.
 
 - **A PR's CI lives on two disjoint surfaces**: dbt Cloud is a commit _status_
-  (`pull_request_read get_status` / `gh api commits/<sha>/status`); Trunk /
-  CodeQL / `claude` are _check runs_ (`get_check_runs` /
-  `commits/<sha>/check-runs`). Check both before calling a PR green. Trunk's
-  check-runs are RE-CREATED on each push, so a `gh pr checks` poll gating on
-  "nothing pending" can sample the gap between them and report done prematurely
-  — re-check after a delay. A PR with all checks green but
-  `mergeable_state: blocked` (from `gh api repos/<owner>/<repo>/pulls/<n>`) is
+  (`pull_request_read get_status`; in a Monitor script,
+  `gh api commits/<sha>/status`); Trunk / CodeQL / `claude` are _check runs_
+  (`get_check_runs`). `gh pr checks` covers both. Check both before calling a PR
+  green. Trunk's check-runs are RE-CREATED on each push, so a `gh pr checks`
+  poll gating on "nothing pending" can sample the gap between them and report
+  done prematurely — re-check after a delay. A PR with all checks green but
+  `mergeable_state: blocked` (from `pull_request_read`, method `get`) is
   awaiting a required review approval (CODEOWNERS `src/dbt/` =
   analytics-engineers), not a CI failure.
 
@@ -60,11 +60,12 @@ description:
   `claude-code-review.yaml`). Such a PR gets no review comment: do not wait for
   one, and drop the "Review the Claude Code Review comment" checkbox from its
   body.
-- **Re-read the PR state before any follow-up push or body edit.** A small docs
-  PR can merge within minutes of opening. Merge auto-deletes the branch, and a
-  later `git push` silently recreates it as an orphan (`* [new branch]` in the
-  output is the tell), while a body PATCH lands on a closed PR. If
-  `merged: true`, start a new branch from `origin/main` and cherry-pick.
+- **Re-read the PR state (`pull_request_read`, method `get`) before any
+  follow-up push or body edit.** A small docs PR can merge within minutes of
+  opening. Merge auto-deletes the branch, and a later `git push` silently
+  recreates it as an orphan (`* [new branch]` in the output is the tell), while
+  a body PATCH lands on a closed PR. If `merged: true`, start a new branch from
+  `origin/main` and cherry-pick.
 - **`claude-review` fires only on PR `opened` / `ready_for_review`**, never on
   `synchronize` — it does NOT re-run when you push fixes, so don't wait or
   monitor for a re-review after a fix push. To get it onto code pushed after its
@@ -74,16 +75,17 @@ description:
   `gh api -X PATCH .../pulls/<n> -f draft=true` silently no-ops (returns
   `draft: false`, no error).
 
-- **Read `claude-review` findings by enumerating ALL issue comments**, newest
-  and longest first. It posts as **`github-actions[bot]`**, not a `claude`-named
-  user, so filtering by a "claude" login returns nothing. It may leave TWO
-  comments (a "Reviewing…" stub plus a findings comment) or instead EDIT the
-  stub in place, before or after the check-run reports `success`, and a re-fired
-  run creates a NEW comment even with `use_sticky_comment: true`. So gate a
-  findings-poll on the body STARTING with the completion header
-  `**Claude finished @` — never on the absence of "in progress" (a finding can
-  quote that phrase and hang the poll), a cached comment id, a length threshold,
-  or the check-run conclusion.
+- **Read `claude-review` findings by enumerating ALL issue comments**
+  (`mcp__github__issue_read`, method `get_comments`; in a Monitor script,
+  `gh api .../issues/<n>/comments`), newest and longest first. It posts as
+  **`github-actions[bot]`**, not a `claude`-named user, so filtering by a
+  "claude" login returns nothing. It may leave TWO comments (a "Reviewing…" stub
+  plus a findings comment) or instead EDIT the stub in place, before or after
+  the check-run reports `success`, and a re-fired run creates a NEW comment even
+  with `use_sticky_comment: true`. So gate a findings-poll on the body STARTING
+  with the completion header `**Claude finished @` — never on the absence of "in
+  progress" (a finding can quote that phrase and hang the poll), a cached
+  comment id, a length threshold, or the check-run conclusion.
 
 - **A merged PR's CI status is not evidence the change was validated** — a PR
   merged mid-CI leaves a permanent `dbt Cloud: failure` that is a cancellation,
