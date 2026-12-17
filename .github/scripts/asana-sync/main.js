@@ -69,7 +69,6 @@ async function nestUnderIssue(ctx, item, prTaskGid) {
 
 async function onOpened(ctx, item, isPr) {
   const { asana, core, sleep } = ctx;
-  if (item.login === C.BOT || (isPr && item.draft)) return;
   const existing = await findItemTasks(asana, item.number, item.html_url, {
     retries: 0,
     sleep,
@@ -179,6 +178,8 @@ module.exports = async function run({
     draft: Boolean(raw.draft),
     body: raw.body,
   };
+  // These never get a task; a PR closed after going back to draft is completed by the weekly run.
+  if (item.login === C.BOT || (isPr && item.draft)) return;
   if (action === "opened" || action === "ready_for_review")
     return onOpened(ctx, item, isPr);
   if (action === "closed")

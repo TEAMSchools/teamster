@@ -404,3 +404,26 @@ test("onOpened ignores closing refs from other repos", async () => {
     false,
   );
 });
+
+test("onClosed and onReopened skip dependabot and draft PRs", async () => {
+  const asana = fakeAsana();
+  const bot = pr(97, { user: { login: "dependabot[bot]" } });
+  const core = await go(
+    asana,
+    ctx("pull_request", "closed", { pull_request: bot }),
+  );
+  await go(
+    asana,
+    ctx("pull_request", "closed", { pull_request: pr(98, { draft: true }) }),
+    fakeGithub(),
+    core,
+  );
+  await go(
+    asana,
+    ctx("pull_request", "reopened", { pull_request: bot }),
+    fakeGithub(),
+    core,
+  );
+  assert.deepEqual(asana.calls, []);
+  assert.deepEqual(core.warnings, []);
+});
