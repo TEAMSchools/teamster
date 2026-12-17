@@ -195,6 +195,21 @@ models:
           meta:
             contains_pii: true
 
+      - name: is_current_subject_section_enrollment
+        data_type: boolean
+        description: >-
+          True on the one section enrollment per student, region, school year
+          and academic subject that is the student's current section in that
+          subject: active before dropped, a started term before a future one,
+          the main class before an intervention section in ELA and math, then
+          the latest enrollment. False on every other row and where the course
+          has no academic subject. Filled for every year.
+        config:
+          meta:
+            source_model: int_students__course_enrollments
+            source_column: rn_discipline_year
+            contains_pii: true
+
       - name: is_current_homeroom
         data_type: boolean
         description: >-
