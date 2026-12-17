@@ -1,9 +1,10 @@
 #!/bin/bash
 # Run by Charlie from the repo root. Compliance and IT review: the service
 # account's whole grant list. Project level it has only bigquery.jobUser;
-# dataEditor sits on its own zz_claude_runner_* datasets; dataViewer on every
-# prod dataset, kipp* and dagster_* (wider than least privilege, accepted for the pilot; student PII
-# included). Safe to re-run.
+# dataEditor sits on its own zz_claude_runner_* datasets; dataViewer on prod
+# datasets (kipp* and dagster_*), wider than least privilege, accepted for the
+# pilot; student PII included. Safe to re-run. Grants are additive: a re-run
+# never revokes one, so removing a grant is a manual step.
 
 set -euo pipefail
 
@@ -59,7 +60,7 @@ for dev in ${dev_datasets}; do
 done
 
 # Listed at run time; re-running picks up new datasets.
-bq ls --project_id="${host_project}" --max_results=1000 --format=json |
+bq ls --project_id="${host_project}" --max_results=10000 --format=json |
 	jq -r '.[].datasetReference.datasetId' |
 	while read -r dataset; do
 		# Prod is dbt output (kipp*) and loader output (dagster_*). Everything
