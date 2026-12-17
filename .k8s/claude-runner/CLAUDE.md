@@ -55,6 +55,9 @@ Claude writes these files and never applies them. Every `kubectl`, `gcloud`,
   `origin` remote.
 - Both images are linux-amd64 only, so both pods select
   `kubernetes.io/arch: amd64`.
+- The orchestrator's `/healthz` (on `--health-port`, default 8080) always
+  returns 200, so its probes catch only a dead process. Its `connected` field
+  says whether the last poll worked.
 - `--push-outcome-on-release` is off: it needs direct `github.com` egress and a
   GitHub credential in the pod. A released session's workspace is deleted, so
   `runner/stop-hook-nudge.sh` (the docs' reference Stop hook, seeded through
@@ -83,6 +86,27 @@ Claude writes these files and never applies them. Every `kubectl`, `gcloud`,
   and never reaches the vendor. Dagster only reads from these vendors.
 - A proxy never returns a credential: see the spec, _What a proxy must never
   return_.
+
+## Pilot network
+
+- The pilot project sits in the same folder as `teamster-332318` and joins
+  `dagster-hybrid-network` as a Shared VPC service project, on its own subnet.
+  `.gcloud/claude-runner/02-shared-vpc.sh` makes `teamster-332318` a Shared VPC
+  host, so its runner needs `roles/compute.xpnAdmin`, which the GCP network
+  admins group holds.
+- The host's Cloud NAT translates every subnet and range, so the pilot needs no
+  NAT change. Pilot traffic leaves from prod's NAT IP: vendors that allowlist it
+  accept the pilot and cannot tell its traffic from Dagster's.
+- `roles/container.hostServiceAgentUser` gives the pilot's GKE agent only
+  `compute.firewalls.get` on the host project, so GKE cannot create firewall
+  rules there. When a cluster event names a missing rule, the network admin adds
+  that rule. Do not grant GKE's agent a firewall role on the host project: it
+  would cover every rule on prod's network.
+- No NetworkPolicy here covers the 1Password Connect server or operator. Connect
+  reaches 1Password on 443 through the NAT.
+- The runner's FQDN allowlist assumes every Anthropic call, the git proxy
+  included, goes to `api.anthropic.com`. Unverified against the runner's network
+  requirements; a blocked connection in the first runner session is the sign.
 
 ## 1Password items
 
@@ -143,9 +167,14 @@ a password_. Do not widen it: no new proxy may pass a credential-changing call.
   runner's service account has no Workspace admin role and no
   `serviceAccountTokenCreator`. `directory-proxy` egress names
   `accounts.google.com` because `http_proxy.py` exchanges its signed token there
-  (`token_uri`); change both together. The metadata-server egress rules
-  (169.254.169.252 port 988, 169.254.169.254 port 80) are from memory and
-  unverified.
+  (`token_uri`); change both together.
+- GKE metadata server (Workload Identity tokens): the runner and
+  `directory-proxy` allow 169.254.169.252 port 988 and 169.254.169.254 port 80.
+  Google's network policy page reportedly also lists port 987 on .252 and, on
+  Dataplane V2, port 8080 on .254 (unverified: read only through search
+  summaries). If either pod fails to get a Google token, add those 2 ports to
+  both policies and their tests before suspecting IAM. Workload Identity inside
+  a GKE Sandbox (gVisor) pod is also unverified.
 - sshpiper (`farmer1992/sshpiperd`, `full-v1.6.4`): the YAML plugin cannot send
   a fixed password upstream. Its `to.password` field exists in the source, but
   `OverridePassword` returns nothing, and the README marks it unimplemented. The

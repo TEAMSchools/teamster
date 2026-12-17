@@ -10,6 +10,13 @@ the GKE MCP (`list_clusters`/`get_cluster`) and gcp-observability MCP; for
 Compute resources with no MCP coverage (Cloud NAT, routers), hand the `gcloud`
 command to the user to run.
 
+`mcp__gke__get_cluster` can come back fully redacted: `check-output.sh` flags a
+high-entropy string, likely the base64 cluster CA certificate, and blanks every
+field. For network ranges or endpoints, hand the user
+`gcloud container clusters describe <cluster> --region=<region> --format="yaml(<fields>)"`
+naming only the fields needed (`clusterIpv4Cidr`, `servicesIpv4Cidr`,
+`networkConfig`, `privateClusterConfig`).
+
 `mcp__gke__query_logs` uses snake_case keys in `time_range` (`start_time`,
 `end_time`), not camelCase. Results cap at 100 — paginate by using the last
 entry's timestamp as the next `start_time`. The LQL filter truncates
