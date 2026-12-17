@@ -13,8 +13,9 @@ models:
       school row in the region. dibels_pm rows are the DIBELS Progress
       Monitoring goals sheet's word goals for a round and measure, 1 row per
       region and grade as the sheet sets them, with no school. A sheet row
-      marked to leave out of goals gives none, and so does a round the internal
-      method does not expect, since only the internal method sets PM goals.
+      marked to leave out of goals gives none, and so does a goal for a grade,
+      round and measure the DIBELS expected assessments sheet does not test,
+      since only the internal method sets PM goals.
     data_tests:
       - dbt_utils.unique_combination_of_columns:
           arguments:
@@ -254,15 +255,19 @@ unit_tests:
             cast(null as float64) as benchmark_goal,
             cast(null as float64) as benchmark_goal_padded
           from unnest([1]) where false
-      - input: ref("int_assessments__dibels_pm_expected")
+      - input: ref("int_google_sheets__dibels_expected_assessments")
         format: sql
         rows: |
           select
             cast(null as int64) as academic_year,
             cast(null as string) as region,
-            cast(null as string) as expected_round_label,
-            cast(null as string) as model_type,
-            cast(null as string) as _dbt_source_project
+            cast(null as int64) as grade,
+            cast(null as string) as admin_season,
+            cast(null as int64) as round_number,
+            cast(null as string) as expected_measure_standard,
+            cast(null as string) as assessment_type,
+            cast(null as bool) as is_tested,
+            cast(null as string) as code_location
           from unnest([1]) where false
     expect:
       rows:
@@ -402,15 +407,19 @@ unit_tests:
             cast(null as float64) as benchmark_goal,
             cast(null as float64) as benchmark_goal_padded
           from unnest([1]) where false
-      - input: ref("int_assessments__dibels_pm_expected")
+      - input: ref("int_google_sheets__dibels_expected_assessments")
         format: sql
         rows: |
           select
             cast(null as int64) as academic_year,
             cast(null as string) as region,
-            cast(null as string) as expected_round_label,
-            cast(null as string) as model_type,
-            cast(null as string) as _dbt_source_project
+            cast(null as int64) as grade,
+            cast(null as string) as admin_season,
+            cast(null as int64) as round_number,
+            cast(null as string) as expected_measure_standard,
+            cast(null as string) as assessment_type,
+            cast(null as bool) as is_tested,
+            cast(null as string) as code_location
           from unnest([1]) where false
     expect:
       rows:
@@ -507,15 +516,19 @@ unit_tests:
             cast(null as float64) as benchmark_goal,
             cast(null as float64) as benchmark_goal_padded
           from unnest([1]) where false
-      - input: ref("int_assessments__dibels_pm_expected")
+      - input: ref("int_google_sheets__dibels_expected_assessments")
         format: sql
         rows: |
           select
             cast(null as int64) as academic_year,
             cast(null as string) as region,
-            cast(null as string) as expected_round_label,
-            cast(null as string) as model_type,
-            cast(null as string) as _dbt_source_project
+            cast(null as int64) as grade,
+            cast(null as string) as admin_season,
+            cast(null as int64) as round_number,
+            cast(null as string) as expected_measure_standard,
+            cast(null as string) as assessment_type,
+            cast(null as bool) as is_tested,
+            cast(null as string) as code_location
           from unnest([1]) where false
     expect:
       rows:
@@ -538,7 +551,8 @@ unit_tests:
       A DIBELS PM goals sheet row gives 1 dibels_pm row for its region and
       grade, with no school, labelled with the round and carrying the sheet's 5
       goal values and the region's code location. A row the sheet excludes from
-      goals gives none, and so does a round the internal method does not expect.
+      goals gives none, and so does a round the expectations sheet does not test
+      the measure in.
     model: int_assessments__goals
     given:
       - input: ref("int_assessments__academic_goals")
@@ -635,17 +649,23 @@ unit_tests:
           select
             2026, 'Newark', 'BOY->MOY', 1, 'ORF', 4, null, 40, 10, 70.5, 60.0,
             63.0
-      - input: ref("int_assessments__dibels_pm_expected")
+      - input: ref("int_google_sheets__dibels_expected_assessments")
         format: sql
         rows: |
           select
             2026 as academic_year,
             'Newark' as region,
-            'BOY->MOY: R2' as expected_round_label,
-            'Internal' as model_type,
-            'kippnewark' as _dbt_source_project
+            1 as grade,
+            'BOY->MOY' as admin_season,
+            2 as round_number,
+            'ORF' as expected_measure_standard,
+            'PM' as assessment_type,
+            true as is_tested,
+            'kippnewark' as code_location
           union all
-          select 2026, 'Newark', 'BOY->MOY: R4', 'Aimline', 'kippnewark'
+          select 2026, 'Newark', 1, 'BOY->MOY', 3, 'ORF', 'PM', true, 'kippnewark'
+          union all
+          select 2026, 'Newark', 1, 'BOY->MOY', 4, 'ORF', 'PM', false, 'kippnewark'
     expect:
       rows:
         - {

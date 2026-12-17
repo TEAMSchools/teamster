@@ -143,15 +143,6 @@ with
         where pm_goal_include is null
     ),
 
-    -- grain projection, not dup-masking: 1 row per round the internal method
-    -- expects
-    internal_pm_rounds as (
-        select distinct
-            academic_year, region, expected_round_label, _dbt_source_project,
-        from {{ ref("int_assessments__dibels_pm_expected") }}
-        where model_type = 'Internal'
-    ),
-
     dibels_goals as (
         select
             g.academic_year,
@@ -215,7 +206,7 @@ with
             cast(null as int64) as school_id,
             cast(null as string) as location_key,
 
-            r._dbt_source_project as code_location,
+            e.code_location,
 
             g.measure_standard as response_type_code,
             g.starting_words as starting_score_goal,
@@ -230,12 +221,18 @@ with
             -- across models
             'Progress Monitoring' as test_type,
         from dibels_pm_goals as g
-        -- only the internal method sets PM goals
+        -- keeps only the measures the internal method expects in that round;
+        -- the sheet is unique on these keys among live PM rows
         inner join
-            internal_pm_rounds as r
-            on g.academic_year = r.academic_year
-            and g.region = r.region
-            and g.administration_period = r.expected_round_label
+            {{ ref("int_google_sheets__dibels_expected_assessments") }} as e
+            on g.academic_year = e.academic_year
+            and g.region = e.region
+            and g.assessment_grade_int = e.grade
+            and g.admin_season = e.admin_season
+            and g.round_number = e.round_number
+            and g.measure_standard = e.expected_measure_standard
+            and e.assessment_type = 'PM'
+            and e.is_tested
     )
 
 select
