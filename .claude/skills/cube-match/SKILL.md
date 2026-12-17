@@ -91,16 +91,20 @@ with a local Cube started from the branch (the `cube-ops` skill shows how).
 3. For each sheet, draft with the analyst:
    - `sql`: the dashboard side at the sheet's grain over its `rpt_tableau__*`
      source, returning `keys` plus `value`, with the `{where}` and `{dims}`
-     slots (see `compare.py`'s docstring);
+     slots (see `compare.py`'s docstring). It holds only the sheet's fixed
+     logic; a filter's default selection goes on the filter, never in `sql` or
+     `cube_query`, so a run can reach every other value;
    - `cube_query`, `keys` (one per Cube dimension, same order), `decimals`,
      `percent`, and `export_names` (each key's and the value's export header);
-   - `filters`: every sheet filter, its dashboard column and Cube member, or no
-     member;
+   - `filters`: every sheet filter, its dashboard column, its Cube member (or
+     none), and `values`, its published default selection;
    - `rows_sql`, `student_column`, `cube_rows_query` and `student_member`: the
      students behind each cell (`rules.py`'s docstring has the column names);
    - `formulas`: each number's two definitions in plain words, confirmed by the
-     analyst, with the workbook's last-published time and each Cube member's
-     text from `members`.
+     analyst, with the workbook's last-published time and each Cube member it
+     uses under `member_fingerprints`, first with an empty value: the first
+     `check` lists the formula to reconfirm and prints the fingerprint to copy
+     in.
 4. Run `setup`. A sheet whose SQL does not reproduce an export needs its SQL
    fixed; that is a mapping problem, not a Cube finding.
 
@@ -108,7 +112,8 @@ with a local Cube started from the branch (the `cube-ops` skill shows how).
 
 1. Run `check`. Read the report top to bottom with the analyst.
 2. **Formulas to reconfirm:** re-read each pair with the analyst and update its
-   `confirmed_on`, `workbook_published` and `member_text`.
+   `confirmed_on`, `workbook_published` and `member_fingerprints` from the
+   fingerprints the report prints.
 3. **Default cells and filters:** "Cube can't filter by X" lines are Cube gaps:
    a builder task, or the analyst's call that nobody uses the filter.
 4. **Unexplained clusters:** one cluster at a time, with the drill counts and

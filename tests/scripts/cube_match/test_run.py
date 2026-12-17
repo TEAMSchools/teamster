@@ -427,3 +427,16 @@ def test_unread_workbook_date_is_reported_not_fatal():
     r = run.run(_dashboard(), FakeCube(), FakeWarehouse(), None, "production", seed=1)
     assert r.steps_reached == 7
     assert report.validated(r) is False
+
+
+def test_report_prints_current_fingerprints_to_record():
+    r = run.run(
+        _dashboard(),
+        FakeCube(member_text="fp-new"),
+        FakeWarehouse(),
+        PUBLISHED,
+        "production",
+        seed=1,
+    )
+    assert r.fingerprints == {f"{V}.pct": "fp-new"}
+    assert f"{V}.pct: fp-new" in report.render(r)

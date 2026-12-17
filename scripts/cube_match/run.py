@@ -42,6 +42,7 @@ class RunResult:
     seconds: float = 0.0
     bytes_billed: int = 0
     to_reconfirm: list[Formula] = field(default_factory=list)
+    fingerprints: dict[str, str] = field(default_factory=dict)
     default: dict[str, dict[str, int]] = field(default_factory=dict)
     filters: dict[str, dict[str, int]] = field(default_factory=dict)
     cube_gaps: dict[str, list[str]] = field(default_factory=dict)
@@ -207,6 +208,7 @@ def run(
         for m in wanted:
             if m in kinds:
                 fingerprints[m] = cube.member_fingerprint(m, kinds[m])
+        r.fingerprints = fingerprints
         r.to_reconfirm = freshness.to_reconfirm(d, published, fingerprints)
         if published is None:
             r.not_checked.append(("formulas", "Tableau error: workbook date not read"))
