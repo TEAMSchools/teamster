@@ -61,7 +61,8 @@ spec:
           # farmer1992/sshpiperd full-v1.6.4 (multi-arch index digest)
           image: farmer1992/sshpiperd@sha256:20515e9a695d2ebfe730d443c05d085cd8291986b108d1a8e2eef7b5ed0f5773
           args:
-            - --server-key-dir=/tmp
+            # a fixed key, so the runner can pin it; this flag turns off key generation
+            - --server-key=/etc/sshpiper-host-key/host_key
             # no tunneling through the vendor's SFTP server to other hosts
             - --disable-local-forwarding
             - --disable-remote-forwarding
@@ -76,6 +77,9 @@ spec:
               readOnly: true
             - name: login
               mountPath: /etc/renlearn-secret
+              readOnly: true
+            - name: host-key
+              mountPath: /etc/sshpiper-host-key
               readOnly: true
             - name: tmp
               mountPath: /tmp
@@ -100,6 +104,13 @@ spec:
                 path: username
               - key: password
                 path: password
+        - name: host-key
+          secret:
+            secretName: op-claude-renlearn-sftp
+            defaultMode: 288 # octal 0440
+            items:
+              - key: host_key
+                path: host_key
         - name: tmp
           emptyDir:
             medium: Memory

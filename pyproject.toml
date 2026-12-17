@@ -33,6 +33,7 @@ dependencies = [
   "sqlalchemy>=2.0",
   "tableauserverclient>=0.25",
   "tenacity>=9.2.1",
+  "certifi>=2026.11.20",
 ]
 
 [dependency-groups]

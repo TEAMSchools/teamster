@@ -298,6 +298,31 @@ def test_locations_do_not_override_placement(location: str, config: str):
     assert pod_spec.affinity is None or pod_spec.affinity.node_affinity is None
 
 
+@pytest.mark.parametrize("location", CODE_LOCATIONS)
+def test_known_hosts_mounted_optional(location: str):
+    """Every location mounts SSH known_hosts where SSHResource reads it.
+
+    Optional, so a missing Secret fails only SFTP connects (FileNotFoundError)
+    instead of keeping every pod in the location from starting.
+    """
+    path = REPO_ROOT / f"src/teamster/code_locations/{location}/dagster-cloud.yaml"
+    k8s = yaml.safe_load(path.read_text())["locations"][0]["container_context"]["k8s"]
+
+    mounts = {m["name"]: m["mountPath"] for m in k8s["volume_mounts"]}
+    sources = [
+        (volume["name"], source["secret"])
+        for volume in k8s["volumes"]
+        for source in volume.get("projected", {}).get("sources", [])
+        if source.get("secret", {}).get("name") == "op-ssh-known-hosts"
+    ]
+
+    assert len(sources) == 1
+    volume_name, secret = sources[0]
+    assert mounts[volume_name] == "/etc/secret-volume"
+    assert secret["items"] == [{"key": "known_hosts.txt", "path": "known_hosts.txt"}]
+    assert secret.get("optional") is True
+
+
 def test_agent_stays_on_scale_out_amd64():
     """The agent image is amd64-only, so it must not follow the other pods."""
     assert _helm_values()["dagsterCloudAgent"]["nodeSelector"] == {

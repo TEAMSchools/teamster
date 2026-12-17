@@ -1,8 +1,10 @@
 """Offline tests: Overgrad and DeansList resources can target a credential proxy."""
 
+import ssl
 from types import SimpleNamespace
 from unittest.mock import MagicMock
 
+import certifi
 import pytest
 from dagster import build_init_resource_context
 
@@ -66,10 +68,16 @@ def test_ldap_default_is_ssl_ntlm(monkeypatch):
     monkeypatch.setattr(mod, "Server", server)
     monkeypatch.setattr(mod, "Connection", conn)
 
-    r = mod.LdapResource(host="h", port="636", user="u", password="p")
+    r = mod.LdapResource(
+        host="10.0.0.1", port="636", user="u", password="p", server_name="ad.example"
+    )
     r.setup_for_execution(build_init_resource_context())
 
+    tls = server.call_args.kwargs["tls"]
     assert server.call_args.kwargs["use_ssl"] is True
+    assert tls.validate == ssl.CERT_REQUIRED
+    assert tls.ca_certs_file == certifi.where()
+    assert tls.valid_names == ["ad.example"]
     assert conn.call_args.kwargs["authentication"] == NTLM
     assert conn.call_args.kwargs["user"] == "u"
 

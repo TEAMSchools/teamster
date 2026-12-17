@@ -478,3 +478,11 @@ metadata:
   namespace: dagster-cloud
 spec:
   itemPath: vaults/Data Team/items/Titan SFTP - Paterson
+---
+apiVersion: onepassword.com/v1
+kind: OnePasswordItem
+metadata:
+  name: op-ssh-known-hosts
+  namespace: dagster-cloud
+spec:
+  itemPath: vaults/Data Team/items/SSH Known Hosts
