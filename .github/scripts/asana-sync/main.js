@@ -2,6 +2,21 @@ const C = require("./constants");
 const L = require("./logic");
 const { findItemTasks } = require("./asana");
 
+const PARENT = `query($owner: String!, $repo: String!, $number: Int!) {
+  repository(owner: $owner, name: $repo) {
+    issue(number: $number) { parent { number repository { nameWithOwner } } }
+  }
+}`;
+
+const SUB_ISSUES = `query($owner: String!, $repo: String!, $cursor: String) {
+  repository(owner: $owner, name: $repo) {
+    issues(states: OPEN, first: 100, after: $cursor) {
+      pageInfo { hasNextPage endCursor }
+      nodes { number parent { number repository { nameWithOwner } } }
+    }
+  }
+}`;
+
 const CLOSING_REFS = `query($owner: String!, $repo: String!, $number: Int!) {
   repository(owner: $owner, name: $repo) {
     pullRequest(number: $number) {
@@ -42,7 +57,7 @@ const typeOf = (task) =>
     ?.gid;
 
 async function nestUnderIssue(ctx, item, prTaskGid) {
-  const { github, context, core, asana, sleep } = ctx;
+  const { github, context } = ctx;
   const { owner, repo } = context.repo;
   const res = await github.graphql(CLOSING_REFS, {
     owner,
@@ -53,17 +68,37 @@ async function nestUnderIssue(ctx, item, prTaskGid) {
     .filter((n) => n.repository?.nameWithOwner === `${owner}/${repo}`)
     .map((n) => n.number);
   const issueNumber = L.relatedIssueNumber(closing, item.body);
-  if (!issueNumber) return;
+  if (issueNumber) await attachToIssue(ctx, prTaskGid, issueNumber, true);
+}
+
+// A sub-issue opening does not mean its parent's work started, so the parent stays put.
+async function nestUnderParent(ctx, item, taskGid) {
+  const { github, context } = ctx;
+  const { owner, repo } = context.repo;
+  const res = await github.graphql(PARENT, {
+    owner,
+    repo,
+    number: item.number,
+  });
+  const parent = res.repository.issue.parent;
+  if (parent && parent.repository?.nameWithOwner === `${owner}/${repo}`)
+    await attachToIssue(ctx, taskGid, parent.number, false);
+}
+
+async function attachToIssue(ctx, childGid, issueNumber, moveParent) {
+  const { context, core, asana, sleep } = ctx;
+  const { owner, repo } = context.repo;
   const url = `https://github.com/${owner}/${repo}/issues/${issueNumber}`;
   const [parent] = (
     await findItemTasks(asana, issueNumber, url, { sleep })
   ).filter((t) => typeOf(t) === C.TYPE_OPTIONS.issue);
   if (!parent) {
-    core.warning(`No Issue task for #${issueNumber}; PR task left top-level`);
+    core.warning(`No Issue task for #${issueNumber}; task left top-level`);
     return;
   }
-  await asana.setParent(prTaskGid, parent.gid);
-  if (!parent.completed)
+  if (!moveParent && parent.completed) return;
+  await asana.setParent(childGid, parent.gid);
+  if (moveParent && !parent.completed)
     await asana.addToSection(C.SECTIONS.inProgress, parent.gid);
 }
 
@@ -79,6 +114,7 @@ async function onOpened(ctx, item, isPr) {
   }
   const task = await createInBacklog(asana, item, isPr, core);
   if (isPr) await nestUnderIssue(ctx, item, task.gid);
+  else await nestUnderParent(ctx, item, task.gid);
 }
 
 async function setState(ctx, item, completed, section, lookup) {
@@ -89,7 +125,7 @@ async function setState(ctx, item, completed, section, lookup) {
   });
   if (!tasks.length) core.warning(`No Asana task found for #${item.number}`);
   for (const t of tasks) {
-    const fill = completed ? L.blankFields(t, item, true) : L.reopenFields(t);
+    const fill = completed ? L.blankFields(t, item) : L.reopenFields(t);
     await asana.updateTask(t.gid, { completed, ...fill });
     await asana.addToSection(section, t.gid);
   }
@@ -113,10 +149,23 @@ async function reconcile(ctx) {
     is_pr: Boolean(i.pull_request),
     draft: Boolean(i.draft),
   }));
+  const repoName = `${context.repo.owner}/${context.repo.repo}`;
+  const parents = new Map();
+  let cursor = null;
+  do {
+    const { issues } = (
+      await github.graphql(SUB_ISSUES, { ...context.repo, cursor })
+    ).repository;
+    for (const n of issues.nodes)
+      if (n.parent && n.parent.repository?.nameWithOwner === repoName)
+        parents.set(n.number, n.parent.number);
+    cursor = issues.pageInfo.hasNextPage ? issues.pageInfo.endCursor : null;
+  } while (cursor);
   const tasks = await asana.listIncompleteProjectTasks();
   const plan = L.planReconcile({
     tasks,
     items,
+    parents,
     now,
     windowDays: C.WINDOW_DAYS,
   });
@@ -136,11 +185,7 @@ async function reconcile(ctx) {
   const itemOf = (t) => byNumber.get(L.parseTaskNumber(t.name));
   const complete = plan.complete.map((t) => ({
     t,
-    fill: L.blankFields(t, itemOf(t), true),
-  }));
-  const assign = plan.assign.map((t) => ({
-    t,
-    fill: L.blankFields(t, itemOf(t), false),
+    fill: L.blankFields(t, itemOf(t)),
   }));
   const label = (verb, t, fill) =>
     [
@@ -159,7 +204,10 @@ async function reconcile(ctx) {
         { data: "Item", header: true },
       ],
       ...complete.map(({ t, fill }) => [label("complete", t, fill), t.name]),
-      ...assign.map(({ t, fill }) => [label("fill", t, fill), t.name]),
+      ...plan.nest.map(({ task, parent }) => [
+        `nest under #${L.parseTaskNumber(parent.name)}`,
+        task.name,
+      ]),
       ...create.map((i) => ["create", L.taskName(i.number, i.title)]),
     ])
     .write();
@@ -169,9 +217,16 @@ async function reconcile(ctx) {
     await asana.updateTask(t.gid, { completed: true, ...fill });
     await asana.addToSection(C.SECTIONS.ready, t.gid);
   }
-  for (const { t, fill } of assign) await asana.updateTask(t.gid, fill);
   for (const item of create)
     await createInBacklog(asana, item, item.is_pr, core);
+  // A nest Asana refuses must not stop the rest of the run.
+  for (const { task, parent } of plan.nest) {
+    try {
+      await asana.setParent(task.gid, parent.gid);
+    } catch (e) {
+      core.warning(`Could not nest ${task.name.split(" |")[0]}: ${e.message}`);
+    }
+  }
 }
 
 module.exports = async function run({

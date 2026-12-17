@@ -133,9 +133,10 @@ not produce content that could contain secrets):
   `[A-Za-z0-9+/=_-]`. Exempt: pure-hex runs, single-case runs, snake_case
   identifiers (no 24-char stretch without an underscore), paths and slugs (no
   16-char stretch without `_`, `/` or `-`), dbt Cloud S3 object keys
-  (`/account=<id>/.../run=<uuid>`), GCP resource names (`projects/<id>/...`,
-  each segment up to 64 chars), and the value of a VPC Service Controls
-  `vpcServiceControlsTroubleshootToken` or `troubleshootToken` JSON key.
+  (`/account=<id>/.../run=<uuid>`), and GCP resource names (`projects/<id>/...`,
+  each segment up to 64 chars). A flagged run is replaced in place and the rest
+  of the result is kept, unless it appears only after decoding. Every other
+  match redacts the whole result.
 
 The output hook also decodes base64 blobs found in the output and re-scans the
 decoded content, catching secrets that were base64-encoded in tool responses.
@@ -174,17 +175,21 @@ configuration has been removed from `settings.json` entirely. **Hooks,
 
 ### Test Suite
 
-The monolithic `test_hook_security.sh` (591 lines) was split into six focused
-test files under `tests/hooks/`:
+Each rule area has its own test file under `tests/hooks/`. `run_all.sh` runs
+them all and prints a pass count per suite.
 
-| File                        | Tests | Coverage                                                                                                                                |
-| --------------------------- | ----- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| `test_sensitive_paths.sh`   | 52    | File patterns (incl. `.kube`), content scanning, quote bypass, path traversal, symlinks, Agent description scoping                      |
-| `test_env_protection.sh`    | 60    | printenv/declare/export/compgen/typeset, os.environ, bare `set`, `$VAR` allowlist                                                       |
-| `test_bypass_protection.sh` | 71    | 1Password CLI, base64/xxd/printf encoding, process substitution, Python exec/eval construction, `__import__`, importlib, /proc, /dev/fd |
-| `test_output_scanner.sh`    | 42    | Secret pattern detection, tool-specific scanning, MCP output, high-entropy boundary (119/120/121 chars)                                 |
-| `test_bigquery_mcp.sh`      | 8     | Generic MCP field extraction, nested fields                                                                                             |
-| `test_self_protection.sh`   | 20    | Hook scripts and Claude config (Bash blocked by hook; Edit/Write blocked by `permissions.deny`)                                         |
+| File                        | Coverage                                                                                                                                 |
+| --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `test_sensitive_paths.sh`   | File patterns (incl. `.kube`), content scanning, quote bypass, path traversal, symlinks, Agent description scoping                       |
+| `test_env_protection.sh`    | printenv/declare/export/compgen/typeset, os.environ, bare `set`, `$VAR` allowlist                                                        |
+| `test_bypass_protection.sh` | 1Password CLI, base64/xxd/printf encoding, process substitution, Python exec/eval construction, `__import__`, importlib, /proc, /dev/fd  |
+| `test_output_scanner.sh`    | Secret pattern detection, tool-specific scanning, MCP output, high-entropy boundary (119/120/121 chars), in-place high-entropy redaction |
+| `test_bigquery_mcp.sh`      | Generic MCP field extraction, nested fields                                                                                              |
+| `test_self_protection.sh`   | Hook scripts and Claude config (Bash blocked by hook; Edit/Write blocked by `permissions.deny`)                                          |
+| `test_egress.sh`            | Secret values in write-capable MCP tool inputs, WebFetch URLs, and WebSearch queries                                                     |
+| `test_deny_reasons.sh`      | Deny messages name the rule and say what to do instead                                                                                   |
+| `test_fail_closed.sh`       | Unparseable or nonstandard payloads fail closed; tool-name normalization                                                                 |
+| `test_fp_corpus.sh`         | Benign output that must stay clean (the false-positive gauge for new detection rules)                                                    |
 
 Supporting infrastructure:
 
