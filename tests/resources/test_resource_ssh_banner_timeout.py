@@ -138,14 +138,12 @@ def _connect_without_backoff(resource: SSHResource) -> SSHClient:
     return retry_with(wait=wait_none())(resource)
 
 
-def test_unknown_host_keys_accepted_by_default():
-    """dagster-ssh rejects unknown hosts by default, and no known_hosts ships in
-    the image, so dropping our override fails every SFTP connect.
-    """
-    # TODO(#6712): remove once known_hosts ships
-    assert SSHResource(remote_host="127.0.0.1").no_host_key_check is True
-    # a renamed upstream field would leave our override read by nothing
-    assert "no_host_key_check" in DagsterSSHResource.model_fields
+def test_host_keys_checked_against_mounted_known_hosts():
+    resource = SSHResource(remote_host="127.0.0.1")
+    assert resource.known_hosts_file == "/etc/secret-volume/known_hosts"
+    assert resource.no_host_key_check is False
+    # a renamed upstream field would leave our default read by nothing
+    assert "known_hosts_file" in DagsterSSHResource.model_fields
 
 
 def test_default_timeout_outlasts_paramiko_negotiation():
