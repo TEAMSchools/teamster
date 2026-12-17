@@ -5,10 +5,12 @@ with
         select
             _dbt_source_project,
             studenttestuuid,
+            economicdisadvantagestatus as economic_disadvantage_status,
 
             true as has_nj_ml_status_field,
 
             coalesce(njmlstatus, njelstatus) as nj_ml_status,
+            coalesce(gender, sex) as gender,
         from {{ ref("stg_pearson__njsla") }}
 
         union all
@@ -16,10 +18,12 @@ with
         select
             _dbt_source_project,
             studenttestuuid,
+            economicdisadvantagestatus as economic_disadvantage_status,
 
             true as has_nj_ml_status_field,
 
             coalesce(njmlstatus, njelstatus) as nj_ml_status,
+            coalesce(gender, sex) as gender,
         from {{ ref("stg_pearson__njsla_science") }}
 
         union all
@@ -27,15 +31,22 @@ with
         select
             _dbt_source_project,
             studenttestuuid,
+            economicdisadvantagestatus as economic_disadvantage_status,
 
             false as has_nj_ml_status_field,
 
             njelstatus as nj_ml_status,
+            coalesce(gender, sex) as gender,
         from {{ ref("stg_pearson__parcc") }}
     ),
 
     pearson as (
-        select p.*, g.has_nj_ml_status_field, g.nj_ml_status,
+        select
+            p.*,
+            g.has_nj_ml_status_field,
+            g.nj_ml_status,
+            g.economic_disadvantage_status,
+            g.gender,
         from {{ ref("int_pearson__all_assessments") }} as p
         left join
             pearson_student_groups as g
@@ -104,7 +115,13 @@ with
 
             cast(null as int64) as student_growth_percentile,
             nj_ml_status,
+            economic_disadvantage_status,
+            gender,
             has_nj_ml_status_field,
+
+            case
+                economic_disadvantage_status when 'Y' then true when 'N' then false
+            end as is_economically_disadvantaged,
         from pearson
 
         union all
@@ -167,8 +184,14 @@ with
             _dbt_source_project,
             student_growth_percentile,
             nj_ml_status,
+            economic_disadvantage_status,
 
+            cast(null as string) as gender,
             true as has_nj_ml_status_field,
+
+            case
+                economic_disadvantage_status when 'Y' then true when 'N' then false
+            end as is_economically_disadvantaged,
         from {{ ref("int_cambium__all_assessments") }}
     )
 
@@ -228,6 +251,9 @@ select
     u._dbt_source_project,
     u.student_growth_percentile,
     u.nj_ml_status,
+    u.economic_disadvantage_status,
+    u.gender,
+    u.is_economically_disadvantaged,
 
     cast(u.state_student_id as string) as state_student_id,
 

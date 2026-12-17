@@ -546,6 +546,27 @@ models:
           meta:
             contains_pii: true
 
+      - name: is_state_economically_disadvantaged
+        data_type: boolean
+        description: >-
+          True when the New Jersey state score file reports the student as
+          economically disadvantaged, false when it reports not. Null where the
+          file reports neither, on Florida state rows, and for every other
+          source.
+        config:
+          meta:
+            contains_pii: true
+
+      - name: state_gender
+        data_type: string
+        description: >-
+          The student's gender as the New Jersey state score file reports it (F,
+          M or X). Null where the file reports none, on Florida state rows, and
+          for every other source.
+        config:
+          meta:
+            contains_pii: true
+
       - name: percent_progress_to_typical_growth
         data_type: numeric
         description: >-
@@ -620,6 +641,8 @@ unit_tests:
               cast(null as bool) as is_far_below,
               cast(null as date) as test_date,
               cast(null as int64) as performance_level,
+              cast(null as bool) as is_economically_disadvantaged,
+              cast(null as string) as gender,
           limit 0
       - input: ref("int_assessments__iready_domain_unpivot")
         rows: []

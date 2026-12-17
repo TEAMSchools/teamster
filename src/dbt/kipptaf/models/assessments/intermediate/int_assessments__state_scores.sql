@@ -40,6 +40,8 @@ with
             aligned_aggregate_ethnicity,
             aligned_iep_status,
             student_growth_percentile,
+            is_economically_disadvantaged,
+            gender,
 
             'state_nj' as score_source,
             'pearson' as crosswalk_source_system,
@@ -90,6 +92,8 @@ with
             cast(null as string) as aligned_aggregate_ethnicity,
             cast(null as string) as aligned_iep_status,
             cast(null as int64) as student_growth_percentile,
+            cast(null as bool) as is_economically_disadvantaged,
+            cast(null as string) as gender,
 
             'state_fl' as score_source,
             'fldoe' as crosswalk_source_system,
@@ -165,6 +169,8 @@ select
     u.aligned_aggregate_ethnicity,
     u.aligned_iep_status,
     u.student_growth_percentile,
+    u.is_economically_disadvantaged,
+    u.gender,
     u.test_grade_range,
     u.crosswalk_source_system as source_system,
 

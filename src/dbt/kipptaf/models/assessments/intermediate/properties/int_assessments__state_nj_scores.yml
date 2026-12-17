@@ -439,6 +439,35 @@ models:
           meta:
             contains_pii: true
             source_column: njmlstatus, njelstatus, nj_ml_status
+      - name: economic_disadvantage_status
+        data_type: string
+        description: >-
+          Economic disadvantage code from the state score file, Y or N. NULL
+          where the state file has no status, and on Pearson NJGPA rows, which
+          have no staging match.
+        config:
+          meta:
+            contains_pii: true
+            source_column:
+              economicdisadvantagestatus, economic_disadvantage_status
+      - name: gender
+        data_type: string
+        description: >-
+          The student's gender as the state file reports it (F, M or X). Null on
+          Pearson NJGPA rows and where the file reports none.
+        config:
+          meta:
+            contains_pii: true
+            source_column: gender, sex
+      - name: is_economically_disadvantaged
+        data_type: boolean
+        description: >-
+          Whether economic_disadvantage_status is Y. False for N. NULL when the
+          state file has no status or sends an unrecognized code, and on Pearson
+          NJGPA rows, which have no staging match.
+        config:
+          meta:
+            contains_pii: true
 
 unit_tests:
   - name: test_int_assessments__state_nj_scores_student_growth_percentile
@@ -495,7 +524,9 @@ unit_tests:
       current learner the file leaves without a status is ML. A non-learner on a
       file that carries the status field is Not ML. A file with no status field
       falls back to the current-learner flag. A Pearson row with no staging
-      match and no flag is null.
+      match and no flag is null. Economic disadvantage passes through from both
+      vendors' files, Y true and N false; Pearson gender comes from whichever of
+      its 2 gender fields the file fills, and Cambium gender is null.
     model: int_assessments__state_nj_scores
     given:
       - input: ref('int_pearson__all_assessments')
@@ -547,30 +578,45 @@ unit_tests:
               studenttestuuid: p1,
               njmlstatus: Y,
               njelstatus: null,
+              economicdisadvantagestatus: Y,
+              gender: F,
+              sex: null,
             }
           - {
               _dbt_source_project: kippnewark,
               studenttestuuid: p2,
               njmlstatus: null,
               njelstatus: F2,
+              economicdisadvantagestatus: N,
+              gender: null,
+              sex: M,
             }
           - {
               _dbt_source_project: kippnewark,
               studenttestuuid: p3,
               njmlstatus: F4,
               njelstatus: null,
+              economicdisadvantagestatus: null,
+              gender: null,
+              sex: null,
             }
           - {
               _dbt_source_project: kippnewark,
               studenttestuuid: p4,
               njmlstatus: null,
               njelstatus: null,
+              economicdisadvantagestatus: null,
+              gender: null,
+              sex: null,
             }
           - {
               _dbt_source_project: kippnewark,
               studenttestuuid: p5,
               njmlstatus: null,
               njelstatus: null,
+              economicdisadvantagestatus: null,
+              gender: null,
+              sex: null,
             }
       - input: ref('stg_pearson__njsla_science')
         rows: []
@@ -580,39 +626,113 @@ unit_tests:
               _dbt_source_project: kippnewark,
               studenttestuuid: p6,
               njelstatus: null,
+              economicdisadvantagestatus: Y,
+              gender: null,
+              sex: X,
             }
           - {
               _dbt_source_project: kippnewark,
               studenttestuuid: p7,
               njelstatus: null,
+              economicdisadvantagestatus: null,
+              gender: null,
+              sex: null,
             }
       - input: ref('int_cambium__all_assessments')
         rows:
-          - { student_test_uuid: c1, nj_ml_status: F1, multilingual_learner: N }
+          - {
+              student_test_uuid: c1,
+              nj_ml_status: F1,
+              multilingual_learner: N,
+              economic_disadvantage_status: N,
+            }
           - {
               student_test_uuid: c2,
               nj_ml_status: null,
               multilingual_learner: Y,
+              economic_disadvantage_status: null,
             }
       - input: ref('stg_google_sheets__pearson__student_crosswalk')
         rows: []
     expect:
       rows:
-        - { student_test_uuid: p1, nj_ml_status: Y, aligned_ml_status: ML }
-        - { student_test_uuid: p2, nj_ml_status: F2, aligned_ml_status: ML }
-        - { student_test_uuid: p3, nj_ml_status: F4, aligned_ml_status: ML }
+        - {
+            student_test_uuid: p1,
+            nj_ml_status: Y,
+            aligned_ml_status: ML,
+            economic_disadvantage_status: Y,
+            is_economically_disadvantaged: true,
+            gender: F,
+          }
+        - {
+            student_test_uuid: p2,
+            nj_ml_status: F2,
+            aligned_ml_status: ML,
+            economic_disadvantage_status: N,
+            is_economically_disadvantaged: false,
+            gender: M,
+          }
+        - {
+            student_test_uuid: p3,
+            nj_ml_status: F4,
+            aligned_ml_status: ML,
+            economic_disadvantage_status: null,
+            is_economically_disadvantaged: null,
+            gender: null,
+          }
         - {
             student_test_uuid: p4,
             nj_ml_status: null,
             aligned_ml_status: Not ML,
+            economic_disadvantage_status: null,
+            is_economically_disadvantaged: null,
+            gender: null,
           }
-        - { student_test_uuid: p5, nj_ml_status: null, aligned_ml_status: ML }
-        - { student_test_uuid: p6, nj_ml_status: null, aligned_ml_status: ML }
+        - {
+            student_test_uuid: p5,
+            nj_ml_status: null,
+            aligned_ml_status: ML,
+            economic_disadvantage_status: null,
+            is_economically_disadvantaged: null,
+            gender: null,
+          }
+        - {
+            student_test_uuid: p6,
+            nj_ml_status: null,
+            aligned_ml_status: ML,
+            economic_disadvantage_status: Y,
+            is_economically_disadvantaged: true,
+            gender: X,
+          }
         - {
             student_test_uuid: p7,
             nj_ml_status: null,
             aligned_ml_status: Not ML,
+            economic_disadvantage_status: null,
+            is_economically_disadvantaged: null,
+            gender: null,
           }
-        - { student_test_uuid: p8, nj_ml_status: null, aligned_ml_status: null }
-        - { student_test_uuid: c1, nj_ml_status: F1, aligned_ml_status: ML }
-        - { student_test_uuid: c2, nj_ml_status: null, aligned_ml_status: ML }
+        - {
+            student_test_uuid: p8,
+            nj_ml_status: null,
+            aligned_ml_status: null,
+            economic_disadvantage_status: null,
+            is_economically_disadvantaged: null,
+            gender: null,
+          }
+        - {
+            student_test_uuid: c1,
+            nj_ml_status: F1,
+            aligned_ml_status: ML,
+            economic_disadvantage_status: N,
+            is_economically_disadvantaged: false,
+            gender: null,
+          }
+        - {
+            student_test_uuid: c2,
+            nj_ml_status: null,
+            aligned_ml_status: ML,
+            economic_disadvantage_status: null,
+            is_economically_disadvantaged: null,
+            gender: null,
+          }
