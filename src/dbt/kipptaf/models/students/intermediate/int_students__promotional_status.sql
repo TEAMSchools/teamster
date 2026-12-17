@@ -152,6 +152,7 @@ with
             p.grade_min,
             p.grade_max,
             p.rule_group,
+            p.detail_label,
 
             p.term_name as policy_term_name,
 
@@ -193,6 +194,7 @@ with
             rule_group,
 
             logical_and(coalesce(is_met, false)) as is_fired,
+            max(detail_label) as detail_label,
         from overall_conditions
         group by
             student_number,
@@ -211,6 +213,12 @@ with
             term_name,
 
             logical_or(is_fired) as is_off_track,
+
+            array_agg(
+                if(is_fired, detail_label, null) ignore nulls
+                order by rule_group
+                limit 1
+            )[safe_offset(0)] as detail_label,
         from overall_rule_groups
         group by student_number, academic_year, term_name
     )
@@ -250,6 +258,11 @@ select
             then 'On-Track'
         end
     ) as attendance_status_hs_detail,
+
+    coalesce(
+        os.detail_label,
+        case os.is_off_track when true then 'Off-Track' when false then 'On-Track' end
+    ) as overall_status_detail,
 
     case
         dw.is_off_track_attendance when true then 'Off-Track' when false then 'On-Track'
