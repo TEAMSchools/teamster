@@ -101,10 +101,12 @@ that same command (`sc=$(...); echo "${SC}"`). Use lowercase names
 instruction in the message before consulting this file; the two agree.
 
 **Output scanning** (PostToolUse) — redacts tool results containing secret
-material (keys, tokens, connection strings, high-entropy strings): every string
-in the result becomes `[redacted: secret material]` and an `additionalContext`
-note says why. Fires for Bash, Read, Grep, NotebookEdit, WebFetch, WebSearch,
-and MCP tools. Does NOT fire for Edit.
+material, and an `additionalContext` note says why. A named pattern (keys,
+tokens, connection strings) turns every string in the result into
+`[redacted: secret material]`. A high-entropy string is replaced in place and
+the rest of the result is kept, unless that string appears only after decoding;
+then the whole result is redacted. Fires for Bash, Read, Grep, NotebookEdit,
+WebFetch, WebSearch, and MCP tools. Does NOT fire for Edit.
 
 **MCP spill files are Bash-readable — read them directly, never dispatch a
 subagent.** A large MCP result that overflows the context budget dumps to

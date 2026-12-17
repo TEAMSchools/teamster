@@ -27,6 +27,32 @@ emit_redacted() {
 	exit 0
 }
 
+emit_span_redacted() {
+	# $1: newline-separated runs the entropy heuristic flagged; $2: the note.
+	# Replace each run in place so sibling strings (endpoints, versions) survive.
+	# A run that is not a literal substring of some tool_response string (it came
+	# from the decode pass or a rewritten copy of the corpus) cannot be located,
+	# so fall back to redacting every string.
+	local out
+	# Longest run first: a shorter run that is a prefix of a longer one would
+	# otherwise split it and leave the tail. A missing tool_response has no
+	# leaves, so the any() test also routes it to the fallback.
+	# redact keeps the type/filePath exemption in step with emit_redacted.
+	out=$(jq -c --arg runs "$1" --arg r "$2" '
+    ($runs | split("\n") | map(select(length > 0)) | sort_by(-length)) as $rs
+    | .tool_response as $t | [$t | .. | strings] as $leaves
+    | if any($rs[]; . as $x | all($leaves[]; index($x) == null)) then empty
+      else
+        def redact: if type == "object" then with_entries(if (.key | IN("type", "filePath")) then . else .value |= redact end)
+          elif type == "array" then map(redact)
+          elif type == "string" then reduce $rs[] as $x (.; split($x) | join("[redacted: secret material]")) else . end;
+        {hookSpecificOutput: {hookEventName: "PostToolUse", additionalContext: $r, updatedToolOutput: ($t | redact)}}
+      end' <<<"${input}") || out=""
+	[[ -n ${out} ]] || emit_redacted "$2"
+	printf '%s\n' "${out}"
+	exit 0
+}
+
 deny_output() {
 	# Nothing parsable to redact: end the turn with a visible warning instead.
 	echo '{"decision": "block", "reason": "⛔ Output blocked — unscannable input or secret material"}'
@@ -198,12 +224,6 @@ for page_token in "${page_tokens[@]}"; do
 	entropy_input=${entropy_input//"${page_token}"/pageToken=}
 done
 
-# VPC Service Controls audit metadata (cloudaudit.googleapis.com/policy log)
-# carries a vpcServiceControlsTroubleshootToken / troubleshootToken: an opaque
-# id Google's troubleshooter decodes, not a credential, and long enough to trip
-# the run test below. Blank only that key's value; named patterns still scan it.
-[[ ${entropy_input} == *roubleshootToken* ]] && entropy_input=$(echo "${entropy_input}" | sed -E 's#(\\?"(vpcServiceControlsT|t)roubleshootToken\\?"[[:space:]]*:[[:space:]]*\\?")[A-Za-z0-9+/=_-]+#\1#g')
-
 # Dagster multi-partition cursors (Dagster+ list_asset_partition_keys) are
 # base64 of {"last_seen_key": {<dimension>: <key>, ...}}, 130+ chars for two
 # dimensions. Blank a whole run only when all of it decodes to exactly that shape
@@ -232,6 +252,9 @@ done < <(echo "${entropy_input}" | grep -oE '[A-Za-z0-9+/=_-]{120,}' || true)
 # workloadIdentityPools. Segments cap at 64 chars, so a blob inside one still trips.
 long_runs=$(echo "${entropy_input}" | grep -oE '[A-Za-z0-9+/=_-]{120,}' || true)
 if [[ ${tool_name} != mcp__claude_ai_* && ${tool_name} != mcp__context7__* &&
-	${tool_name} != mcp__plugin_context7_* && -n ${long_runs} ]] && echo "${long_runs}" | grep -qvE '^[0-9a-fA-F]+$|^[^a-z]*$|^[^A-Z]*$|^([^_]{0,23}_+)*[^_]{0,23}$|^([^_/-]{0,15}[_/-]+)*[^_/-]{0,15}$|/account=[A-Za-z0-9_]+/(.+/)?run=[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(/|$)|^([a-z0-9]{1,8}/)*(projects|organizations|folders)/([A-Za-z0-9_-]{1,64}/)*[A-Za-z0-9_-]{1,64}$'; then
-	emit_redacted "⛔ Tool output contained a high-entropy string (possible encoded secret) — redacted by check-output.sh"
+	${tool_name} != mcp__plugin_context7_* && -n ${long_runs} ]]; then
+	hot_runs=$(echo "${long_runs}" | grep -vE '^[0-9a-fA-F]+$|^[^a-z]*$|^[^A-Z]*$|^([^_]{0,23}_+)*[^_]{0,23}$|^([^_/-]{0,15}[_/-]+)*[^_/-]{0,15}$|/account=[A-Za-z0-9_]+/(.+/)?run=[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(/|$)|^([a-z0-9]{1,8}/)*(projects|organizations|folders)/([A-Za-z0-9_-]{1,64}/)*[A-Za-z0-9_-]{1,64}$' || true)
+	if [[ -n ${hot_runs} ]]; then
+		emit_span_redacted "${hot_runs}" "⛔ Tool output contained a high-entropy string (possible encoded secret); that string was replaced with [redacted: secret material] by check-output.sh"
+	fi
 fi
