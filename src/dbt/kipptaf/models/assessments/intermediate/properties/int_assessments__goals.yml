@@ -15,7 +15,10 @@ models:
       region and grade as the sheet sets them, with no school. A sheet row
       marked to leave out of goals gives none, and so does a goal for a grade,
       round and measure the DIBELS expected assessments sheet does not test,
-      since only the internal method sets PM goals.
+      since only the internal method sets PM goals. college rows are KIPP
+      Forward's college-entrance goals, set network-wide: 1 row per year, test
+      type, test, section and goal metric, for a grade, or with no grade for the
+      goal that covers all grades.
     data_tests:
       - dbt_utils.unique_combination_of_columns:
           arguments:
@@ -30,6 +33,9 @@ models:
               - module_type
               - administration_period
               - response_type_code
+              - test_type
+              - category
+              - goal_metric
           config:
             severity: error
     columns:
@@ -37,7 +43,8 @@ models:
         description: >-
           Which results the goal is for. state for a state test, internal for an
           internal assessment, dibels for a DIBELS Benchmark administration,
-          dibels_pm for a DIBELS Progress Monitoring round.
+          dibels_pm for a DIBELS Progress Monitoring round, college for a
+          college-entrance test (SAT, PSAT, ACT).
       - name: academic_year
         description: Academic year the goal applies to.
       - name: school_id
@@ -54,10 +61,14 @@ models:
       - name: region
         description: Region the goal is for.
       - name: grade_level
-        description: Grade level (0 is kindergarten) the goal is for.
+        description: >-
+          Grade level (0 is kindergarten) the goal is for. Null on a college row
+          whose goal covers all grades.
       - name: illuminate_subject_area
         description: >-
-          Internal assessment subject the goal is for. Null on dibels rows.
+          Internal assessment subject the goal is for, or the college test
+          section (Combined, Composite, EBRW, Math, Reading) on college rows.
+          Null on dibels rows.
       - name: state_assessment_code
         description: >-
           State test code the goal row carries on the academic goals sheet. Null
@@ -78,7 +89,9 @@ models:
       - name: region_goal
         description: Target percent proficient for this region.
       - name: organization_goal
-        description: Organization-wide target percent proficient.
+        description: >-
+          Organization-wide target percent proficient. On college rows, the
+          network's target share of students meeting the goal metric.
       - name: grade_band_goal
         description: Target percent proficient for this grade band (ES, MS, HS).
       - name: assessment_band_goal
@@ -135,8 +148,8 @@ models:
       - name: test_type
         description: >-
           DIBELS test_type of the goal's administration, Benchmark on dibels
-          rows and Progress Monitoring on dibels_pm rows. Null on every other
-          row.
+          rows and Progress Monitoring on dibels_pm rows; Official or Practice
+          on college rows. Null on every other row.
       - name: starting_score_goal
         description: >-
           Average words the grade started the round from. dibels_pm rows only.
@@ -151,11 +164,22 @@ models:
       - name: benchmark_goal
         description: >-
           Amplify's grade-level standard for the measure at the next Benchmark
-          window. dibels_pm rows only.
+          window on dibels_pm rows. On college rows, the lowest scale score that
+          meets a Benchmark goal metric; null for an Attempts metric. Null on
+          every other row.
       - name: benchmark_goal_padded
         description: >-
           The grade-level standard plus academics' planning buffer. dibels_pm
           rows only.
+      - name: category
+        description: >-
+          The college-entrance test the goal is for (SAT, PSAT10, PSAT 8/9, PSAT
+          NMSQT, ACT). college rows only.
+      - name: goal_metric
+        description: >-
+          What the goal counts. College-Ready and HS Grad-Ready count students
+          whose best score meets benchmark_goal; 1 Attempt and 2+ Attempts count
+          students by how many times they sat the test. college rows only.
 
 unit_tests:
   - name: unit_int_assessments__goals_applies_module_rule
@@ -166,6 +190,8 @@ unit_tests:
       offset, and a module with no type keeps the raw goals.
     model: int_assessments__goals
     given:
+      - input: ref("int_google_sheets__kippfwd__goals_unpivot")
+        rows: []
       - input: ref("int_assessments__academic_goals")
         format: sql
         rows: |
@@ -318,6 +344,8 @@ unit_tests:
       keeps the goal the sheet sets for grade 9 itself.
     model: int_assessments__goals
     given:
+      - input: ref("int_google_sheets__kippfwd__goals_unpivot")
+        rows: []
       - input: ref("int_assessments__academic_goals")
         format: sql
         rows: |
@@ -435,6 +463,8 @@ unit_tests:
       sheet. A blank count stays null.
     model: int_assessments__goals
     given:
+      - input: ref("int_google_sheets__kippfwd__goals_unpivot")
+        rows: []
       - input: ref("int_assessments__academic_goals")
         format: sql
         rows: |
@@ -555,6 +585,8 @@ unit_tests:
       the measure in.
     model: int_assessments__goals
     given:
+      - input: ref("int_google_sheets__kippfwd__goals_unpivot")
+        rows: []
       - input: ref("int_assessments__academic_goals")
         format: sql
         rows: |

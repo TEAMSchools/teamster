@@ -148,7 +148,23 @@ select
         when 'psat89_total'
         then ca.scale_score >= 860
     end as is_mastery,
+
+    case
+        when ca.scale_score >= b.college_ready_min_score
+        then 'College-Ready'
+        when ca.scale_score >= b.hs_grad_ready_min_score
+        then 'HS Grad-Ready'
+        when b.college_ready_min_score is not null
+        then 'No Benchmark Met'
+    end as benchmark_tier,
 from college_assessments as ca
+left join
+    {{ ref("int_assessments__college_benchmarks") }} as b
+    on ca.test_type = b.test_type
+    and ca.scope = b.scope
+    and ca.subject_area = b.subject_area
+    -- every sitting is held to this year's benchmarks, as CARAT reports them
+    and b.academic_year = {{ var("current_academic_year") }}
 
 union all
 
@@ -199,7 +215,23 @@ select
         when pa.scope = 'SAT' and pa.subject_area = 'Combined'
         then pa.scale_score >= 1010
     end as is_mastery,
+
+    case
+        when pa.scale_score >= b.college_ready_min_score
+        then 'College-Ready'
+        when pa.scale_score >= b.hs_grad_ready_min_score
+        then 'HS Grad-Ready'
+        when b.college_ready_min_score is not null
+        then 'No Benchmark Met'
+    end as benchmark_tier,
 from practice_assessments as pa
+left join
+    {{ ref("int_assessments__college_benchmarks") }} as b
+    on pa.test_type = b.test_type
+    and pa.scope = b.scope
+    and pa.subject_area = b.subject_area
+    -- every sitting is held to this year's benchmarks, as CARAT reports them
+    and b.academic_year = {{ var("current_academic_year") }}
 
 union all
 
@@ -246,4 +278,6 @@ select
     end as proficiency_level,
 
     ap.exam_score >= 3 as is_mastery,
+
+    cast(null as string) as benchmark_tier,
 from ap_assessments as ap

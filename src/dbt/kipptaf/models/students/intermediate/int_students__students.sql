@@ -186,12 +186,30 @@ select
     cast(null as string) as florida_education_identifier,
     p.state_studentnumber as state_test_student_id,
     adb.id as salesforce_contact_id,
+    adb.kipp_hs_class as ktc_cohort,
+    adb.college_match_display_gpa as college_match_gpa,
+
+    sl.google_email as student_email,
 
     -- branch on the match, not on nulls, so all four come from one source
     if(fa.student_number is not null, fa.street, p.street) as street,
     if(fa.student_number is not null, fa.city, p.city) as city,
     if(fa.student_number is not null, fa.state, p.state) as state,
     if(fa.student_number is not null, fa.zip, p.zip) as zip,
+
+    case
+        when adb.college_match_display_gpa >= 3.50
+        then '3.50+'
+        when adb.college_match_display_gpa >= 3.00
+        then '3.00-3.49'
+        when adb.college_match_display_gpa >= 2.50
+        then '2.50-2.99'
+        when adb.college_match_display_gpa >= 2.00
+        then '2.00-2.49'
+        when adb.college_match_display_gpa < 2.00
+        then '<2.00'
+        else 'No GPA'
+    end as college_match_gpa_band,
 from {{ ref("stg_powerschool__students") }} as p
 left join
     finalsite_address as fa
@@ -200,6 +218,9 @@ left join
 left join
     {{ ref("stg_kippadb__contact") }} as adb
     on p.student_number = adb.school_specific_id
+left join
+    {{ ref("stg_people__student_logins") }} as sl
+    on p.student_number = sl.student_number
 
 union all
 
@@ -363,10 +384,28 @@ select
     -- Florida state scores are keyed on the Florida Education Identifier
     s.florida_education_identifier as state_test_student_id,
     adb.id as salesforce_contact_id,
+    adb.kipp_hs_class as ktc_cohort,
+    adb.college_match_display_gpa as college_match_gpa,
+
+    sl.google_email as student_email,
     cast(null as string) as street,
     cast(null as string) as city,
     cast(null as string) as state,
     cast(null as string) as zip,
+
+    case
+        when adb.college_match_display_gpa >= 3.50
+        then '3.50+'
+        when adb.college_match_display_gpa >= 3.00
+        then '3.00-3.49'
+        when adb.college_match_display_gpa >= 2.50
+        then '2.50-2.99'
+        when adb.college_match_display_gpa >= 2.00
+        then '2.00-2.49'
+        when adb.college_match_display_gpa < 2.00
+        then '<2.00'
+        else 'No GPA'
+    end as college_match_gpa_band,
 from {{ ref("int_focus__students") }} as s
 -- Joined on Focus's own prefixed id. Both sides are Focus-native, so
 -- stripping the 8400 prefix on each just to match them back up is a
@@ -376,3 +415,6 @@ left join current_stint as e on s.student_id = e.student_number
 left join
     {{ ref("stg_kippadb__contact") }} as adb
     on s.student_number = adb.school_specific_id
+left join
+    {{ ref("stg_people__student_logins") }} as sl
+    on s.student_number = sl.student_number

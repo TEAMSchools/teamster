@@ -142,27 +142,25 @@
     module_type,
     administration_period,
     response_type_code,
+    extra=none,
     nullable=false
 ) %}
-    {{
-        return(
-            _entity_key(
-                [
-                    goal_scope,
-                    academic_year,
-                    region,
-                    school_id,
-                    state_assessment_code,
-                    grade_level,
-                    subject_area,
-                    module_type,
-                    administration_period,
-                    response_type_code,
-                ],
-                nullable,
-            )
-        )
-    }}
+    {#- extra: more inputs for a goal scope these 10 do not identify (college
+        goals add test type, test and metric). Leaving it out keeps every other
+        scope's key unchanged. -#}
+    {%- set columns = [
+        goal_scope,
+        academic_year,
+        region,
+        school_id,
+        state_assessment_code,
+        grade_level,
+        subject_area,
+        module_type,
+        administration_period,
+        response_type_code,
+    ] -%}
+    {{ return(_entity_key(columns + (extra or []), nullable)) }}
 {% endmacro %}
 
 {% macro term_key(
