@@ -546,6 +546,36 @@ models:
           meta:
             contains_pii: true
 
+      - name: percent_progress_to_typical_growth
+        data_type: numeric
+        description: >-
+          Percent of the student's annual typical growth target the i-Ready
+          diagnostic sitting reached, on a 0 to 100 scale; above 100 when the
+          target is passed. Null on every row but i-Ready overall rows.
+        config:
+          meta:
+            contains_pii: true
+
+      - name: percent_progress_to_stretch_growth
+        data_type: numeric
+        description: >-
+          Percent of the student's annual stretch growth target the i-Ready
+          diagnostic sitting reached, on a 0 to 100 scale; above 100 when the
+          target is passed. Null on every row but i-Ready overall rows.
+        config:
+          meta:
+            contains_pii: true
+
+      - name: is_latest_in_round
+        data_type: boolean
+        description: >-
+          True on the latest i-Ready diagnostic sitting the fact keeps for the
+          student, subject and testing round. Null on every row but i-Ready
+          overall rows.
+        config:
+          meta:
+            contains_pii: true
+
 unit_tests:
   - name: fct_assessment_scores_enrollment_scoped__dibels_pm_row
     description: >-
@@ -628,6 +658,9 @@ unit_tests:
               cast(null as string) as assessment_id,
               cast(null as int64) as proficiency_level_change_since_first_period,
               cast(null as int64) as proficiency_level_change_since_second_period,
+              cast(null as numeric) as percent_progress_to_typical_growth,
+              cast(null as numeric) as percent_progress_to_stretch_growth,
+              cast(null as bool) as is_latest_in_round,
               false as is_aimline_met,
               cast(50 as numeric) as aimline_score_goal,
               true as is_padded_benchmark_met,

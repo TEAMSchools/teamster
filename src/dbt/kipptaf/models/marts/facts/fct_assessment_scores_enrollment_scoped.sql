@@ -124,6 +124,9 @@ with
             response_type_description,
             proficiency_level_change_since_first_period,
             proficiency_level_change_since_second_period,
+            percent_progress_to_typical_growth,
+            percent_progress_to_stretch_growth,
+            is_latest_in_round,
 
             illuminate_subject_area as illuminate_subject,
         from {{ ref("int_assessments__benchmark_scores") }}
@@ -168,6 +171,9 @@ with
             cast(null as numeric) as national_percentile,
             cast(null as int64) as proficiency_level_change_since_first_period,
             cast(null as int64) as proficiency_level_change_since_second_period,
+            cast(null as numeric) as percent_progress_to_typical_growth,
+            cast(null as numeric) as percent_progress_to_stretch_growth,
+            cast(null as bool) as is_latest_in_round,
 
             -- Matched on labels, not an ordinal, because no per-domain
             -- equivalent of overall_relative_placement_int exists upstream. The
@@ -204,6 +210,9 @@ with
             d.response_type_description,
             d.proficiency_level_change_since_first_period,
             d.proficiency_level_change_since_second_period,
+            d.percent_progress_to_typical_growth,
+            d.percent_progress_to_stretch_growth,
+            d.is_latest_in_round,
 
             coalesce(x.illuminate_subject_area, d.raw_subject) as illuminate_subject,
         from iready_domain_scores_raw as d
@@ -235,6 +244,9 @@ with
             assessment_id,
             proficiency_level_change_since_first_period,
             proficiency_level_change_since_second_period,
+            percent_progress_to_typical_growth,
+            percent_progress_to_stretch_growth,
+            is_latest_in_round,
 
             illuminate_subject_area as illuminate_subject,
         from {{ ref("int_assessments__benchmark_scores") }}
@@ -297,6 +309,9 @@ with
             response_type_description,
             proficiency_level_change_since_first_period,
             proficiency_level_change_since_second_period,
+            percent_progress_to_typical_growth,
+            percent_progress_to_stretch_growth,
+            is_latest_in_round,
             illuminate_subject,
         from benchmark_scores
 
@@ -322,6 +337,9 @@ with
             response_type_description,
             proficiency_level_change_since_first_period,
             proficiency_level_change_since_second_period,
+            percent_progress_to_typical_growth,
+            percent_progress_to_stretch_growth,
+            is_latest_in_round,
             illuminate_subject,
         from star_scores
 
@@ -347,6 +365,9 @@ with
             response_type_description,
             proficiency_level_change_since_first_period,
             proficiency_level_change_since_second_period,
+            percent_progress_to_typical_growth,
+            percent_progress_to_stretch_growth,
+            is_latest_in_round,
             illuminate_subject,
         from iready_domain_scores
     ),
@@ -466,6 +487,9 @@ select
     cast(null as bool) as is_state_504,
     cast(null as int64) as proficiency_level_change_since_first_period,
     cast(null as int64) as proficiency_level_change_since_second_period,
+    cast(null as numeric) as percent_progress_to_typical_growth,
+    cast(null as numeric) as percent_progress_to_stretch_growth,
+    cast(null as bool) as is_latest_in_round,
 
     cast(null as bool) as is_progress_goal_met,
     cast(null as numeric) as progress_goal_score,
@@ -575,6 +599,9 @@ select
 
     cast(null as int64) as proficiency_level_change_since_first_period,
     cast(null as int64) as proficiency_level_change_since_second_period,
+    cast(null as numeric) as percent_progress_to_typical_growth,
+    cast(null as numeric) as percent_progress_to_stretch_growth,
+    cast(null as bool) as is_latest_in_round,
 
     cast(null as bool) as is_progress_goal_met,
     cast(null as numeric) as progress_goal_score,
@@ -686,6 +713,9 @@ select
 
     va.proficiency_level_change_since_first_period,
     va.proficiency_level_change_since_second_period,
+    va.percent_progress_to_typical_growth,
+    va.percent_progress_to_stretch_growth,
+    va.is_latest_in_round,
 
     cast(null as bool) as is_progress_goal_met,
     cast(null as numeric) as progress_goal_score,
@@ -790,6 +820,9 @@ select
     cast(null as bool) as is_state_504,
     cast(null as int64) as proficiency_level_change_since_first_period,
     cast(null as int64) as proficiency_level_change_since_second_period,
+    cast(null as numeric) as percent_progress_to_typical_growth,
+    cast(null as numeric) as percent_progress_to_stretch_growth,
+    cast(null as bool) as is_latest_in_round,
 
     pm.is_aimline_met as is_progress_goal_met,
     pm.aimline_score_goal as progress_goal_score,

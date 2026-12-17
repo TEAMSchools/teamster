@@ -183,6 +183,23 @@ models:
         config:
           meta:
             contains_pii: true
+      - name: percent_progress_to_typical_growth
+        data_type: numeric
+        description: >-
+          Percent of the student's annual typical growth target the i-Ready
+          diagnostic sitting reached, on a 0 to 100 scale; above 100 when the
+          target is passed. Null on every source but i-Ready.
+      - name: percent_progress_to_stretch_growth
+        data_type: numeric
+        description: >-
+          Percent of the student's annual stretch growth target the i-Ready
+          diagnostic sitting reached, on a 0 to 100 scale; above 100 when the
+          target is passed. Null on every source but i-Ready.
+      - name: is_latest_in_round
+        data_type: boolean
+        description: >-
+          True on the student's latest i-Ready diagnostic sitting in the subject
+          and testing round. Null on every source but i-Ready.
       - name: is_aimline_met
         data_type: boolean
         description: >-
@@ -904,3 +921,102 @@ unit_tests:
           is_two_rounds_below_aimline: null
           aimline_category: null
           is_round_complete: false
+
+  - name: int_assessments__benchmark_scores__iready_growth_columns
+    description: >-
+      Two i-Ready sittings in one subject and testing round each carry their own
+      percent progress to typical and stretch growth, and only the round's
+      latest sitting is flagged latest in round.
+    model: int_assessments__benchmark_scores
+    given:
+      - input: ref('int_assessments__iready_diagnostic_results')
+        rows:
+          - _dbt_source_project: kippnewark
+            student_id: 1001
+            academic_year_int: 2026
+            test_round: BOY
+            subject: Reading
+            completion_date: 2026-09-25
+            rn_subj_day: 1
+            rn_subj_round: 1
+            percent_progress_to_annual_typical_growth_percent: 112.5
+            percent_progress_to_annual_stretch_growth_percent: 60
+          - _dbt_source_project: kippnewark
+            student_id: 1001
+            academic_year_int: 2026
+            test_round: BOY
+            subject: Reading
+            completion_date: 2026-09-15
+            rn_subj_day: 1
+            rn_subj_round: 2
+            percent_progress_to_annual_typical_growth_percent: 40
+            percent_progress_to_annual_stretch_growth_percent: 20
+      - input: ref('stg_renlearn__star')
+        rows: []
+      - input: ref('int_assessments__dibels_all_assessments')
+        format: sql
+        rows: |
+          select
+              cast(null as string) as _dbt_source_project,
+              cast(null as int64) as student_number,
+              cast(null as int64) as academic_year,
+              cast(null as string) as period,
+              cast(null as date) as client_date,
+              cast(null as float64) as measure_standard_score,
+              cast(null as int64) as measure_percentile,
+              cast(null as string) as measure_standard_level,
+              cast(null as int64) as measure_standard_level_int,
+              cast(null as string) as aggregated_measure_standard_level,
+              cast(null as string) as measure_standard,
+              cast(null as string) as measure_name,
+              cast(null as string) as assessment_type,
+              cast(null as bool) as is_latest_in_year,
+              cast(null as int64) as measure_standard_level_change_since_boy,
+              cast(null as int64) as measure_standard_level_change_since_moy,
+              cast(null as string) as overall_aimline_composite_level,
+              cast(null as int64) as round_number,
+              cast(null as int64) as rn_highest,
+              cast(null as string) as measure_name_code,
+          from unnest([1])
+          where false
+      - input: ref('int_assessments__dibels_pm_expected')
+        format: sql
+        rows: |
+          select
+              cast(null as int64) as academic_year,
+              cast(null as int64) as student_number,
+              cast(null as string) as _dbt_source_project,
+              cast(null as string) as model_type,
+              cast(null as string) as expected_round_label,
+              cast(null as string) as expected_measure_standard,
+              cast(null as string) as expected_measure_name_code,
+              cast(null as date) as client_date,
+              cast(null as int64) as met_measure_standard_goal,
+              cast(null as int64) as met_measure_name_code_goal,
+              cast(null as int64) as met_pm_round_overall_criteria,
+              cast(null as int64) as met_admin_benchmark_goal,
+              cast(null as int64) as missed_aimline_consecutive,
+              cast(null as float64) as goal,
+              cast(null as string) as aimline_round_category,
+              cast(null as float64) as aimline_season_student_goal,
+              cast(null as string) as aimline_category,
+              cast(null as string) as measure_name_code_benchmark_status,
+              cast(null as string) as measure_name_code_aimline_benchmark_status,
+              cast(null as string) as round_benchmark_status,
+              cast(null as bool) as completed_test_round,
+              cast(null as int64) as rn_measure_name_code,
+              cast(null as int64) as rn_round,
+          from unnest([1])
+          where false
+      - input: ref('stg_google_sheets__assessments__vendor_subject_crosswalk')
+        rows: []
+    expect:
+      rows:
+        - rn_subj_round: 1
+          percent_progress_to_typical_growth: 112.5
+          percent_progress_to_stretch_growth: 60
+          is_latest_in_round: true
+        - rn_subj_round: 2
+          percent_progress_to_typical_growth: 40
+          percent_progress_to_stretch_growth: 20
+          is_latest_in_round: false
