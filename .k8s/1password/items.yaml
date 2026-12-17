@@ -338,7 +338,7 @@ spec:
 apiVersion: onepassword.com/v1
 kind: OnePasswordItem
 metadata:
-  name: op-illuminate-odbc
+  name: op-illuminate-db
   namespace: dagster-cloud
 spec:
   itemPath: vaults/Data Team/items/Illuminate ODBC
