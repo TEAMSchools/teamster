@@ -100,14 +100,26 @@ def _setup(args) -> int:
 
 
 def _check(args) -> int:
+    if args.cube_url and args.target == "production":
+        print(
+            "A local Cube is a branch check: pass --target <branch>, so its result "
+            "is never written as the production result.",
+            file=sys.stderr,
+        )
+        return 2
     d = _load(args.file)
     if d is None:
         return 2
+    try:
+        published = workbook_published(d)
+    except Exception as exc:  # noqa: BLE001 - the run reports it instead
+        print(f"Could not read the workbook date from Tableau: {exc}", file=sys.stderr)
+        published = None
     r = run_mod.run(
         d,
         make_cube(args),
         make_warehouse(),
-        workbook_published(d),
+        published,
         args.target,
         budget_s=args.budget,
         seed=args.seed,

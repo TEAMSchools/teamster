@@ -138,3 +138,31 @@ def test_check_refuses_an_invalid_file(monkeypatch, tmp_path, capsys):
     dashfile.save(d, path)
     assert cli.main(["check", str(path)]) == 2
     assert "role" in capsys.readouterr().err
+
+
+def test_local_cube_never_writes_the_production_file(monkeypatch, tmp_path, capsys):
+    path = _wire(monkeypatch, tmp_path, validated=True)
+    code = cli.main(
+        ["check", str(path), "--cube-url", "http://localhost:4000/cubejs-api/v1"]
+    )
+    assert code == 2
+    assert not (tmp_path / "results").exists()
+    assert "--target" in capsys.readouterr().err
+
+
+def test_tableau_failure_still_runs_and_reports(monkeypatch, tmp_path, capsys):
+    path = _wire(monkeypatch, tmp_path, validated=True)
+
+    def boom(d):
+        raise RuntimeError("Tableau refused the sign-in: 401")
+
+    monkeypatch.setattr(cli, "workbook_published", boom)
+    seen = {}
+
+    def fake(d, cube, wh, published, target, budget_s=900, seed=None, **_):
+        seen["published"] = published
+        return RunResult(d.key, target, "2026-12-17T16:00:00+00:00", steps_reached=7)
+
+    monkeypatch.setattr(cli.run_mod, "run", fake)
+    assert cli.main(["check", str(path), "--target", "b"]) == 0
+    assert seen["published"] is None
