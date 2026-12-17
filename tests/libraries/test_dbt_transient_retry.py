@@ -97,3 +97,11 @@ def test_oversized_selection_means_no_retry():
     run_results = _results(("model.p.a", "error", TRANSIENT))
 
     assert get_transient_retry_selection(run_results, manifest) is None
+
+
+def test_full_refresh_args_only_when_tag_is_true():
+    from teamster.libraries.dbt.assets import FULL_REFRESH_TAG, get_full_refresh_args
+
+    assert get_full_refresh_args({FULL_REFRESH_TAG: "true"}) == ["--full-refresh"]
+    assert get_full_refresh_args({FULL_REFRESH_TAG: "false"}) == []
+    assert get_full_refresh_args({}) == []
