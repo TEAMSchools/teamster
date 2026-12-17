@@ -212,42 +212,12 @@ with
             course_discipline,
             test_date,
             test_month,
-            response_type,
-            response_type_description,
-            `subject`,
-            subject_area,
-            aligned_subject_area,
-            `grouping`,
-            score_type,
-            points,
-            percent_correct,
-            actual_total_subjects_tested,
-            expected_total_subjects_tested,
-            raw_score,
-            scale_score,
 
-        from responses
-        where response_type = 'Group'
-
-        union all
-
-        select
-            academic_year,
-            powerschool_student_number,
-            scope,
-            aligned_scope,
-            scope_round,
-            test_type,
-            grade_level,
-            assessment_id,
-            assessment_title,
-            administration_round,
-            course_discipline,
-            test_date,
-            test_month,
-
-            'Subject' as response_type,
-            'Subject Score' as response_type_description,
+            -- an Overall row is emitted as its section's Subject row
+            if(response_type = 'Overall', 'Subject', response_type) as response_type,
+            if(
+                response_type = 'Overall', 'Subject Score', response_type_description
+            ) as response_type_description,
 
             `subject`,
             subject_area,
@@ -255,8 +225,8 @@ with
             `grouping`,
             score_type,
 
-            null as points,
-            null as percent_correct,
+            if(response_type = 'Overall', null, points) as points,
+            if(response_type = 'Overall', null, percent_correct) as percent_correct,
 
             actual_total_subjects_tested,
             expected_total_subjects_tested,
@@ -264,7 +234,7 @@ with
             scale_score,
 
         from responses
-        where response_type = 'Overall'
+        where response_type in ('Group', 'Overall')
 
         union all
 
@@ -350,75 +320,118 @@ with
        the same test, mirroring previous_total_score_change on the official hub.
        Total rows only -- a section's change is not what the roster reports -- and
        keyed on the administration rather than the date, because two administrations
-       can share a date where a school splits its testing. */
+       can share a date where a school splits its testing. Windows over the one
+       scores reference, so BigQuery plans the responses pipeline once per branch. */
     growth as (
         select
             academic_year,
             powerschool_student_number,
             scope,
+            aligned_scope,
             scope_round,
+            test_type,
             grade_level,
+            assessment_id,
+            assessment_title,
+            administration_round,
+            course_discipline,
+            test_date,
+            test_month,
+            response_type,
+            response_type_description,
+            `subject`,
+            subject_area,
+            aligned_subject_area,
+            `grouping`,
+            score_type,
+            points,
+            percent_correct,
+            actual_total_subjects_tested,
+            expected_total_subjects_tested,
+            raw_score,
+            scale_score,
 
-            scale_score - lag(scale_score) over (
-                partition by powerschool_student_number, scope
-                order by test_date asc, scope_round asc
-            ) as previous_total_score_change,
-
+            if(
+                response_type = 'Total',
+                scale_score - lag(scale_score) over (
+                    partition by powerschool_student_number, scope, response_type
+                    order by test_date asc, scope_round asc
+                ),
+                null
+            ) as total_score_change,
         from scores
-        where response_type = 'Total'
     )
 
 select
-    s.*,
+    academic_year,
+    powerschool_student_number,
+    scope,
+    aligned_scope,
+    scope_round,
+    test_type,
+    grade_level,
+    assessment_id,
+    assessment_title,
+    administration_round,
+    course_discipline,
+    test_date,
+    test_month,
+    response_type,
+    response_type_description,
+    `subject`,
+    subject_area,
+    aligned_subject_area,
+    `grouping`,
+    score_type,
+    points,
+    percent_correct,
+    actual_total_subjects_tested,
+    expected_total_subjects_tested,
+    raw_score,
+    scale_score,
 
-    g.previous_total_score_change,
+    -- the Total row's change, carried on every row of its administration
+    max(total_score_change) over (
+        partition by
+            academic_year, powerschool_student_number, scope, scope_round, grade_level
+    ) as previous_total_score_change,
 
     -- the practice module in dim_assessments and dim_assessment_administrations
-    lower(concat(s.scope, '_', replace(s.subject_area, ' ', '_'))) as module_code,
+    lower(concat(scope, '_', replace(subject_area, ' ', '_'))) as module_code,
 
     /* response_type stays in the partition so group rows rank among themselves
        and never displace the subject row before being nulled. */
     if(
-        s.response_type = 'Group',
+        response_type = 'Group',
         null,
         row_number() over (
-            partition by
-                s.powerschool_student_number, s.scope, s.score_type, s.response_type
-            order by s.scale_score desc
+            partition by powerschool_student_number, scope, score_type, response_type
+            order by scale_score desc
         )
     ) as rn_highest,
 
-    if(s.response_type = 'Total', 1, 0) as is_overall_score,
+    if(response_type = 'Total', 1, 0) as is_overall_score,
 
-    if(s.response_type = 'Subject', 1, 0) as is_subject_score,
+    if(response_type = 'Subject', 1, 0) as is_subject_score,
 
     /* Case 1 cannot occur -- a total is derived from its sections, so practice
        never produces one without them. */
     if(
-        s.actual_total_subjects_tested = s.expected_total_subjects_tested,
+        actual_total_subjects_tested = expected_total_subjects_tested,
         'Case 3',
         'Case 2'
     ) as strategy_case,
 
     if(
-        s.response_type = 'Group',
+        response_type = 'Group',
         null,
-        max(s.scale_score) over (
-            partition by
-                s.powerschool_student_number, s.scope, s.score_type, s.response_type
+        max(scale_score) over (
+            partition by powerschool_student_number, scope, score_type, response_type
         )
     ) as max_scale_score,
 
-    max(s.scale_score) over (
-        partition by s.powerschool_student_number, s.score_type order by s.test_date asc
+    max(scale_score) over (
+        partition by powerschool_student_number, score_type order by test_date asc
     ) as running_max_scale_score,
 
-from scores as s
-left join
-    growth as g
-    on s.academic_year = g.academic_year
-    and s.powerschool_student_number = g.powerschool_student_number
-    and s.scope = g.scope
-    and s.scope_round = g.scope_round
-    and s.grade_level = g.grade_level
-    and g.previous_total_score_change is not null
+from growth
