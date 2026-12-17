@@ -311,10 +311,15 @@ What `int_assessments__state_nj_scores` itself does:
   `last_or_surname`, `administration_round`, `scale_score` and so on), so both
   vendors land in one shape. Never assume a row in it is Pearson.
 - It casts `state_student_id` to string.
-- The race, ML and IEP mappings are not here. They are written twice, once in
-  the pearson package `int_pearson__all_assessments` and once in the cambium
-  package `int_cambium__all_assessments`, because neither package can call into
-  the other. The Pearson side is frozen, so in practice the Cambium model has to
+- It derives the multilingual-learner group itself, in `aligned_ml_status`, in
+  each of its two vendor branches, from the state file's `nj_ml_status`. That
+  follows NJDOE's definition: current learners plus former learners exited
+  within 4 years (codes `Y`, `F1` to `F4`). A row whose file left the status
+  blank but marks a current learner is still `ML`.
+- The race and IEP mappings are not here. They are written twice, once in the
+  pearson package `int_pearson__all_assessments` and once in the cambium package
+  `int_cambium__all_assessments`, because neither package can call into the
+  other. The Pearson side is frozen, so in practice the Cambium model has to
   keep matching it.
 - Cambium reports an abandoned attempt as its own scored row. The cambium
   package model keeps only `test_status = 'completed'`, in both its NJSLA and

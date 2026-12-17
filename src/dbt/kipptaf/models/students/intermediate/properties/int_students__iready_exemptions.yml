@@ -110,6 +110,15 @@ unit_tests:
               rn_course_number_year: 1,
               is_dropped_section: false,
             }
+          - {
+              _dbt_source_project: kippnewark,
+              students_student_number: 6,
+              cc_academic_year: 2025,
+              courses_course_number: LOG300,
+              sections_section_number: mgmath,
+              rn_course_number_year: 2,
+              is_dropped_section: false,
+            }
     expect:
       rows:
         - {

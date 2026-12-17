@@ -35,10 +35,10 @@ with
             false as is_magoosh,
             true as is_sipps,
 
-            discipline,
+            d as discipline,
 
         from {{ ref("int_students__course_enrollments") }}
-        cross join unnest(['ELA', 'Math']) as discipline
+        cross join unnest(['ELA', 'Math']) as d
         where
             -- SEM01099G1 is the SIPPS foundational reading intervention course; it
             -- exempts both subjects

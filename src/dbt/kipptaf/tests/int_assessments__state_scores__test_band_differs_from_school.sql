@@ -35,8 +35,6 @@ inner join
     and es.academic_year = c.academic_year
     and es.schoolid = c.schoolid
     and es.grade_level = c.grade_level
-where
-    s.score_source = 'state_nj'
-    and s.test_school_level != es.school_level
     -- 10 or more enrolled marks a grade the school served that year
     and c.n_students < 10
+where s.score_source = 'state_nj' and s.test_school_level != es.school_level

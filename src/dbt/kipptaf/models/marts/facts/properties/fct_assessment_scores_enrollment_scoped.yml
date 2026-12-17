@@ -571,8 +571,10 @@ models:
         data_type: numeric
         description: >-
           Percent of the student's annual typical growth target the i-Ready
-          diagnostic sitting reached, on a 0 to 100 scale; above 100 when the
-          target is passed. Null on every row but i-Ready overall rows.
+          diagnostic sitting reached, as the vendor reports it. 100 means the
+          target was met; the value is not capped and can run far above 100, so
+          an average is skewed by a few large values. Null on every row but
+          i-Ready overall rows.
         config:
           meta:
             contains_pii: true
@@ -581,8 +583,10 @@ models:
         data_type: numeric
         description: >-
           Percent of the student's annual stretch growth target the i-Ready
-          diagnostic sitting reached, on a 0 to 100 scale; above 100 when the
-          target is passed. Null on every row but i-Ready overall rows.
+          diagnostic sitting reached, as the vendor reports it. 100 means the
+          target was met; the value is not capped and can run far above 100, so
+          an average is skewed by a few large values. Null on every row but
+          i-Ready overall rows.
         config:
           meta:
             contains_pii: true

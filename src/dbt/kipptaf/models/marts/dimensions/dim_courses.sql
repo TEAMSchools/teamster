@@ -14,7 +14,7 @@ select
     c.course_number = 'SEM01099G1' as is_sipps,
 
     -- Camden and Miami reuse the i-Ready course numbers for other courses
-    c.course_name like 'i-Ready%' as is_iready,
+    coalesce(c.course_name like 'i-Ready%', false) as is_iready,
 
 from {{ ref("int_students__courses") }} as c
 left join
