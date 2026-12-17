@@ -19,6 +19,11 @@ spec:
         app.kubernetes.io/part-of: claude-proxies
     spec:
       automountServiceAccountToken: false
+      # The certificate names this host, not the IP; prod checks the same name
+      # (server_name in src/teamster/code_locations/kipptaf/resources.py).
+      hostAliases:
+        - ip: REPLACE_ME_LDAP_HOST_IP
+          hostnames: [ldap1.kippnj.org]
       securityContext:
         runAsNonRoot: true
         runAsUser: 10001
@@ -32,24 +37,23 @@ spec:
           ports:
             - containerPort: 1389
           env:
-            - name: LDAP_HOST_IP
-              value: REPLACE_ME_LDAP_HOST_IP
+            - name: LDAP_HOST
+              value: ldap1.kippnj.org
             - name: LDAP_PORT
               # trunk-ignore(yamllint/quoted-strings): the filled-in port is an integer; Kubernetes needs a string here
               value: "REPLACE_ME_LDAP_PORT"
+            # prod's NTLM user, in DOMAIN\user form; AD accepts that form in a
+            # simple bind too ([MS-ADTS] Simple Authentication)
             - name: LDAP_BIND_DN
               valueFrom:
                 secretKeyRef:
                   name: op-claude-ldap
-                  key: bind_dn
+                  key: username
             - name: LDAP_BIND_PASSWORD_FILE
-              value: /etc/ldap-proxy-secret/bind_password
+              value: /etc/ldap-proxy-secret/password
           volumeMounts:
             - name: login
               mountPath: /etc/ldap-proxy-secret
-              readOnly: true
-            - name: ca
-              mountPath: /etc/ldap-proxy-ca
               readOnly: true
             - name: tmp
               mountPath: /tmp
@@ -67,15 +71,8 @@ spec:
             secretName: op-claude-ldap
             defaultMode: 288 # octal 0440
             items:
-              - key: bind_password
-                path: bind_password
-        - name: ca
-          secret:
-            secretName: op-claude-ldap
-            defaultMode: 288 # octal 0440
-            items:
-              - key: ca.crt
-                path: ca.crt
+              - key: password
+                path: password
         - name: tmp
           emptyDir:
             medium: Memory

@@ -6,11 +6,12 @@
 set -euo pipefail
 shopt -s inherit_errexit
 
-: "${LDAP_HOST_IP:?}" "${LDAP_PORT:?}" "${LDAP_BIND_DN:?}"
+: "${LDAP_HOST:?}" "${LDAP_PORT:?}" "${LDAP_BIND_DN:?}"
 : "${LDAP_BIND_PASSWORD_FILE:?}"
-ca_file="${LDAP_CA_FILE:-/etc/ldap-proxy-ca/ca.crt}"
-# demand verifies the AD certificate chain and that it names LDAP_HOST_IP (an
-# IP SAN). Setting LDAP_TLS_REQCERT=allow skips both checks, so a spoofed
+ca_file="${LDAP_CA_FILE:-/etc/ssl/certs/ca-certificates.crt}"
+# demand verifies the AD certificate chain and that it names LDAP_HOST, a DNS
+# name (the pod's hostAliases maps it to AD's IP). Setting
+# LDAP_TLS_REQCERT=allow skips both checks, so a spoofed
 # upstream could collect the bind password; use it only as a deliberate,
 # temporary exception.
 tls_reqcert="${LDAP_TLS_REQCERT:-demand}"
@@ -24,8 +25,8 @@ demand | allow) ;;
 	;;
 esac
 # both land unescaped inside the quoted uri value
-[[ ${LDAP_HOST_IP} =~ ^[0-9A-Za-z.:-]+$ ]] || {
-	echo "LDAP_HOST_IP has unexpected characters" >&2
+[[ ${LDAP_HOST} =~ ^[0-9A-Za-z.:-]+$ ]] || {
+	echo "LDAP_HOST has unexpected characters" >&2
 	exit 1
 }
 [[ ${LDAP_PORT} =~ ^[0-9]+$ ]] || {
@@ -51,7 +52,7 @@ mkdir -p "${run_dir}"
 conf="$(</usr/local/share/ldap-proxy/slapd.conf.tpl)"
 # quoted replacements keep & literal (bash 5.2 patsub_replacement)
 conf="${conf//@RUN_DIR@/"${run_dir}"}"
-conf="${conf//@LDAP_HOST_IP@/"${LDAP_HOST_IP}"}"
+conf="${conf//@LDAP_HOST@/"${LDAP_HOST}"}"
 conf="${conf//@LDAP_PORT@/"${LDAP_PORT}"}"
 conf="${conf//@CA_FILE@/"$(quote "${ca_file}")"}"
 conf="${conf//@TLS_REQCERT@/"${tls_reqcert}"}"
