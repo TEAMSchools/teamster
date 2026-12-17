@@ -84,7 +84,7 @@ def test_gsa_roles_match_the_spec():
     assert "zz_*" in text
 
 
-def test_identity_parses_no_district_only_package():
+def test_identity_skips_powerschool():
     # powerschool disables its contact models unless a district enables them,
     # so a standalone parse fails; the districts' parses cover its schemas.
     listed = re.search(r'^dbt_projects="([^"]*)"', _text("04-identity.sh"), re.M)
