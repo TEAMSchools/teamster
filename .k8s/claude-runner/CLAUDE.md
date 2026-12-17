@@ -107,6 +107,13 @@ Claude writes these files and never applies them. Every `kubectl`, `gcloud`,
 - The runner's FQDN allowlist assumes every Anthropic call, the git proxy
   included, goes to `api.anthropic.com`. Unverified against the runner's network
   requirements; a blocked connection in the first runner session is the sign.
+- This repo is public, so the org, folder, billing account, and subnet ranges
+  are not written here. To fill a `.gcloud/claude-runner/` placeholder, hand the
+  user the lookup: `gcloud projects get-ancestors teamster-332318` (org and
+  folder), `gcloud billing projects describe teamster-332318` (billing account),
+  `gcloud compute networks subnets list --network=dagster-hybrid-network --project=teamster-332318`
+  (ranges in use). A new range must not overlap those, the cluster's
+  control-plane peering, or its services range.
 
 ## 1Password items
 
