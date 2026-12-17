@@ -69,9 +69,3 @@ models:
         description:
           Rank of the student's scores within an AP course, highest score first,
           then the latest year. 1 marks the student's best score for the course.
-      - name: rn_exam_code_title
-        data_type: int64
-        description:
-          Dense rank of the exam names that share a ps_ap_course_subject_code,
-          alphabetical. kippadb names some exams 2 ways across years, so
-          filtering to 1 keeps 1 title per exam code.

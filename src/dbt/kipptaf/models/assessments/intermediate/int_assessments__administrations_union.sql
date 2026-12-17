@@ -25,7 +25,6 @@ with
             cast(null as string) as aligned_academic_subject,
             cast(null as string) as credit_category,
             cast(null as string) as bucket_subject,
-            cast(null as int64) as rn_title,
 
             concat('kipp', lower(region)) as _dbt_source_project,
         from {{ ref("int_assessments__assessments_canonical") }}
@@ -58,7 +57,6 @@ with
             cast(null as string) as combined_academic_subject,
             cast(null as string) as aligned_academic_subject,
             cast(null as string) as credit_category,
-            cast(null as int64) as rn_title,
 
             case
                 discipline when 'ELA' then 'Reading' when 'Math' then 'Math'
@@ -93,7 +91,6 @@ with
             cast(null as string) as combined_academic_subject,
             cast(null as string) as aligned_academic_subject,
             cast(null as string) as credit_category,
-            cast(null as int64) as rn_title,
 
             case
                 discipline when 'ELA' then 'Reading' when 'Math' then 'Math'
@@ -128,7 +125,6 @@ with
             cast(null as string) as combined_academic_subject,
             cast(null as string) as aligned_academic_subject,
             cast(null as string) as credit_category,
-            cast(null as int64) as rn_title,
 
             if(subject = 'Math', 'Math', 'ELA') as scope,
         from {{ ref("int_assessments__iready_diagnostic_results") }}
@@ -160,7 +156,6 @@ with
             cast(null as string) as combined_academic_subject,
             cast(null as string) as aligned_academic_subject,
             cast(null as string) as credit_category,
-            cast(null as int64) as rn_title,
 
             if(star_subject = 'Math', 'Math', 'ELA') as scope,
             if(star_subject = 'Math', 'Math', 'Reading') as bucket_subject,
@@ -222,7 +217,6 @@ with
             cast(null as string) as combined_academic_subject,
             cast(null as string) as aligned_academic_subject,
             cast(null as string) as credit_category,
-            cast(null as int64) as rn_title,
 
             -- DIBELS test_type, a key input: keep in step across models
             'Benchmark' as test_type,
@@ -258,7 +252,6 @@ with
             cast(null as string) as combined_academic_subject,
             cast(null as string) as aligned_academic_subject,
             cast(null as string) as credit_category,
-            cast(null as int64) as rn_title,
 
             -- DIBELS test_type, a key input: keep in step across models
             'Progress Monitoring' as test_type,
@@ -294,7 +287,6 @@ with
             cast(null as date) as window_start_date,
             cast(null as date) as window_end_date,
             cast(null as string) as module_type,
-            cast(null as int64) as rn_title,
 
             'Official' as test_type,
 
@@ -331,7 +323,6 @@ with
             cast(null as string) as combined_academic_subject,
             cast(null as string) as aligned_academic_subject,
             cast(null as string) as credit_category,
-            cast(null as int64) as rn_title,
 
             case
                 when subject_area in ('EBRW', 'English', 'Reading')
@@ -347,7 +338,6 @@ with
         select distinct
             title,
             academic_year,
-            rn_exam_code_title as rn_title,
 
             test_subject as subject_area,
             ps_ap_course_subject_code as module_code,
@@ -380,7 +370,7 @@ with
         source_assessment_id, administration_period, test_type,
         window_start_date, window_end_date, is_internal_assessment,
         assessment_scope, assessment_family, combined_academic_subject,
-        aligned_academic_subject, credit_category, bucket_subject, rn_title
+        aligned_academic_subject, credit_category, bucket_subject
     {%- endset %}
 
     all_administrations as (
@@ -446,7 +436,7 @@ select
         row_number() over (
             partition by assessment_type, module_code, source_assessment_id, test_type
             order by
-                rn_title asc,
+                title asc,
                 academic_year asc,
                 administration_period asc,
                 _dbt_source_project asc,

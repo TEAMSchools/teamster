@@ -56,10 +56,5 @@ select
         order by exam_score desc, academic_year desc, test_subject asc
     ) as rn_highest,
 
-    -- kippadb names some exams 2 ways across years; 1 title per exam code
-    dense_rank() over (
-        partition by ps_ap_course_subject_code order by test_subject asc
-    ) as rn_exam_code_title,
-
 from scores
 where powerschool_student_number is not null
