@@ -83,7 +83,7 @@ with
             performance_level_label as performance_band,
             illuminate_subject_area as illuminate_subject,
             race_ethnicity as state_race_ethnicity,
-            lep_status as is_state_current_multilingual_learner,
+            is_multilingual_learner as is_state_multilingual_learner,
             is_iep as is_state_iep,
             is_504 as is_state_504,
 
@@ -459,7 +459,7 @@ select
 
     cast(null as string) as test_grade_range,
     cast(null as string) as state_race_ethnicity,
-    cast(null as bool) as is_state_current_multilingual_learner,
+    cast(null as bool) as is_state_multilingual_learner,
     cast(null as bool) as is_state_iep,
     cast(null as bool) as is_state_504,
     cast(null as int64) as proficiency_level_change_since_first_period,
@@ -566,7 +566,7 @@ select
     su.is_far_below,
     su.test_grade_range,
     su.state_race_ethnicity,
-    su.is_state_current_multilingual_learner,
+    su.is_state_multilingual_learner,
     su.is_state_iep,
     su.is_state_504,
 
@@ -676,7 +676,7 @@ select
     cast(null as bool) as is_far_below,
     cast(null as string) as test_grade_range,
     cast(null as string) as state_race_ethnicity,
-    cast(null as bool) as is_state_current_multilingual_learner,
+    cast(null as bool) as is_state_multilingual_learner,
     cast(null as bool) as is_state_iep,
     cast(null as bool) as is_state_504,
 
@@ -780,7 +780,7 @@ select
     cast(null as bool) as is_far_below,
     cast(null as string) as test_grade_range,
     cast(null as string) as state_race_ethnicity,
-    cast(null as bool) as is_state_current_multilingual_learner,
+    cast(null as bool) as is_state_multilingual_learner,
     cast(null as bool) as is_state_iep,
     cast(null as bool) as is_state_504,
     cast(null as int64) as proficiency_level_change_since_first_period,

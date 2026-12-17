@@ -129,7 +129,13 @@ models:
             contains_pii: true
       - name: aligned_ml_status
         data_type: string
-        description: "'ML' when multilingual_learner is Y, otherwise 'Not ML'."
+        description: >-
+          ML when the state file reports the student as a current multilingual
+          learner or a former learner exited within 4 years (NJDOE's reporting
+          group). A current learner the file leaves without a status still
+          counts as ML. Not ML when the file reports neither. A file with no
+          learner status field (PARCC, Pearson NJGPA) counts current learners
+          only. Null when the file reports nothing.
         config:
           meta:
             contains_pii: true
@@ -423,6 +429,16 @@ models:
         config:
           meta:
             contains_pii: true
+      - name: nj_ml_status
+        data_type: string
+        description: >-
+          The state file's multilingual learner status. Y for a current learner,
+          F1 to F4 for a learner exited 1 to 4 years ago. Null for every other
+          student and on files that do not report it.
+        config:
+          meta:
+            contains_pii: true
+            source_column: njmlstatus, njelstatus, nj_ml_status
 
 unit_tests:
   - name: test_int_assessments__state_nj_scores_student_growth_percentile
@@ -434,6 +450,12 @@ unit_tests:
       - input: ref('int_pearson__all_assessments')
         rows:
           - { studenttestuuid: p1, localstudentidentifier: 100 }
+      - input: ref('stg_pearson__njsla')
+        rows: []
+      - input: ref('stg_pearson__njsla_science')
+        rows: []
+      - input: ref('stg_pearson__parcc')
+        rows: []
       - input: ref('int_cambium__all_assessments')
         rows:
           - {
@@ -466,3 +488,131 @@ unit_tests:
             student_number: 300,
             student_growth_percentile: 12,
           }
+  - name: test_int_assessments__state_nj_scores_aligned_ml_status
+    description: >-
+      A current or former learner (Y, F1 to F4) is ML, including a former
+      learner an older Pearson file reports under the legacy status field. A
+      current learner the file leaves without a status is ML. A non-learner on a
+      file that carries the status field is Not ML. A file with no status field
+      falls back to the current-learner flag. A Pearson row with no staging
+      match and no flag is null.
+    model: int_assessments__state_nj_scores
+    given:
+      - input: ref('int_pearson__all_assessments')
+        rows:
+          - {
+              _dbt_source_project: kippnewark,
+              studenttestuuid: p1,
+              englishlearnerel: Y,
+            }
+          - {
+              _dbt_source_project: kippnewark,
+              studenttestuuid: p2,
+              englishlearnerel: N,
+            }
+          - {
+              _dbt_source_project: kippnewark,
+              studenttestuuid: p3,
+              englishlearnerel: N,
+            }
+          - {
+              _dbt_source_project: kippnewark,
+              studenttestuuid: p4,
+              englishlearnerel: N,
+            }
+          - {
+              _dbt_source_project: kippnewark,
+              studenttestuuid: p5,
+              englishlearnerel: Y,
+            }
+          - {
+              _dbt_source_project: kippnewark,
+              studenttestuuid: p6,
+              englishlearnerel: Y,
+            }
+          - {
+              _dbt_source_project: kippnewark,
+              studenttestuuid: p7,
+              englishlearnerel: N,
+            }
+          - {
+              _dbt_source_project: kippnewark,
+              studenttestuuid: p8,
+              englishlearnerel: null,
+            }
+      - input: ref('stg_pearson__njsla')
+        rows:
+          - {
+              _dbt_source_project: kippnewark,
+              studenttestuuid: p1,
+              njmlstatus: Y,
+              njelstatus: null,
+            }
+          - {
+              _dbt_source_project: kippnewark,
+              studenttestuuid: p2,
+              njmlstatus: null,
+              njelstatus: F2,
+            }
+          - {
+              _dbt_source_project: kippnewark,
+              studenttestuuid: p3,
+              njmlstatus: F4,
+              njelstatus: null,
+            }
+          - {
+              _dbt_source_project: kippnewark,
+              studenttestuuid: p4,
+              njmlstatus: null,
+              njelstatus: null,
+            }
+          - {
+              _dbt_source_project: kippnewark,
+              studenttestuuid: p5,
+              njmlstatus: null,
+              njelstatus: null,
+            }
+      - input: ref('stg_pearson__njsla_science')
+        rows: []
+      - input: ref('stg_pearson__parcc')
+        rows:
+          - {
+              _dbt_source_project: kippnewark,
+              studenttestuuid: p6,
+              njelstatus: null,
+            }
+          - {
+              _dbt_source_project: kippnewark,
+              studenttestuuid: p7,
+              njelstatus: null,
+            }
+      - input: ref('int_cambium__all_assessments')
+        rows:
+          - { student_test_uuid: c1, nj_ml_status: F1, multilingual_learner: N }
+          - {
+              student_test_uuid: c2,
+              nj_ml_status: null,
+              multilingual_learner: Y,
+            }
+      - input: ref('stg_google_sheets__pearson__student_crosswalk')
+        rows: []
+    expect:
+      rows:
+        - { student_test_uuid: p1, nj_ml_status: Y, aligned_ml_status: ML }
+        - { student_test_uuid: p2, nj_ml_status: F2, aligned_ml_status: ML }
+        - { student_test_uuid: p3, nj_ml_status: F4, aligned_ml_status: ML }
+        - {
+            student_test_uuid: p4,
+            nj_ml_status: null,
+            aligned_ml_status: Not ML,
+          }
+        - { student_test_uuid: p5, nj_ml_status: null, aligned_ml_status: ML }
+        - { student_test_uuid: p6, nj_ml_status: null, aligned_ml_status: ML }
+        - {
+            student_test_uuid: p7,
+            nj_ml_status: null,
+            aligned_ml_status: Not ML,
+          }
+        - { student_test_uuid: p8, nj_ml_status: null, aligned_ml_status: null }
+        - { student_test_uuid: c1, nj_ml_status: F1, aligned_ml_status: ML }
+        - { student_test_uuid: c2, nj_ml_status: null, aligned_ml_status: ML }

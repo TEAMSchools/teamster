@@ -149,6 +149,7 @@ select
         false
     ) as is_annual_state_test,
 
+    u.aligned_ml_status = 'ML' as is_multilingual_learner,
     u.iep_status = 'Has IEP' as is_iep,
     if(
         u.performance_level is not null,

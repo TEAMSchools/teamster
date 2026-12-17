@@ -220,6 +220,15 @@ models:
           New Jersey, the only Pearson assessment carrying a proficiency (NJGPA
           rows carry none). FAST PM3 with a scale score in Florida. False for
           every other row, including EOC and science.
+      - name: is_multilingual_learner
+        data_type: boolean
+        description: >-
+          True when the state file reports the student as a multilingual learner
+          under NJDOE's definition (see aligned_ml_status). Null on Florida rows
+          and where the file reports nothing.
+        config:
+          meta:
+            contains_pii: true
       - name: is_iep
         data_type: boolean
         description: >-

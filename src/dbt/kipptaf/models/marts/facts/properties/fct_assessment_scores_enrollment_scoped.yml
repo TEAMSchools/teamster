@@ -505,13 +505,14 @@ models:
           meta:
             contains_pii: true
 
-      - name: is_state_current_multilingual_learner
+      - name: is_state_multilingual_learner
         data_type: boolean
         description: >-
-          True when the New Jersey state score file marks the student a current
-          multilingual learner. Current learners only; NJDOE's reporting group
-          also counts former learners exited within 4 years. Null on Florida
-          state rows and for every other source.
+          True when the New Jersey state score file reports the student as a
+          multilingual learner under NJDOE's definition: a current learner, or a
+          former learner exited within the last 4 years. Files that do not
+          report former learners (PARCC, NJGPA before 2026) count current
+          learners only. Null on Florida state rows and for every other source.
         config:
           meta:
             contains_pii: true
@@ -571,7 +572,7 @@ unit_tests:
               cast(null as string) as test_grade_range,
               cast(null as numeric) as scale_score,
               cast(null as bool) as is_proficient,
-              cast(null as bool) as lep_status,
+              cast(null as bool) as is_multilingual_learner,
               cast(null as bool) as is_504,
               cast(null as bool) as is_iep,
               cast(null as bool) as is_far_below,
