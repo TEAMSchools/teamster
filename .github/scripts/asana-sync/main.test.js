@@ -91,6 +91,7 @@ const pr = (number, extra = {}) => ({
 
 const issueTask = (number, extra = {}) => ({
   gid: `i${number}`,
+  assignee: { gid: "6657200933414" },
   name: `#${number} | t`,
   notes: `${repo}/issues/${number}\ncbini`,
   custom_fields: [
@@ -273,6 +274,21 @@ test("onClosed completes and moves every match to Ready", async () => {
   ]);
 });
 
+test("onClosed fills a blank assignee and due date from the close", async () => {
+  const asana = fakeAsana([issueTask(62, { assignee: null, due_on: null })]);
+  await go(
+    asana,
+    ctx("issues", "closed", {
+      issue: issue(62, { closed_at: "2026-12-10T03:22:07Z" }),
+    }),
+  );
+  assert.deepEqual(asana.calls[0], [
+    "update",
+    "i62",
+    { completed: true, assignee: "6657200933414", due_on: "2026-12-09" },
+  ]);
+});
+
 test("onClosed warns and passes when no task matches", async () => {
   const asana = fakeAsana();
   const core = await go(
@@ -281,6 +297,37 @@ test("onClosed warns and passes when no task matches", async () => {
   );
   assert.deepEqual(asana.calls, []);
   assert.match(core.warnings.join(), /#61/);
+});
+
+test("onReopened clears only a due date that matches the close, and fills nothing", async () => {
+  const asana = fakeAsana([
+    issueTask(71, {
+      assignee: null,
+      due_on: "2026-12-09",
+      completed: true,
+      completed_at: "2026-12-10T03:22:09Z",
+    }),
+    issueTask(71, {
+      gid: "kept",
+      assignee: null,
+      due_on: "2026-12-20",
+      completed: true,
+      completed_at: "2026-12-10T03:22:09Z",
+    }),
+  ]);
+  await go(
+    asana,
+    ctx("issues", "reopened", {
+      issue: issue(71, { closed_at: "2026-12-10T03:22:07Z" }),
+    }),
+  );
+  assert.deepEqual(
+    asana.calls.filter((c) => c[0] === "update"),
+    [
+      ["update", "i71", { completed: false, due_on: null }],
+      ["update", "kept", { completed: false }],
+    ],
+  );
 });
 
 test("onReopened marks incomplete and moves to Backlog", async () => {
@@ -299,6 +346,7 @@ const listed = [
     html_url: `${repo}/issues/80`,
     title: "fix: closed",
     state: "closed",
+    closed_at: "2026-12-16T15:00:00Z",
     user: { login: "cbini" },
     created_at: "2026-12-01T00:00:00Z",
   },
@@ -339,7 +387,7 @@ test("reconcile applies completions and creations when not a dry run", async () 
     { dryRun: false, now },
   );
   assert.deepEqual(asana.calls.slice(0, 2), [
-    ["update", "i80", { completed: true }],
+    ["update", "i80", { completed: true, due_on: "2026-12-16" }],
     ["section", C.SECTIONS.ready, "i80"],
   ]);
   const [[, data]] = creates(asana);
@@ -426,4 +474,27 @@ test("onClosed and onReopened skip dependabot and draft PRs", async () => {
   );
   assert.deepEqual(asana.calls, []);
   assert.deepEqual(core.warnings, []);
+});
+
+test("reconcile assigns an open task with no assignee", async () => {
+  const asana = fakeAsana([
+    {
+      gid: "t81",
+      name: "#81 | feat: new",
+      notes: `${repo}/pull/81\nOpened By: cbini`,
+      assignee: null,
+    },
+  ]);
+  const core = await go(
+    asana,
+    ctx("schedule", undefined, {}),
+    fakeGithub({ items: listed }),
+    fakeCore(),
+    { dryRun: false, now },
+  );
+  assert.deepEqual(
+    asana.calls.find((c) => c[1] === "t81"),
+    ["update", "t81", { assignee: "6657200933414" }],
+  );
+  assert.match(JSON.stringify(core.rows), /assign/);
 });
