@@ -9,7 +9,8 @@ with
             rs.section_enrollment_id,
             rs.section_enrollment_source_project,
 
-            sse.student_enrollment_key is null as is_section_unlinked,
+            sse.student_section_enrollment_key is not null
+            and sse.student_enrollment_key is null as is_section_unlinked,
         from {{ ref("int_assessments__resolved_section_enrollments") }} as rs
         left join
             {{ ref("dim_student_section_enrollments") }} as sse

@@ -354,16 +354,17 @@ The Tableau workbook is the `literacy_dashboard` exposure in
   section `int_assessments__resolved_section_enrollments` resolves: per window
   for Benchmark, the same section the assessment marts use, so a student reads
   under the same teacher on the dashboard and in Cube (Charlie's call as data
-  model owner, 2026-12-03; a Benchmark row whose resolved section has no school
-  enrollment is dropped, as in Cube, and one with no section stays); and per PM
-  round for PM, anchored on the round's latest probe date, else its last day
-  (Charlie's call, 2026-12-07). That section can be a later ELA section or, as a
-  last resort, homeroom; `scheduled` still means the student has a primary ELA
-  section. `course_name` is the course-subject crosswalk sheet's standard label,
-  and the Florida course codes live on that sheet, not in SQL. Miami's schedule
-  comes from Focus from AY2026 and from the frozen PowerSchool archive before
-  that. Do not swap the crosswalk join for a course-title search: ACCESS course
-  titles shorten Language Arts to `LA`, so `LIKE '%LANG%'` misses them.
+  model owner, 2026-12-03); and per PM round for PM, anchored on the round's
+  latest probe date, else its last day (Charlie's call, 2026-12-07). That
+  section can be a later ELA section or, as a last resort, homeroom; `scheduled`
+  still means the student has a primary ELA section. A Benchmark row whose
+  resolved section has no school enrollment is dropped, as Cube drops it; a row
+  with no resolved section stays, and the PM branch does not apply the rule.
+  `course_name` is the course-subject crosswalk sheet's standard label, and the
+  Florida course codes live on that sheet, not in SQL. Miami's schedule comes
+  from Focus from AY2026 and from the frozen PowerSchool archive before that. Do
+  not swap the crosswalk join for a course-title search: ACCESS course titles
+  shorten Language Arts to `LA`, so `LIKE '%LANG%'` misses them.
 - Worth knowing:
   - Filter every PM view on `model_type`. Both PM methods emit a row for the
     same student.
