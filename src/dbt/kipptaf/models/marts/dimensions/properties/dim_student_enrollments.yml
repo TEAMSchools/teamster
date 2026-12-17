@@ -315,7 +315,8 @@ unit_tests:
       marks the latest middle school stint only, and a stint with no rank gets
       FALSE for both. The last enrolled date passes through, null on a graduate
       placeholder and June 30 on a Focus stint still open. A stint with no
-      district of residence reads Unknown. has_enrolled_day passes through.
+      district of residence reads Unknown. has_enrolled_day is true only for a
+      stint whose school has a calendar for its year.
     model: dim_student_enrollments
     given:
       - input: ref('int_students__enrollment_stints')
@@ -336,18 +337,24 @@ unit_tests:
             2 as rn_undergrad,
             1 as rn_school_level,
             'D1' as districtcoderesident_stint,
-            true as has_enrolled_day,
             cast(null as bool) as is_504,
-            cast(null as bool) as is_tutoring,
             cast(null as bool) as is_self_contained,
-            cast(null as bool) as is_out_of_district
-          union all select 1001, 'kippnewark', 2026, date '2026-09-01', date '2027-06-14', 300, 12, null, null, null, 'HS', 1, 1, null, false, null, null, null, null
-          union all select 1001, 'kippnewark', 2027, cast(null as date), cast(null as date), 999999, 99, null, null, null, cast(null as string), null, 1, null, false, null, null, null, null
-          union all select 1002, 'kippnewark', 2025, date '2025-09-01', date '2026-06-29', 100, 6, null, null, null, 'MS', 2, 1, null, true, null, null, null, null
-          union all select 1002, 'kippnewark', 2026, date '2026-09-01', date '2027-06-29', 400, 5, null, null, null, 'ES', 1, 1, null, false, null, null, null, null
-          union all select 1003, 'kippnewark', 2025, date '2025-09-01', date '2026-06-29', 200, 7, null, null, null, cast(null as string), null, null, null, false, null, null, null, null
-          union all select 8400001, 'kippmiami', 2025, date '2025-08-11', date '2026-06-30', 500, 3, null, null, null, 'ES', 1, null, null, false, null, null, null, null
+            cast(null as bool) as is_out_of_district,
+            cast(null as int64) as studentid
+          union all select 1001, 'kippnewark', 2026, date '2026-09-01', date '2027-06-14', 300, 12, null, null, null, 'HS', 1, 1, null, null, null, null, null
+          union all select 1001, 'kippnewark', 2027, cast(null as date), cast(null as date), 999999, 99, null, null, null, cast(null as string), null, 1, null, null, null, null, null
+          union all select 1002, 'kippnewark', 2025, date '2025-09-01', date '2026-06-29', 100, 6, null, null, null, 'MS', 2, 1, null, null, null, null, null
+          union all select 1002, 'kippnewark', 2026, date '2026-09-01', date '2027-06-29', 400, 5, null, null, null, 'ES', 1, 1, null, null, null, null, null
+          union all select 1003, 'kippnewark', 2025, date '2025-09-01', date '2026-06-29', 200, 7, null, null, null, cast(null as string), null, null, null, null, null, null, null
+          union all select 8400001, 'kippmiami', 2025, date '2025-08-11', date '2026-06-30', 500, 3, null, null, null, 'ES', 1, null, null, null, null, null, null
       - input: ref('int_students__schools')
+        rows: []
+      - input: ref('int_students__school_year_rollup')
+        format: sql
+        rows: |
+          select 100 as schoolid, 'kippnewark' as _dbt_source_project, 2022 as academic_year, date '2022-09-01' as school_first_in_session_date, date '2023-06-29' as school_last_in_session_date
+          union all select 100 as schoolid, 'kippnewark' as _dbt_source_project, 2025 as academic_year, date '2025-09-01' as school_first_in_session_date, date '2026-06-29' as school_last_in_session_date
+      - input: ref('int_students__program_enrollments')
         rows: []
       - input: ref('int_students__enrollment_status_rollup')
         rows: []
@@ -409,7 +416,9 @@ unit_tests:
       out-of-district flags. A student number reused in another region keeps
       that region's flags, and 2 stints in 1 year keep their own. A null 504 or
       out-of-district flag reads FALSE; Miami's null self-contained flag stays
-      null. A graduate placeholder stint gets flags too.
+      null. Tutoring is true while today falls inside the student's latest
+      Tutoring program enrollment for the year, and FALSE for a stint with no
+      PowerSchool student id (Miami, a graduate placeholder).
     model: dim_student_enrollments
     given:
       - input: ref('int_students__enrollment_stints')
@@ -430,17 +439,29 @@ unit_tests:
             1 as rn_undergrad,
             1 as rn_school_level,
             cast(null as string) as districtcoderesident_stint,
-            false as has_enrolled_day,
             false as is_504,
-            true as is_tutoring,
             true as is_self_contained,
-            false as is_out_of_district
-          union all select 1001, 'kippmiami', 2026, date '2026-09-02', date '2027-06-14', 500, 5, null, null, null, 'ES', 1, 1, null, false, false, false, null, true
-          union all select 1002, 'kippnewark', 2026, date '2026-09-02', date '2027-01-09', 100, 6, null, null, null, 'MS', 2, 2, null, false, null, false, false, null
-          union all select 1002, 'kippnewark', 2026, date '2027-01-10', date '2027-06-14', 200, 6, null, null, null, 'MS', 1, 1, null, false, true, false, false, true
-          union all select 1003, 'kippnewark', 2027, cast(null as date), cast(null as date), 999999, 99, null, null, null, cast(null as string), null, null, null, false, null, null, null, null
+            false as is_out_of_district,
+            11 as studentid
+          union all select 1001, 'kippmiami', 2026, date '2026-09-02', date '2027-06-14', 500, 5, null, null, null, 'ES', 1, 1, null, false, null, true, null
+          union all select 1002, 'kippnewark', 2026, date '2026-09-02', date '2027-01-09', 100, 6, null, null, null, 'MS', 2, 2, null, null, false, null, null
+          union all select 1002, 'kippnewark', 2026, date '2027-01-10', date '2027-06-14', 200, 6, null, null, null, 'MS', 1, 1, null, true, false, true, null
+          union all select 1003, 'kippnewark', 2027, cast(null as date), cast(null as date), 999999, 99, null, null, null, cast(null as string), null, null, null, null, null, null, null
       - input: ref('int_students__schools')
         rows: []
+      - input: ref('int_students__school_year_rollup')
+        format: sql
+        rows: |
+          select 1 as schoolid, 'x' as _dbt_source_project, 1 as academic_year, date '2025-01-01' as school_first_in_session_date, date '2025-01-01' as school_last_in_session_date from unnest([1]) where false
+      - input: ref('int_students__program_enrollments')
+        rows:
+          - studentid: 11
+            academic_year: 2026
+            _dbt_source_project: kippnewark
+            specprog_name: Tutoring
+            rn_student_program_year_desc: 1
+            enter_date: 2000-01-01
+            exit_date: 2099-12-31
       - input: ref('int_students__enrollment_status_rollup')
         rows: []
     expect:
@@ -472,7 +493,7 @@ unit_tests:
         - academic_year: 2027
           grade_level: 99
           is_504: false
-          is_tutoring: null
+          is_tutoring: false
           is_self_contained: null
           is_out_of_district: false
 
@@ -502,14 +523,19 @@ unit_tests:
             1 as rn_undergrad,
             1 as rn_school_level,
             cast(null as string) as districtcoderesident_stint,
-            false as has_enrolled_day,
             false as is_504,
-            false as is_tutoring,
             false as is_self_contained,
-            false as is_out_of_district
-          union all select 1001, 'kippmiami', 2026, date '2026-09-02', date '2027-06-14', 500, 5, null, null, null, 'ES', 1, 1, null, false, false, false, null, false
-          union all select 1003, 'kippnewark', 2027, cast(null as date), cast(null as date), 999999, 99, null, null, null, cast(null as string), null, null, null, false, null, null, null, null
+            false as is_out_of_district,
+            cast(null as int64) as studentid
+          union all select 1001, 'kippmiami', 2026, date '2026-09-02', date '2027-06-14', 500, 5, null, null, null, 'ES', 1, 1, null, false, null, false, null
+          union all select 1003, 'kippnewark', 2027, cast(null as date), cast(null as date), 999999, 99, null, null, null, cast(null as string), null, null, null, null, null, null, null
       - input: ref('int_students__schools')
+        rows: []
+      - input: ref('int_students__school_year_rollup')
+        format: sql
+        rows: |
+          select 1 as schoolid, 'x' as _dbt_source_project, 1 as academic_year, date '2025-01-01' as school_first_in_session_date, date '2025-01-01' as school_last_in_session_date from unnest([1]) where false
+      - input: ref('int_students__program_enrollments')
         rows: []
       - input: ref('int_students__enrollment_status_rollup')
         rows:
