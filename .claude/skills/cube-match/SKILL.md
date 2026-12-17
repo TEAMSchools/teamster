@@ -105,6 +105,11 @@ with a local Cube started from the branch (the `cube-ops` skill shows how).
      uses under `member_fingerprints`, first with an empty value: the first
      `check` lists the formula to reconfirm and prints the fingerprint to copy
      in.
+   - Parameters: a workbook parameter that changes the number (a start or end
+     window) gets one sheet entry per value that matters, named for it ("Growth
+     by School (BOY to MOY)"), each with its own `sql` and `cube_query`,
+     `parameters` set to that value, and `worksheet` set to the Tableau
+     worksheet they share. Runs never vary parameters.
 4. Run `setup`. A sheet whose SQL does not reproduce an export needs its SQL
    fixed; that is a mapping problem, not a Cube finding.
 

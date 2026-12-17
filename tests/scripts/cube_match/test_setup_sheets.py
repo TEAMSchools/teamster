@@ -112,3 +112,20 @@ def test_one_sheets_error_never_stops_the_others():
     assert out[0].matched is False
     assert out[0].mismatches[0].startswith("not set up")
     assert out[1].matched is True
+
+
+def test_parameters_go_with_every_export():
+    sheet = _sheet("Growth (BOY to MOY)")
+    sheet.parameters = {"Select Start Window Parameter": "BOY"}
+    tbl = FakeTableau()
+    setup_sheets.setup(_dashboard([sheet]), tbl, FakeWarehouse(), seed=1)
+    assert all(f.get("Select Start Window Parameter") == "BOY" for _, f in tbl.exports)
+
+
+def test_parameter_entries_export_their_shared_worksheet():
+    a, b = _sheet("Growth (BOY to MOY)"), _sheet("Growth (MOY to EOY)")
+    a.worksheet = b.worksheet = "Growth by School"
+    tbl = FakeTableau()
+    setup_sheets.setup(_dashboard([a, b]), tbl, FakeWarehouse(), seed=1)
+    assert tbl.copies == [("wb", ["Growth by School"])]
+    assert {sheet for sheet, _ in tbl.exports} == {"Growth by School"}

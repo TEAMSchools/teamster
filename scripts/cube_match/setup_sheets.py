@@ -90,14 +90,18 @@ def setup(
 ) -> list[SheetSetup]:
     """Publish one copy, export each sheet, and check each sheet's SQL reproduces it."""
     live = [s for s in d.sheets if not s.skip]
-    copy = tbl.publish_copy(d.workbook, [s.name for s in live])
+    worksheets = list(dict.fromkeys(s.worksheet or s.name for s in live))
+    copy = tbl.publish_copy(d.workbook, worksheets)
     rng = random.Random(seed)
     out = []
     for sheet in live:
         result = SheetSetup(sheet.name)
         try:
             for filters in [{}, *_candidates(sheet, wh, rng, extra)]:
-                exported = _from_export(sheet, tbl.export(copy, sheet.name, filters))
+                sent = {**sheet.parameters, **filters}
+                exported = _from_export(
+                    sheet, tbl.export(copy, sheet.worksheet or sheet.name, sent)
+                )
                 where = dash_where(sheet, {k: [v] for k, v in filters.items()})
                 computed = _from_sql(sheet, wh.run(fill(sheet, where)).rows)
                 result.exports += 1

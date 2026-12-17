@@ -86,6 +86,12 @@ class Sheet:
         student_member: The Cube member holding the student.
         export_names: The Tableau export's column header for each key and for
             `value`, for setup's check of `sql` against the export.
+        worksheet: The Tableau worksheet, when it differs from `name` (several
+            parameter entries share one worksheet).
+        parameters: Workbook parameter values this entry is checked at. A
+            parameter that changes the number gets one sheet entry per value
+            ("Growth by School (BOY to MOY)"), each with its own SQL and Cube
+            query; runs never vary parameters.
         skip: Why the sheet is left out; set only on a skipped sheet.
     """
 
@@ -103,6 +109,8 @@ class Sheet:
     cube_rows_query: dict = field(default_factory=dict)
     student_member: str = ""
     export_names: dict[str, str] = field(default_factory=dict)
+    worksheet: str = ""
+    parameters: dict[str, str] = field(default_factory=dict)
     skip: str | None = None
 
     @classmethod
