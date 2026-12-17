@@ -73,10 +73,11 @@ Right after the deploy lands, launch a prod Dagster run of exactly the converted
 models with run tag `teamster/dbt_full_refresh: true`
 (`mcp__dagster-plus__launch_asset_run` `tags`). The tag adds `--full-refresh` to
 that run's `dbt build`, so select only the converted models: an incremental
-model in the selection is rebuilt from scratch. Do not run the full refresh from
-a Codespace. Its `codespaces@` identity lacks `bigquery.datasets.update`, so dbt
-creates the view and then fails at `grant_access_to`, leaving an unauthorized
-view that consumers read as Access Denied.
+model in the selection is rebuilt from scratch. Re-executing or retrying a
+tagged run keeps the tag and full-refreshes again. Do not run the full refresh
+from a Codespace. Its `codespaces@` identity lacks `bigquery.datasets.update`,
+so dbt creates the view and then fails at `grant_access_to`, leaving an
+unauthorized view that consumers read as Access Denied.
 
 ### Snapshot meta-column config changes need a manual DDL migration
 

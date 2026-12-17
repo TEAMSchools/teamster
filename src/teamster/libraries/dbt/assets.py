@@ -225,6 +225,10 @@ def build_dbt_assets(
         held_checks: list[AssetCheckResult] = []
 
         full_refresh_args = get_full_refresh_args(context.run.tags)
+        if full_refresh_args:
+            context.log.info(
+                msg=f"{FULL_REFRESH_TAG} is set: building with --full-refresh"
+            )
 
         # build models
         dbt_build = dbt_cli.cli(
