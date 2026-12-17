@@ -111,57 +111,21 @@ test("planReconcile completes closed items and creates recent missing ones", () 
 
 test("blankFields fills only an empty assignee and due date", () => {
   const item = { login: "cbini", closed_at: "2026-12-10T03:22:07Z" };
-  assert.deepEqual(blankFields({ assignee: null, due_on: null }, item, true), {
+  assert.deepEqual(blankFields({ assignee: null, due_on: null }, item), {
     assignee: "6657200933414",
     due_on: "2026-12-09",
   });
   assert.deepEqual(
-    blankFields({ assignee: { gid: "1" }, due_on: "2026-01-01" }, item, true),
+    blankFields({ assignee: { gid: "1" }, due_on: "2026-01-01" }, item),
     {},
   );
-  assert.deepEqual(blankFields({ assignee: null }, item, false), {
+  // An open item has no close date to use.
+  assert.deepEqual(blankFields({ assignee: null }, { login: "cbini" }), {
     assignee: "6657200933414",
   });
   assert.deepEqual(
-    blankFields({ assignee: null }, { login: "someone-else" }, true),
+    blankFields({ assignee: null }, { login: "someone-else" }),
     {},
-  );
-});
-
-test("planReconcile assigns open tasks that have no assignee", () => {
-  const now = new Date("2026-12-17T00:00:00Z");
-  const item = (number, extra) => ({
-    number,
-    html_url: `${repo}/issues/${number}`,
-    title: `t${number}`,
-    state: "open",
-    login: "cbini",
-    created_at: "2026-01-01T00:00:00Z",
-    is_pr: false,
-    draft: false,
-    ...extra,
-  });
-  const task = (n, extra) => ({
-    gid: `g${n}`,
-    name: `#${n} | t`,
-    notes: `${repo}/issues/${n}\ncbini`,
-    assignee: null,
-    ...extra,
-  });
-  const plan = planReconcile({
-    tasks: [task(20), task(21, { assignee: { gid: "1" } }), task(22), task(23)],
-    items: [
-      item(20),
-      item(21),
-      item(22, { login: "someone-else" }),
-      item(23, { state: "closed" }),
-    ],
-    now,
-    windowDays: 30,
-  });
-  assert.deepEqual(
-    plan.assign.map((t) => t.gid),
-    ["g20"],
   );
 });
 

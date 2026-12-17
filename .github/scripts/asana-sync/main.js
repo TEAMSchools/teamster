@@ -125,7 +125,7 @@ async function setState(ctx, item, completed, section, lookup) {
   });
   if (!tasks.length) core.warning(`No Asana task found for #${item.number}`);
   for (const t of tasks) {
-    const fill = completed ? L.blankFields(t, item, true) : L.reopenFields(t);
+    const fill = completed ? L.blankFields(t, item) : L.reopenFields(t);
     await asana.updateTask(t.gid, { completed, ...fill });
     await asana.addToSection(section, t.gid);
   }
@@ -185,11 +185,7 @@ async function reconcile(ctx) {
   const itemOf = (t) => byNumber.get(L.parseTaskNumber(t.name));
   const complete = plan.complete.map((t) => ({
     t,
-    fill: L.blankFields(t, itemOf(t), true),
-  }));
-  const assign = plan.assign.map((t) => ({
-    t,
-    fill: L.blankFields(t, itemOf(t), false),
+    fill: L.blankFields(t, itemOf(t)),
   }));
   const label = (verb, t, fill) =>
     [
@@ -208,7 +204,6 @@ async function reconcile(ctx) {
         { data: "Item", header: true },
       ],
       ...complete.map(({ t, fill }) => [label("complete", t, fill), t.name]),
-      ...assign.map(({ t, fill }) => [label("fill", t, fill), t.name]),
       ...plan.nest.map(({ task, parent }) => [
         `nest under #${L.parseTaskNumber(parent.name)}`,
         task.name,
@@ -222,7 +217,6 @@ async function reconcile(ctx) {
     await asana.updateTask(t.gid, { completed: true, ...fill });
     await asana.addToSection(C.SECTIONS.ready, t.gid);
   }
-  for (const { t, fill } of assign) await asana.updateTask(t.gid, fill);
   for (const item of create)
     await createInBacklog(asana, item, item.is_pr, core);
   // A nest Asana refuses must not stop the rest of the run.

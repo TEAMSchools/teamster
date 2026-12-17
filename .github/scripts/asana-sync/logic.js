@@ -33,12 +33,11 @@ const easternDate = (iso) =>
   new Date(iso).toLocaleDateString("en-CA", { timeZone: "America/New_York" });
 
 // Fills only what is blank, so a value a person set is never overwritten.
-function blankFields(task, item, withDue) {
+function blankFields(task, item) {
   const out = {};
   if (!task.assignee && USER_MAP[item.login])
     out.assignee = USER_MAP[item.login];
-  if (withDue && !task.due_on && item.closed_at)
-    out.due_on = easternDate(item.closed_at);
+  if (!task.due_on && item.closed_at) out.due_on = easternDate(item.closed_at);
   return out;
 }
 
@@ -70,15 +69,6 @@ function planReconcile({ tasks, items, parents = new Map(), now, windowDays }) {
       new Date(i.created_at).getTime() >= cutoff &&
       !tasked.has(i.number),
   );
-  const assign = tasks.filter((t) => {
-    const item = byNumber.get(parseTaskNumber(t.name));
-    return (
-      item &&
-      item.state === "open" &&
-      blankFields(t, item, false).assignee &&
-      isItemTask(t, item.number, item.html_url)
-    );
-  });
   // Only a task with no parent moves, so one placed by hand stays put.
   const issueTask = (n) => {
     const item = byNumber.get(n);
@@ -92,7 +82,7 @@ function planReconcile({ tasks, items, parents = new Map(), now, windowDays }) {
     if (task && parent && !task.parent && byNumber.get(child).state === "open")
       nest.push({ task, parent });
   }
-  return { complete, create, assign, nest };
+  return { complete, create, nest };
 }
 
 module.exports = {
