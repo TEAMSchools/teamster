@@ -716,3 +716,74 @@ unit_tests:
             benchmark_goal: 60.0,
             benchmark_goal_padded: 63.0,
           }
+
+  - name: unit_int_assessments__goals_college_rows
+    description: >-
+      KIPP Forward's goals become college rows. A by-grade goal keeps its grade,
+      an all-grades row has no grade, and a by-grade threshold with no grade is
+      dropped. A Benchmark metric carries its minimum score in benchmark_goal;
+      an Attempts metric carries none.
+    model: int_assessments__goals
+    given:
+      - input: ref("int_google_sheets__kippfwd__goals_unpivot")
+        format: sql
+        rows: |
+          select
+            2026 as academic_year,
+            'Official' as test_type,
+            '11' as grade_level,
+            'SAT' as expected_scope,
+            'Combined' as expected_subject_area,
+            'College-Ready' as expected_goal_subtype,
+            'Benchmark' as expected_goal_type,
+            1010 as expected_min_score,
+            0.3 as expected_metric_goal,
+            'By Grade' as goal_branch
+          union all
+          select
+            2026, 'Official', null, 'SAT', 'Combined', 'College-Ready',
+            'Benchmark', 1010, 0.25, 'All Grades'
+          union all
+          select
+            2026, 'Official', null, 'SAT', 'Math', 'College-Ready',
+            'Benchmark', 530, null, 'By Grade'
+          union all
+          select
+            2026, 'Practice', '11', 'SAT', 'Combined', '1 Attempt',
+            'Attempts', 1, 0.9, 'By Grade'
+      - input: ref("int_assessments__academic_goals")
+        rows: []
+      - input: ref("int_assessments__module_goal_rules")
+        rows: []
+      - input: ref("int_assessments__assessments_members")
+        rows: []
+      - input: ref("stg_google_sheets__dibels_bm_goals")
+        rows: []
+      - input: ref("int_google_sheets__dibels_bm_goals_region_rollup")
+        rows: []
+      - input: ref("stg_google_sheets__people__locations")
+        rows: []
+      - input: ref("stg_google_sheets__dibels_pm_goals")
+        rows: []
+      - input: ref("int_google_sheets__dibels_expected_assessments")
+        rows: []
+    expect:
+      rows:
+        - goal_scope: college
+          test_type: Official
+          grade_level: 11
+          goal_metric: College-Ready
+          organization_goal: 0.3
+          benchmark_goal: 1010
+        - goal_scope: college
+          test_type: Official
+          grade_level: null
+          goal_metric: College-Ready
+          organization_goal: 0.25
+          benchmark_goal: 1010
+        - goal_scope: college
+          test_type: Practice
+          grade_level: 11
+          goal_metric: 1 Attempt
+          organization_goal: 0.9
+          benchmark_goal: null
