@@ -81,6 +81,8 @@ spec:
             - name: host-key
               mountPath: /etc/sshpiper-host-key
               readOnly: true
+            - name: tmp
+              mountPath: /tmp
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
@@ -105,10 +107,13 @@ spec:
         - name: host-key
           secret:
             secretName: op-claude-renlearn-sftp
-            defaultMode: 256 # octal 0400
+            defaultMode: 288 # octal 0440
             items:
               - key: host_key
                 path: host_key
+        - name: tmp
+          emptyDir:
+            medium: Memory
 ---
 apiVersion: v1
 kind: Service

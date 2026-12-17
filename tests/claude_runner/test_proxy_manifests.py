@@ -489,7 +489,8 @@ def test_sshpiper_uses_a_fixed_read_only_host_key(deployments):
     (vol,) = [v for v in spec["volumes"] if v["name"] == mount["name"]]
     assert vol["secret"]["secretName"] == "op-claude-renlearn-sftp"
     assert vol["secret"]["items"] == [{"key": "host_key", "path": "host_key"}]
-    assert vol["secret"]["defaultMode"] == 0o400
+    # Secret files are root-owned with group fsGroup; uid 1000 reads via the group bit
+    assert vol["secret"]["defaultMode"] == 0o440
 
 
 def test_sshpiper_cannot_tunnel_through_the_vendor_server(deployments):
