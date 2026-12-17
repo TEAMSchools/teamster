@@ -50,7 +50,7 @@ const reopenFields = (task) =>
     ? { due_on: null }
     : {};
 
-function planReconcile({ tasks, items, now, windowDays }) {
+function planReconcile({ tasks, items, parents = new Map(), now, windowDays }) {
   const byNumber = new Map(items.map((i) => [i.number, i]));
   const complete = tasks.filter((t) => {
     const item = byNumber.get(parseTaskNumber(t.name));
@@ -79,7 +79,20 @@ function planReconcile({ tasks, items, now, windowDays }) {
       isItemTask(t, item.number, item.html_url)
     );
   });
-  return { complete, create, assign };
+  // Only a task with no parent moves, so one placed by hand stays put.
+  const issueTask = (n) => {
+    const item = byNumber.get(n);
+    if (!item || item.is_pr) return undefined;
+    return tasks.find((t) => isItemTask(t, n, item.html_url));
+  };
+  const nest = [];
+  for (const [child, p] of parents) {
+    const task = issueTask(child);
+    const parent = issueTask(p);
+    if (task && parent && !task.parent && byNumber.get(child).state === "open")
+      nest.push({ task, parent });
+  }
+  return { complete, create, assign, nest };
 }
 
 module.exports = {

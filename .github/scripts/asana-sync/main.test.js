@@ -49,20 +49,44 @@ function fakeCore() {
   };
 }
 
-function fakeGithub({ closing = [], items = [] } = {}) {
+function fakeGithub({
+  closing = [],
+  items = [],
+  parent = null,
+  subIssues = [],
+} = {}) {
+  const ref = (number) => ({
+    number,
+    repository: { nameWithOwner: "TEAMSchools/teamster" },
+  });
   return {
-    graphql: async () => ({
-      repository: {
-        pullRequest: {
-          closingIssuesReferences: {
-            nodes: closing.map((number) => ({
-              number,
-              repository: { nameWithOwner: "TEAMSchools/teamster" },
-            })),
-          },
-        },
-      },
-    }),
+    graphql: async (query) =>
+      query.includes("issues(")
+        ? {
+            repository: {
+              issues: {
+                pageInfo: { hasNextPage: false, endCursor: null },
+                nodes: subIssues.map(([number, p]) => ({
+                  number,
+                  parent: ref(p),
+                })),
+              },
+            },
+          }
+        : query.includes("parent")
+          ? { repository: { issue: { parent: parent && ref(parent) } } }
+          : {
+              repository: {
+                pullRequest: {
+                  closingIssuesReferences: {
+                    nodes: closing.map((number) => ({
+                      number,
+                      repository: { nameWithOwner: "TEAMSchools/teamster" },
+                    })),
+                  },
+                },
+              },
+            },
     paginate: async () => items,
     rest: { issues: { listForRepo: () => {} } },
   };
@@ -497,4 +521,70 @@ test("reconcile assigns an open task with no assignee", async () => {
     ["update", "t81", { assignee: "6657200933414" }],
   );
   assert.match(JSON.stringify(core.rows), /assign/);
+});
+
+test("onOpened nests a sub-issue under its parent issue's task", async () => {
+  const asana = fakeAsana([issueTask(90)]);
+  await go(
+    asana,
+    ctx("issues", "opened", { issue: issue(91) }),
+    fakeGithub({ parent: 90 }),
+  );
+  assert.deepEqual(
+    asana.calls.filter((c) => c[0] === "parent"),
+    [["parent", "100", "i90"]],
+  );
+  assert.equal(
+    asana.calls.some(
+      (c) => c[0] === "section" && c[1] === C.SECTIONS.inProgress,
+    ),
+    false,
+  );
+});
+
+test("reconcile nests open sub-issue tasks under their parent's task", async () => {
+  const items = [
+    {
+      number: 92,
+      html_url: `${repo}/issues/92`,
+      title: "p",
+      state: "open",
+      user: { login: "cbini" },
+      created_at: "2026-01-01T00:00:00Z",
+    },
+    {
+      number: 93,
+      html_url: `${repo}/issues/93`,
+      title: "c",
+      state: "open",
+      user: { login: "cbini" },
+      created_at: "2026-01-01T00:00:00Z",
+    },
+  ];
+  const seed = () => [
+    issueTask(92, { parent: null }),
+    issueTask(93, { parent: null }),
+  ];
+  const dry = fakeAsana(seed());
+  const core = await go(
+    dry,
+    ctx("workflow_dispatch", undefined, {}),
+    fakeGithub({ items, subIssues: [[93, 92]] }),
+    fakeCore(),
+    { dryRun: true, now },
+  );
+  assert.deepEqual(dry.calls, []);
+  assert.match(JSON.stringify(core.rows), /nest under #92/);
+  const live = fakeAsana(seed());
+  await go(
+    live,
+    ctx("schedule", undefined, {}),
+    fakeGithub({ items, subIssues: [[93, 92]] }),
+    fakeCore(),
+    { dryRun: false, now },
+  );
+  assert.deepEqual(
+    live.calls.filter((c) => c[0] === "parent"),
+    [["parent", "i93", "i92"]],
+  );
 });

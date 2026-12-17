@@ -5,16 +5,18 @@ named `#NNNN | title` (NNNN = GitHub issue or PR number) — parse to map Asana 
 GitHub. The Type custom field tags each task `Issue`, `Pull Request`, or
 `Ad Hoc`. The `asana-sync` workflow creates each `#NNNN |` task in TEAMster
 Backlog, nests a PR task under the task of the issue it closes or `Refs` and
-moves that issue's task to In progress, and completes a task and moves it to
-Ready when its item closes. Completing fills a blank due date with the Eastern
-close date and a blank assignee with the opener; it never overwrites a set
-value. Reopening clears the due date only when it equals the completion date. A
-weekly run completes tasks whose item closed, fills blank assignees on open
-tasks, and creates missing ones; GitHub state wins, so reopen the GitHub item,
-not the task. A task moved by hand keeps its parent. cube-builder's _Sweep_
-places Cube build tasks. The workflow matches a task by its `#NNNN |` prefix and
-the item's URL in its notes: keep both on `Issue` and `Pull Request` tasks, and
-drop the prefix only on `Ad Hoc` tasks.
+moves that issue's task to In progress, nests a GitHub sub-issue's task under
+its parent issue's task, and completes a task and moves it to Ready when its
+item closes. Completing fills a blank due date with the Eastern close date and a
+blank assignee with the opener; it never overwrites a set value. Reopening
+clears the due date only when it equals the completion date. A weekly run
+completes tasks whose item closed, fills blank assignees on open tasks, nests
+unparented open sub-issue tasks (Actions cannot trigger on a sub-issue link, so
+a link added after opening waits for this run), and creates missing ones; GitHub
+state wins, so reopen the GitHub item, not the task. A task moved by hand keeps
+its parent. cube-builder's _Sweep_ places Cube build tasks. The workflow matches
+a task by its `#NNNN |` prefix and the item's URL in its notes: keep both on
+`Issue` and `Pull Request` tasks, and drop the prefix only on `Ad Hoc` tasks.
 
 Issue task notes carry only the issue link and author. Before judging whether a
 task can proceed, read the GitHub issue's comments and the task's `Approval:` or
