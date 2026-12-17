@@ -33,12 +33,11 @@ const easternDate = (iso) =>
   new Date(iso).toLocaleDateString("en-CA", { timeZone: "America/New_York" });
 
 // Fills only what is blank, so a value a person set is never overwritten.
-function blankFields(task, item, withDue) {
+function blankFields(task, item) {
   const out = {};
   if (!task.assignee && USER_MAP[item.login])
     out.assignee = USER_MAP[item.login];
-  if (withDue && !task.due_on && item.closed_at)
-    out.due_on = easternDate(item.closed_at);
+  if (!task.due_on && item.closed_at) out.due_on = easternDate(item.closed_at);
   return out;
 }
 

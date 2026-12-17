@@ -111,19 +111,20 @@ test("planReconcile completes closed items and creates recent missing ones", () 
 
 test("blankFields fills only an empty assignee and due date", () => {
   const item = { login: "cbini", closed_at: "2026-12-10T03:22:07Z" };
-  assert.deepEqual(blankFields({ assignee: null, due_on: null }, item, true), {
+  assert.deepEqual(blankFields({ assignee: null, due_on: null }, item), {
     assignee: "6657200933414",
     due_on: "2026-12-09",
   });
   assert.deepEqual(
-    blankFields({ assignee: { gid: "1" }, due_on: "2026-01-01" }, item, true),
+    blankFields({ assignee: { gid: "1" }, due_on: "2026-01-01" }, item),
     {},
   );
-  assert.deepEqual(blankFields({ assignee: null }, item, false), {
+  // An open item has no close date to use.
+  assert.deepEqual(blankFields({ assignee: null }, { login: "cbini" }), {
     assignee: "6657200933414",
   });
   assert.deepEqual(
-    blankFields({ assignee: null }, { login: "someone-else" }, true),
+    blankFields({ assignee: null }, { login: "someone-else" }),
     {},
   );
 });

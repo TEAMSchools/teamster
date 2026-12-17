@@ -516,6 +516,7 @@ test("reconcile leaves an open task's blank assignee alone", async () => {
     fakeCore(),
     { dryRun: false, now },
   );
+  assert.equal(listed.find((i) => i.number === 81).state, "open");
   // A person clears an assignee to put a task back on the shared backlog.
   assert.equal(
     asana.calls.some((c) => c[1] === "t81"),

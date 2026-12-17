@@ -125,7 +125,7 @@ async function setState(ctx, item, completed, section, lookup) {
   });
   if (!tasks.length) core.warning(`No Asana task found for #${item.number}`);
   for (const t of tasks) {
-    const fill = completed ? L.blankFields(t, item, true) : L.reopenFields(t);
+    const fill = completed ? L.blankFields(t, item) : L.reopenFields(t);
     await asana.updateTask(t.gid, { completed, ...fill });
     await asana.addToSection(section, t.gid);
   }
@@ -185,7 +185,7 @@ async function reconcile(ctx) {
   const itemOf = (t) => byNumber.get(L.parseTaskNumber(t.name));
   const complete = plan.complete.map((t) => ({
     t,
-    fill: L.blankFields(t, itemOf(t), true),
+    fill: L.blankFields(t, itemOf(t)),
   }));
   const label = (verb, t, fill) =>
     [
