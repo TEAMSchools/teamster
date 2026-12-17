@@ -63,14 +63,21 @@ SQL. When flipping views to cron tables:
 
 ### Table→view materialization conversion needs a drop
 
-dbt-bigquery's view materialization drops a pre-existing table at the same path
-only under `--full-refresh`; otherwise it raises `relation_wrong_type`
-(`bigquery__handle_existing_table`). Dagster's dbt runs never pass
-`--full-refresh`, so until someone does, the model keeps serving the old table
-and every triggered rebuild fails. A properties-yml-only flip also never fires a
-rebuild on its own (see above), so a flipped union view sits frozen at merge-day
-data. Run `uv run dbt build --select <models> --full-refresh` right after the
-deploy lands.
+dbt drops a pre-existing table at a view's path only under `--full-refresh`;
+otherwise it raises `relation_wrong_type`. Automation runs never pass it, so
+until someone does, the model keeps serving the old table and every triggered
+rebuild fails. A properties-yml-only flip also never fires a rebuild on its own
+(see above), so a flipped union view sits frozen at merge-day data.
+
+Right after the deploy lands, launch a prod Dagster run of exactly the converted
+models with run tag `teamster/dbt_full_refresh: true`
+(`mcp__dagster-plus__launch_asset_run` `tags`). The tag adds `--full-refresh` to
+that run's `dbt build`, so select only the converted models: an incremental
+model in the selection is rebuilt from scratch. Re-executing or retrying a
+tagged run keeps the tag and full-refreshes again. Do not run the full refresh
+from a Codespace. Its `codespaces@` identity lacks `bigquery.datasets.update`,
+so dbt creates the view and then fails at `grant_access_to`, leaving an
+unauthorized view that consumers read as Access Denied.
 
 ### Snapshot meta-column config changes need a manual DDL migration
 
