@@ -96,6 +96,25 @@ b64_blob=$(printf 'The quick brown fox jumps over the lazy dog 0123456789 %.0s' 
 check_output "mixed-case base64 blob over threshold" deny "blob ${b64_blob}"
 check_output "120 lowercase-only run is not a blob" clean "$(printf 'g%.0s' {1..120})"
 check_output "120 uppercase-only run is not a blob" clean "$(printf 'G%.0s' {1..120})"
+# The heuristic replaces only the flagged run, so siblings survive. Named
+# patterns, and a run found only after decoding, still redact every string.
+pem_body=$(printf 'fake DER 0123456789 abcdefghij KLMNOPQRST %.0s' {1..12} | base64 -w64)
+ca_b64=$(printf -- '-----BEGIN CERTIFICATE-----\n%s\n-----END CERTIFICATE-----\n' "${pem_body}" | base64 -w0)
+key_b64=$(printf -- '-----BEGIN PRIV''ATE KEY''-----\n%s\n' "${pem_body}" | base64 -w0)
+decode_only=$(printf 'inner %s' "${str_120}" | base64 -w0)
+gke_out() { jq -n --arg c "$1" '{tool_name: "mcp__gke__get_cluster", tool_response: [{type: "text", text: ({endpoint: "34.0.0.1", currentMasterVersion: "1.33.5-gke.1000000", masterAuth: {clusterCaCertificate: $c}} | tojson)}]}'; }
+gke_ca=$(gke_out "${ca_b64}")
+gke_key=$(gke_out "${key_b64}")
+gke_decode=$(gke_out "${decode_only}")
+bash_blob=$(jq -n --arg c "endpoint 34.0.0.1 blob ${b64_blob}" '{tool_name: "Bash", tool_response: {stdout: $c, stderr: ""}}')
+expect_redacted_sibling "GKE cluster CA cert: only the cert is replaced" \
+	"${gke_ca}" "${ca_b64}" "1.33.5-gke.1000000" kept
+expect_redacted_sibling "Bash stdout blob: surrounding text kept" \
+	"${bash_blob}" "${b64_blob}" "endpoint 34.0.0.1" kept
+expect_redacted_sibling "base64 private key in GKE output: whole result redacted" \
+	"${gke_key}" "${key_b64}" "1.33.5-gke.1000000" gone
+expect_redacted_sibling "run found only after decoding: whole result redacted" \
+	"${gke_decode}" "${decode_only}" "1.33.5-gke.1000000" gone
 # The Dagster cursor and partition-path exemptions (test_fp_corpus.sh) are
 # shape-bound: base64 JSON that is not exactly a cursor, a cursor with an extra
 # key or an over-long value, a cursor glued to a blob, and an over-long partition
