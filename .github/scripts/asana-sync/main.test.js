@@ -120,12 +120,16 @@ test("onOpened creates an issue task in Backlog with both Type fields", async ()
     name: "#7 | feat(x): issue 7",
     notes: `${repo}/issues/7\nOpened By: cbini`,
     assignee: C.USER_MAP.cbini,
-    memberships: [{ project: C.PROJECT, section: C.SECTIONS.backlog }],
+    projects: [C.PROJECT],
     custom_fields: {
       [C.TYPE_FIELD]: C.TYPE_OPTIONS.issue,
       [C.COMMIT_FIELD]: C.COMMIT_OPTIONS.feat,
     },
   });
+  assert.deepEqual(
+    asana.calls.filter((c) => c[0] === "section"),
+    [["section", C.SECTIONS.backlog, asana.tasks[0].gid]],
+  );
 });
 
 test("onOpened skips when the item already has a task", async () => {
@@ -178,6 +182,7 @@ test("onOpened nests a PR under its closing issue and moves it to In progress", 
   assert.deepEqual(
     asana.calls.filter((c) => c[0] !== "create"),
     [
+      ["section", C.SECTIONS.backlog, created.gid],
       ["parent", created.gid, "i20"],
       ["section", C.SECTIONS.inProgress, "i20"],
     ],
@@ -246,7 +251,9 @@ test("onOpened does not move a completed parent", async () => {
   );
   assert.ok(asana.calls.some((c) => c[0] === "parent"));
   assert.equal(
-    asana.calls.some((c) => c[0] === "section"),
+    asana.calls.some(
+      (c) => c[0] === "section" && c[1] === C.SECTIONS.inProgress,
+    ),
     false,
   );
 });

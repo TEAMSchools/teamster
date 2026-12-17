@@ -21,13 +21,20 @@ function taskData(item, isPr, core) {
     core.warning(
       `No Asana user for GitHub login ${item.login}; task left unassigned`,
     );
-  data.memberships = [{ project: C.PROJECT, section: C.SECTIONS.backlog }];
+  // Asana will not create from memberships alone; the section is set after.
+  data.projects = [C.PROJECT];
   data.custom_fields = {
     [C.TYPE_FIELD]: isPr ? C.TYPE_OPTIONS.pr : C.TYPE_OPTIONS.issue,
   };
   const commit = L.commitTypeOption(item.title);
   if (commit) data.custom_fields[C.COMMIT_FIELD] = commit;
   return data;
+}
+
+async function createInBacklog(asana, item, isPr, core) {
+  const task = await asana.createTask(taskData(item, isPr, core));
+  await asana.addToSection(C.SECTIONS.backlog, task.gid);
+  return task;
 }
 
 const typeOf = (task) =>
@@ -71,7 +78,7 @@ async function onOpened(ctx, item, isPr) {
     core.info(`#${item.number} already has a task; skipping`);
     return;
   }
-  const task = await asana.createTask(taskData(item, isPr, core));
+  const task = await createInBacklog(asana, item, isPr, core);
   if (isPr) await nestUnderIssue(ctx, item, task.gid);
 }
 
@@ -142,7 +149,7 @@ async function reconcile(ctx) {
     await asana.addToSection(C.SECTIONS.ready, t.gid);
   }
   for (const item of create)
-    await asana.createTask(taskData(item, item.is_pr, core));
+    await createInBacklog(asana, item, item.is_pr, core);
 }
 
 module.exports = async function run({
