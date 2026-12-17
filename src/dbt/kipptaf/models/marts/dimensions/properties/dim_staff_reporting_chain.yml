@@ -20,12 +20,6 @@ models:
       staff.
     config:
       materialized: table
-      # WITH RECURSIVE is incompatible with the contract-validation subquery
-      # wrapper; orphan detection is preserved via the relationships tests below.
-      # The CTAS wrapper is fine with recursion — int_illuminate__root_standards
-      # is WITH RECURSIVE plus materialized: table in prod.
-      contract:
-        enforced: false
       meta:
         dagster:
           # 5x/day, matching the assessment marts. cube.js queries this mart
@@ -39,6 +33,12 @@ models:
             combination_of_columns:
               - manager_staff_key
               - reportee_staff_key
+      # depth 20 means a chain reached the walk's cap (max_depth in the SQL) and
+      # may be cut short; loops are caught by
+      # dim_staff_reporting_chain__no_reporting_loop
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: depth < 20
     columns:
       - name: manager_staff_key
         data_type: string
@@ -71,6 +71,60 @@ models:
         description: >-
           Minimum number of hops from manager to reportee through the reporting
           tree — 0 for the self-pair, 1 for a direct report, increasing with
-          organizational distance.
+          organizational distance. The walk stops at 20, so a chain deeper than
+          20 levels is cut off there.
         data_tests:
           - not_null
+
+unit_tests:
+  - name: test_dim_staff_reporting_chain_walk
+    description:
+      C reports to B, who reports to A, so A sits 2 levels above C. D has 2
+      current managers, X and Y, and keeps only X. E is not a current staff
+      member, so E's link to A is dropped. Every staff member on a kept link
+      gets a depth 0 row for themselves.
+    model: dim_staff_reporting_chain
+    given:
+      - input: ref('dim_staff_reporting_periods')
+        rows:
+          - staff_key: c
+            manager_staff_key: b
+            effective_start_date: 2000-01-01
+            effective_end_date: 9999-12-31
+          - staff_key: b
+            manager_staff_key: a
+            effective_start_date: 2000-01-01
+            effective_end_date: 9999-12-31
+          - staff_key: d
+            manager_staff_key: x
+            effective_start_date: 2000-01-01
+            effective_end_date: 9999-12-31
+          - staff_key: d
+            manager_staff_key: y
+            effective_start_date: 2000-01-01
+            effective_end_date: 9999-12-31
+          - staff_key: e
+            manager_staff_key: a
+            effective_start_date: 2000-01-01
+            effective_end_date: 9999-12-31
+      - input: ref('dim_staff_work_assignments')
+        rows:
+          - staff_key: b
+            is_current: true
+          - staff_key: c
+            is_current: true
+          - staff_key: d
+            is_current: true
+          - staff_key: e
+            is_current: false
+    expect:
+      rows:
+        - { manager_staff_key: a, reportee_staff_key: a, depth: 0 }
+        - { manager_staff_key: b, reportee_staff_key: b, depth: 0 }
+        - { manager_staff_key: c, reportee_staff_key: c, depth: 0 }
+        - { manager_staff_key: d, reportee_staff_key: d, depth: 0 }
+        - { manager_staff_key: x, reportee_staff_key: x, depth: 0 }
+        - { manager_staff_key: b, reportee_staff_key: c, depth: 1 }
+        - { manager_staff_key: a, reportee_staff_key: b, depth: 1 }
+        - { manager_staff_key: x, reportee_staff_key: d, depth: 1 }
+        - { manager_staff_key: a, reportee_staff_key: c, depth: 2 }
