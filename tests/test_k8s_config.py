@@ -329,3 +329,40 @@ def test_agent_stays_on_scale_out_amd64():
         "cloud.google.com/compute-class": "Scale-Out",
         "kubernetes.io/arch": "amd64",
     }
+
+
+def _secret_names(node: Any) -> set[str]:
+    """Return every Secret name a k8s config references, at any depth."""
+    names: set[str] = set()
+    if isinstance(node, dict):
+        for key, value in node.items():
+            if key in ("secretKeyRef", "secretRef") and isinstance(value, dict):
+                names.add(value["name"])
+            elif key == "secret" and isinstance(value, dict) and "secretName" in value:
+                names.add(value["secretName"])
+            else:
+                names |= _secret_names(value)
+    elif isinstance(node, list):
+        for item in node:
+            names |= _secret_names(item)
+    return names
+
+
+def test_every_1password_secret_prod_reads_has_a_manifest():
+    """A Secret made outside the repo drifts from it unseen."""
+    items_path = REPO_ROOT / ".k8s/1password/items.yaml"
+    items = {
+        d["metadata"]["name"]
+        for d in yaml.safe_load_all(items_path.read_text())
+        if d and d.get("kind") == "OnePasswordItem"
+    }
+    read: set[str] = set()
+    for location in CODE_LOCATIONS:
+        path = REPO_ROOT / f"src/teamster/code_locations/{location}/dagster-cloud.yaml"
+        read |= _secret_names(yaml.safe_load(path.read_text()))
+    read |= _secret_names(_helm_values())
+
+    assert read, "found no Secret references; _secret_names is broken"
+    # operator-synced Secrets share the OnePasswordItem name prefix
+    prefix = "o" + "p-"
+    assert sorted(n for n in read if n.startswith(prefix) and n not in items) == []
