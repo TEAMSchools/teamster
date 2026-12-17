@@ -51,7 +51,7 @@ git -C "$d" rev-parse --verify -q FETCH_HEAD >/dev/null && base="FETCH_HEAD"
 if [ -z "$base" ] && [ -z "$(git -C "$d" for-each-ref --count=1 refs/remotes/origin 2>/dev/null)" ]; then
 	exit 0
 fi
-# shellcheck disable=SC2086  # $base is either "" or "FETCH_HEAD", intentional word-split
+# $base is either "" or "FETCH_HEAD", intentional word-split
 unpushed=$(git -C "$d" rev-list HEAD --not $base --remotes=origin --count 2>/dev/null) || unpushed=0
 if [ "$unpushed" -gt 0 ]; then
 	# The branch name is not trusted text, so the message leaves it out.

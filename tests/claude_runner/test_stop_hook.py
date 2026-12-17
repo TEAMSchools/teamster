@@ -76,6 +76,30 @@ def test_not_a_repo_stays_silent(tmp_path):
     assert nudge(tmp_path) == {}
 
 
+def test_claude_dir_is_not_work(repo):
+    # the runner writes per-session state under the checkout's .claude/
+    (repo / ".claude").mkdir()
+    (repo / ".claude" / "state.json").write_text("{}\n")
+    assert nudge(repo) == {}
+
+
+def test_unpushed_commit_on_detached_head_is_nudged(repo):
+    (repo / "b.txt").write_text("b\n")
+    git(repo, "add", "b.txt")
+    git(repo, "commit", "-m", "second")
+    git(repo, "checkout", "--detach")
+    assert "detached HEAD" in nudge(repo)["reason"]
+
+
+def test_never_fetched_checkout_stays_silent(tmp_path):
+    git(tmp_path, "init", "-b", "main")
+    git(tmp_path, "remote", "add", "origin", "https://example.invalid/r.git")
+    (tmp_path / "a.txt").write_text("a\n")
+    git(tmp_path, "add", "a.txt")
+    git(tmp_path, "commit", "-m", "first")
+    assert nudge(tmp_path) == {}
+
+
 def test_settings_run_the_hook_on_stop():
     (entry,) = json.loads(SETTINGS.read_text())["hooks"]["Stop"]
     (hook,) = entry["hooks"]
