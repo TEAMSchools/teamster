@@ -517,7 +517,9 @@ unit_tests:
       label beats the lower unlabeled group. Student 2 fires only group 1 and
       falls back to Off-Track. Student 3 fires all three and takes group 3, the
       lowest labeled group. Student 4 fires nothing (On-Track). Student 5 is in
-      a region with no rules (NULL).
+      a region with no rules (NULL). Group 5 is labeled and has 2 conditions
+      (ADA under 0.9 AND 5+ core failures). Student 6 meets only the first, so
+      the group does not fire and no label shows (On-Track).
     model: int_students__promotional_status
     given:
       - input: ref('int_students__promotional_status_metrics')
@@ -560,6 +562,10 @@ unit_tests:
           select 5, 2025, 'Q1', true, 'Miami', 5, 0.50, 0.0, 0.0, 0.0,
             0, 0, null, null, null, null, null, 3, 3, null, null,
             null, null, null, null, null
+          union all
+          select 6, 2025, 'Q1', true, 'Newark', 5, 0.85, 0.0, 0.0, 0.0,
+            0, 0, null, null, null, null, null, 1, 1, null, null,
+            null, null, null, null, null
       - input: ref('int_students__promotional_status_metrics_unpivot')
         format: sql
         rows: |
@@ -584,6 +590,10 @@ unit_tests:
           select 5, 2025, 'Q1', 'Miami', 5, 'n_failing_core', 3.0
           union all
           select 5, 2025, 'Q1', 'Miami', 5, 'ada_term_running', 0.50
+          union all
+          select 6, 2025, 'Q1', 'Newark', 5, 'n_failing_core', 1.0
+          union all
+          select 6, 2025, 'Q1', 'Newark', 5, 'ada_term_running', 0.85
       - input: ref('stg_google_sheets__reporting__promo_status_policies')
         format: sql
         rows: |
@@ -601,6 +611,14 @@ unit_tests:
           select 2025, 'Newark', 5, 8, 'All', 'overall', 4,
             'n_failing_core', 'greater_than_or_equal', 3.0, 'not_met',
             'Other Label'
+          union all
+          select 2025, 'Newark', 5, 8, 'All', 'overall', 5,
+            'ada_term_running', 'less_than', 0.9, 'not_met',
+            'Automatic Retention'
+          union all
+          select 2025, 'Newark', 5, 8, 'All', 'overall', 5,
+            'n_failing_core', 'greater_than_or_equal', 5.0, 'not_met',
+            'Automatic Retention'
     expect:
       rows:
         - {
@@ -627,4 +645,9 @@ unit_tests:
             student_number: 5,
             overall_status: null,
             overall_status_detail: null,
+          }
+        - {
+            student_number: 6,
+            overall_status: On-Track,
+            overall_status_detail: On-Track,
           }

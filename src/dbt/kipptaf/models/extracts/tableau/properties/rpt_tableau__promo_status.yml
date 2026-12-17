@@ -47,8 +47,8 @@ models:
       - name: school_level
         data_type: string
         description:
-          ES, MS or HS for an in-district enrollment, or `OD` when
-          `is_out_of_district` is true, matching `reporting_schoolid`.
+          ES, MS or HS for an in-district enrollment, or OD for an
+          out-of-district enrollment.
       - name: school_abbreviation
         data_type: string
         description: Abbreviation of the student's school.
