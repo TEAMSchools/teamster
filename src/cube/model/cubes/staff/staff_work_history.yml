@@ -21,10 +21,16 @@ cubes:
       # offset and matches dates one day off under any non-UTC timezone
       # (#4298). Both effective_* columns are DATE, so this compares
       # DATE BETWEEN DATE AND DATE with no cast.
+      # An open period ends 9999-12-31 and dim_dates runs that far, so an
+      # unbounded range join compares every period with millions of days and
+      # fails with billingTierLimitExceeded. The bound reads dates alone, so
+      # BigQuery filters dim_dates before the join. It sits 2 years out, not at
+      # today, so future-dated hires and next-year queries still resolve.
       - name: dates
         sql: >
           {dates.date_key} BETWEEN {CUBE}.effective_start_date AND
-          {CUBE}.effective_end_date
+          {CUBE}.effective_end_date AND {dates.date_key} <=
+          DATE_ADD(CURRENT_DATE('America/New_York'), INTERVAL 2 YEAR)
         relationship: one_to_many
 
       - name: staff
