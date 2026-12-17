@@ -4,9 +4,26 @@ models:
       **Excludes Miami by design.** KIPP Forward tracks alumni through college,
       and Miami has no graduating class yet, so it has no alumni to track.
       Ratified on #4996.
+    config:
+      meta:
+        standard_exempt:
+          A5:
+            rn_ccr_section:
+              reason: >-
+                Picks 1 College and Career section per student and year,
+                preferring College and Career III, a KIPP Forward reporting rule
+                for students enrolled in both CC III and CC IV.
+              sha: 9c903fd569b0
     columns:
       - name: student_number
         data_type: int64
+        data_tests:
+          - not_null:
+              config:
+                severity: error
+          - unique:
+              config:
+                severity: error
       - name: student_name
         data_type: string
       - name: school
@@ -21,8 +38,17 @@ models:
         data_type: string
       - name: ccr_teacher
         data_type: string
+        description:
+          Teacher of the student's College and Career section in the academic
+          year of their most recent enrollment. When the student is in more than
+          1 College and Career course, the College and Career III section is
+          shown. Null when the student has no active College and Career section
+          that year.
       - name: ccr_period
         data_type: string
+        description:
+          Period (external expression) of the same College and Career section as
+          ccr_teacher.
       - name: counselor_name
         data_type: string
         description:
@@ -87,6 +113,16 @@ models:
         data_type: string
       - name: dps_dream_career
         data_type: string
+      - name: dps_dream_college
+        data_type: string
+        config:
+          meta:
+            contains_pii: true
+        description:
+          Student's answer on their most recent desired pathways survey
+          submission to "If you selected college, what is your dream college?"
+          Students not interested in college are asked to write NA. Null when
+          the student has not submitted the survey or skipped the question.
       - name: dps_interested_career_industry
         data_type: string
       - name: dps_kfwd_support
