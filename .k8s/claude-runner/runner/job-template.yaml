@@ -138,5 +138,5 @@ spec:
           secret:
             secretName: claude-runner-known-hosts
             items:
-              - key: known_hosts
-                path: known_hosts
+              - key: known_hosts.txt
+                path: known_hosts.txt

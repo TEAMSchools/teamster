@@ -24,7 +24,7 @@ _FILE_SECRETS: list[tuple[str, str, str]] = [
     ("Data Team", "TEAMster 1Password Credentials File", "1password-credentials.json"),
     ("Data Team", "DeansList API", "deanslist_api_key_map.yaml"),
     ("Data Team", "Egencia SFTP", "id_rsa_egencia"),
-    ("Data Team", "SSH Known Hosts", "known_hosts"),
+    ("Data Team", "SSH Known Hosts", "known_hosts.txt"),
 ]
 
 

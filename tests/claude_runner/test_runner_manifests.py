@@ -114,7 +114,7 @@ def check_pod_secrets(docs):
         {"key": "environment-secret", "path": "environment-secret"}
     ]
     assert hosts_vol["secret"]["items"] == [
-        {"key": "known_hosts", "path": "known_hosts"}
+        {"key": "known_hosts.txt", "path": "known_hosts.txt"}
     ]
     c = container(docs)
     for v, path in ((vol, "/etc/claude/work-order"), (hosts_vol, "/etc/secret-volume")):

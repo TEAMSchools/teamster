@@ -222,7 +222,7 @@ class SSHResource(DagsterSSHResource):
     test: bool = False
     # Mounted from the "SSH Known Hosts" 1Password item; a missing file fails the
     # connect rather than skipping the host key check.
-    known_hosts_file: str | None = "/etc/secret-volume/known_hosts"
+    known_hosts_file: str | None = "/etc/secret-volume/known_hosts.txt"
 
     # paramiko 5.0 dropped `ssh-rsa` (SHA-1 RSA host keys) from its default
     # _preferred_keys. Set True to re-enable ssh-rsa for servers that only

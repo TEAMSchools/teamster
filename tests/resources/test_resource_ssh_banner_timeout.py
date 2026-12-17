@@ -140,7 +140,7 @@ def _connect_without_backoff(resource: SSHResource) -> SSHClient:
 
 def test_host_keys_checked_against_mounted_known_hosts():
     resource = SSHResource(remote_host="127.0.0.1")
-    assert resource.known_hosts_file == "/etc/secret-volume/known_hosts"
+    assert resource.known_hosts_file == "/etc/secret-volume/known_hosts.txt"
     assert resource.no_host_key_check is False
     # a renamed upstream field would leave our default read by nothing
     assert "known_hosts_file" in DagsterSSHResource.model_fields
