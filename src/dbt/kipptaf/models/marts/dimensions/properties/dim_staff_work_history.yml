@@ -14,15 +14,6 @@ models:
           # reads this mart. Refs #5217
           automation_condition:
             cron_schedule: 0 0,10,13,15,17 * * *
-    data_tests:
-      # The Cube staff_work_history_dates cube floors dates at 2021-01-01, so a
-      # period starting earlier would drop out of every staff query. Move that
-      # floor with this test.
-      - dbt_utils.expression_is_true:
-          arguments:
-            expression: effective_start_date >= '2021-01-01'
-          config:
-            severity: error
     columns:
       - name: staff_work_history_key
         data_type: string

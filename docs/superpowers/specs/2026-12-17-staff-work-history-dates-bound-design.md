@@ -78,3 +78,13 @@ All shapes return the same rows.
 - Through Cube on a branch deployment: the 3-year title query from #6898
   succeeds, matches today's results, and its BigQuery job costs well under 1
   slot-minute. A 1-year query costs about the same.
+
+## Revision 2026-12-17: no floor
+
+Review on #6905 found that nothing in the `dim_staff_work_history` lineage
+clamps start dates to 2021-01-01; it is only where ADP job history begins today.
+A floor would silently drop any backdated period, and the guard test would turn
+a backdated ADP record into a paused staff mart refresh. Charlie chose to drop
+the floor: the bounded cube keeps only the 2-year ceiling, selects `*` from
+`dim_dates`, and the dbt guard test is removed. Cube also refused the join alias
+`dates`, so the staff views alias each member back to its `dates_*` name.

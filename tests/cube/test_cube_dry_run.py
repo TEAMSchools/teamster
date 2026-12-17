@@ -319,12 +319,14 @@ def test_staff_work_history_dates_are_bounded(view):
         query["measures"] = ["staff_directory.count_employees"]
     sql = compile_sql(query, STAFF_DATES_CONTEXTS[view])
     assert "1 = 0" not in sql, f"{view}: access policy denied the test context"
-    assert "DATE '2021-01-01'" in sql
-    assert "INTERVAL 2 YEAR" in sql
     joined = sql.split("AS `staff_work_history_dates`", 1)
     assert len(joined) == 2, sql
+    # The bound sits in the dates subquery, before the join alias; no floor.
+    assert "INTERVAL 2 YEAR" in joined[0]
+    assert "2021-01-01" not in sql
     on = re.search(r"\bON\b(.*?)(?:LEFT JOIN|WHERE|$)", joined[1], re.S)
     assert on, sql
+    assert "INTERVAL" not in on[1]
     assert (
         "`staff_work_history_dates`.date_key BETWEEN"
         " `staff_work_history`.effective_start_date"
