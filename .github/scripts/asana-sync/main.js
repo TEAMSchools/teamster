@@ -89,7 +89,8 @@ async function setState(ctx, item, completed, section, lookup) {
   });
   if (!tasks.length) core.warning(`No Asana task found for #${item.number}`);
   for (const t of tasks) {
-    await asana.updateTask(t.gid, { completed });
+    const fill = completed ? L.blankFields(t, item, true) : {};
+    await asana.updateTask(t.gid, { completed, ...fill });
     await asana.addToSection(section, t.gid);
   }
 }
@@ -108,6 +109,7 @@ async function reconcile(ctx) {
     state: i.state,
     login: i.user.login,
     created_at: i.created_at,
+    closed_at: i.closed_at,
     is_pr: Boolean(i.pull_request),
     draft: Boolean(i.draft),
   }));
@@ -130,6 +132,25 @@ async function reconcile(ctx) {
     if (!found.length) create.push(item);
   }
 
+  const byNumber = new Map(items.map((i) => [i.number, i]));
+  const itemOf = (t) => byNumber.get(L.parseTaskNumber(t.name));
+  const complete = plan.complete.map((t) => ({
+    t,
+    fill: L.blankFields(t, itemOf(t), true),
+  }));
+  const assign = plan.assign.map((t) => ({
+    t,
+    fill: L.blankFields(t, itemOf(t), false),
+  }));
+  const label = (verb, t, fill) =>
+    [
+      verb,
+      fill.assignee && `assign ${itemOf(t).login}`,
+      fill.due_on && `due ${fill.due_on}`,
+    ]
+      .filter(Boolean)
+      .join(", ");
+
   await core.summary
     .addHeading(dryRun ? "Asana reconcile (dry run)" : "Asana reconcile")
     .addTable([
@@ -137,16 +158,18 @@ async function reconcile(ctx) {
         { data: "Action", header: true },
         { data: "Item", header: true },
       ],
-      ...plan.complete.map((t) => ["complete", t.name]),
+      ...complete.map(({ t, fill }) => [label("complete", t, fill), t.name]),
+      ...assign.map(({ t, fill }) => [label("fill", t, fill), t.name]),
       ...create.map((i) => ["create", L.taskName(i.number, i.title)]),
     ])
     .write();
   if (dryRun) return;
 
-  for (const t of plan.complete) {
-    await asana.updateTask(t.gid, { completed: true });
+  for (const { t, fill } of complete) {
+    await asana.updateTask(t.gid, { completed: true, ...fill });
     await asana.addToSection(C.SECTIONS.ready, t.gid);
   }
+  for (const { t, fill } of assign) await asana.updateTask(t.gid, fill);
   for (const item of create)
     await createInBacklog(asana, item, item.is_pr, core);
 }
@@ -177,6 +200,7 @@ module.exports = async function run({
     login: raw.user.login,
     draft: Boolean(raw.draft),
     body: raw.body,
+    closed_at: raw.closed_at,
   };
   // These never get a task; a PR closed after going back to draft is completed by the weekly run.
   if (item.login === C.BOT || (isPr && item.draft)) return;

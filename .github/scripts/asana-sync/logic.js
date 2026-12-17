@@ -1,4 +1,4 @@
-const { COMMIT_OPTIONS, BOT } = require("./constants");
+const { COMMIT_OPTIONS, BOT, USER_MAP } = require("./constants");
 
 const taskName = (number, title) => `#${number} | ${title}`;
 
@@ -28,6 +28,20 @@ function relatedIssueNumber(closingNumbers, body) {
   return m ? Number(m[1]) : null;
 }
 
+// Due dates are calendar days, and the network works on Eastern time.
+const easternDate = (iso) =>
+  new Date(iso).toLocaleDateString("en-CA", { timeZone: "America/New_York" });
+
+// Fills only what is blank, so a value a person set is never overwritten.
+function blankFields(task, item, withDue) {
+  const out = {};
+  if (!task.assignee && USER_MAP[item.login])
+    out.assignee = USER_MAP[item.login];
+  if (withDue && !task.due_on && item.closed_at)
+    out.due_on = easternDate(item.closed_at);
+  return out;
+}
+
 function planReconcile({ tasks, items, now, windowDays }) {
   const byNumber = new Map(items.map((i) => [i.number, i]));
   const complete = tasks.filter((t) => {
@@ -48,7 +62,17 @@ function planReconcile({ tasks, items, now, windowDays }) {
       new Date(i.created_at).getTime() >= cutoff &&
       !tasked.has(i.number),
   );
-  return { complete, create };
+  const assign = tasks.filter((t) => {
+    const item = byNumber.get(parseTaskNumber(t.name));
+    return (
+      item &&
+      item.state === "open" &&
+      !t.assignee &&
+      USER_MAP[item.login] &&
+      isItemTask(t, item.number, item.html_url)
+    );
+  });
+  return { complete, create, assign };
 }
 
 module.exports = {
@@ -59,4 +83,5 @@ module.exports = {
   isItemTask,
   relatedIssueNumber,
   planReconcile,
+  blankFields,
 };
