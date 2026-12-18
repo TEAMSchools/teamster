@@ -30,6 +30,13 @@ def test_every_script_is_strict_and_set_once():
         assert re.search(r"^pilot_project=REPLACE_ME_PILOT_PROJECT$", text, re.M)
 
 
+def test_pilot_project_enables_the_admin_sdk():
+    # directory-proxy's Workspace calls bill to the pilot project, which
+    # rejects them with 403 until the Admin SDK API is on there.
+    enable = next(c for c in _commands("01-project.sh") if "services enable" in c)
+    assert "admin.googleapis.com" in enable
+
+
 def test_cluster_nodes_are_private():
     create = [c for c in _commands("03-cluster.sh") if "create-auto" in c]
     assert len(create) == 1

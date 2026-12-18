@@ -23,5 +23,6 @@ gcloud services enable \
 	artifactregistry.googleapis.com \
 	cloudbuild.googleapis.com \
 	iamcredentials.googleapis.com \
+	admin.googleapis.com \
 	--project="${pilot_project}" \
 	--billing-project="${quota_project}"
