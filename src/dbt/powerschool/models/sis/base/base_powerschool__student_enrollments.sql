@@ -101,18 +101,23 @@ with
 
     program_enrollments as (
         select
+            dcid,
             studentid,
             academic_year,
             specprog_name,
             enter_date,
             exit_date,
             sp_comment,
-            rn_student_program_year_desc,
 
             -- exit before entry is a blank exit date (stored as 1900-01-01) or a
             -- typo; treat it as still open
             if(exit_date < enter_date, null, exit_date) as exit_date_or_open,
 
+            if(
+                rn_student_program_year_desc = 1, specprog_name, null
+            ) as latest_specprog_name,
+
+            -- the last day of the academic year caps a past year's as-of date
             least(
                 current_date('{{ var("local_timezone") }}'),
                 date(academic_year + 1, 6, 30)
@@ -128,82 +133,29 @@ with
             )
     ),
 
-    -- 1 row per student-year: each program's latest enrollment of the year
+    -- 1 row per student-year: each program's latest enrollment of the year, as
+    -- 1 struct so its dates and comment come from the same record
     programs as (
         select
             studentid,
             academic_year,
 
-            max(
-                if(
-                    specprog_name = 'Tutoring' and rn_student_program_year_desc = 1,
-                    enter_date,
-                    null
-                )
-            ) as tutoring_enter_date,
-            max(
-                if(
-                    specprog_name = 'Tutoring' and rn_student_program_year_desc = 1,
-                    exit_date,
-                    null
-                )
-            ) as tutoring_exit_date,
-            max(
-                if(
-                    specprog_name = 'Counseling Services'
-                    and rn_student_program_year_desc = 1,
-                    enter_date,
-                    null
-                )
-            ) as counseling_services_enter_date,
-            max(
-                if(
-                    specprog_name = 'Counseling Services'
-                    and rn_student_program_year_desc = 1,
-                    exit_date,
-                    null
-                )
-            ) as counseling_services_exit_date,
-            max(
-                if(
-                    specprog_name = 'Student Athlete'
-                    and rn_student_program_year_desc = 1,
-                    enter_date,
-                    null
-                )
-            ) as student_athlete_enter_date,
-            max(
-                if(
-                    specprog_name = 'Student Athlete'
-                    and rn_student_program_year_desc = 1,
-                    exit_date,
-                    null
-                )
-            ) as student_athlete_exit_date,
-            max(
-                if(
-                    specprog_name = 'Home Instruction'
-                    and rn_student_program_year_desc = 1,
-                    enter_date,
-                    null
-                )
-            ) as home_instruction_enter_date,
-            max(
-                if(
-                    specprog_name = 'Home Instruction'
-                    and rn_student_program_year_desc = 1,
-                    exit_date,
-                    null
-                )
-            ) as home_instruction_exit_date,
-            max(
-                if(
-                    specprog_name = 'Home Instruction'
-                    and rn_student_program_year_desc = 1,
-                    sp_comment,
-                    null
-                )
-            ) as home_instruction_sp_comment,
+            {% for col, name in [
+                ("tutoring", "Tutoring"),
+                ("counseling_services", "Counseling Services"),
+                ("student_athlete", "Student Athlete"),
+                ("home_instruction", "Home Instruction"),
+            ] %}
+                array_agg(
+                    if(
+                        latest_specprog_name = '{{ name }}',
+                        struct(enter_date, exit_date, sp_comment),
+                        null
+                    ) ignore nulls
+                    order by enter_date desc, dcid desc
+                    limit 1
+                )[safe_offset(0)] as {{ col }},
+            {% endfor %}
 
             -- enrolled in the honors program as of today, or as of June 30 for
             -- a past year
@@ -235,15 +187,15 @@ select
     adv.advisor_teachernumber,
     adv.advisor_lastfirst,
 
-    pgm.tutoring_enter_date,
-    pgm.tutoring_exit_date,
-    pgm.counseling_services_enter_date,
-    pgm.counseling_services_exit_date,
-    pgm.student_athlete_enter_date,
-    pgm.student_athlete_exit_date,
-    pgm.home_instruction_enter_date,
-    pgm.home_instruction_exit_date,
-    pgm.home_instruction_sp_comment,
+    pgm.tutoring.enter_date as tutoring_enter_date,
+    pgm.tutoring.exit_date as tutoring_exit_date,
+    pgm.counseling_services.enter_date as counseling_services_enter_date,
+    pgm.counseling_services.exit_date as counseling_services_exit_date,
+    pgm.student_athlete.enter_date as student_athlete_enter_date,
+    pgm.student_athlete.exit_date as student_athlete_exit_date,
+    pgm.home_instruction.enter_date as home_instruction_enter_date,
+    pgm.home_instruction.exit_date as home_instruction_exit_date,
+    pgm.home_instruction.sp_comment as home_instruction_sp_comment,
 
     {% if project_name != "kipppaterson" %}
         x1.exit_code as exit_code_kf, x2.exit_code as exit_code_ts,
