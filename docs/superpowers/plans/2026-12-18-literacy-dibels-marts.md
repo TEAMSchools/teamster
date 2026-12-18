@@ -65,9 +65,9 @@ and this PR keeps item 3 (and 5 once approved).
 
 ## Revision 2026-12-18: item 6
 
-6. Benchmark measure scores from a sitting with no composite. Amplify sends no
-   date for these sittings, and `fct_assessment_scores_enrollment_scoped` keeps
-   DIBELS rows only where `test_date is not null`, so it drops them (43 students
-   for AY2026 BOY, each with a resolved section). Proposed: date them by the
-   window's last day, as `int_assessments__score_anchors` anchors untested
-   students. Changes a mart, so it stays in this PR.
+Benchmark measure scores from a sitting with no composite. Amplify sends no date
+for these sittings, and `fct_assessment_scores_enrollment_scoped` keeps DIBELS
+rows only where `test_date is not null`, so it drops them (43 students for
+AY2026 BOY, each with a resolved section). Proposed: date them by the window's
+last day, as `int_assessments__score_anchors` anchors untested students. Changes
+a mart, so it stays in this PR.
