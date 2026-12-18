@@ -1,0 +1,121 @@
+models:
+  - name: int_people__recruitment_demo_goals
+    description: >-
+      Completed demos against the weekly demo goal, 1 row per school per live
+      week from the weekly_goals tab. A live week with no demos shows 0. Demos
+      in a dead week (no goal row) count toward no week. For a biweekly school,
+      each live week's completed count adds the previous live week's own count,
+      so the goal covers 2 live weeks; the school's first live week has nothing
+      before it and counts only itself.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns:
+              - school
+              - week_start_date
+          config:
+            severity: error
+    columns:
+      - name: week_start_date
+        data_type: date
+        description: Monday the goal week starts.
+      - name: event_type
+        data_type: string
+        description: Meeting type the goal counts (Demo).
+      - name: school
+        data_type: string
+        description: School short name.
+      - name: region
+        data_type: string
+        description: Region of the school, from the weekly_goals tab.
+      - name: seats
+        data_type: int64
+        description: Open seats the school is hiring for that week.
+      - name: goal_completed
+        data_type: int64
+        description:
+          Completed demos the school should reach; null for months not yet set.
+      - name: notes
+        data_type: string
+        description: Recruitment team notes, such as a paused goal.
+      - name: cadence
+        data_type: string
+        description: weekly or biweekly.
+      - name: demos_completed_in_week
+        data_type: int64
+        description:
+          Meetings with counts_as_demo in this week alone; 0 when there are
+          none.
+      - name: demos_completed
+        data_type: int64
+        description:
+          Completed demos measured against the goal. Weekly schools use this
+          week's count. Biweekly schools add the previous live week's
+          demos_completed_in_week.
+      - name: is_goal_met
+        data_type: boolean
+        description:
+          Whether demos_completed reached goal_completed; null when the goal is
+          not set.
+
+unit_tests:
+  - name: test_int_people__recruitment_demo_goals_cadence
+    description:
+      Alpha is weekly, so each week counts only its own demos. Beta is biweekly,
+      so each live week adds the previous live week's own count. Beta has no row
+      for the week of 2027-02-15, a dead week, so its demo counts nowhere and
+      the week of 2027-02-22 adds the week of 2027-02-08. A blank goal leaves
+      is_goal_met null.
+    model: int_people__recruitment_demo_goals
+    given:
+      - input: ref('stg_google_sheets__recruitment__weekly_goals')
+        format: sql
+        rows: |
+          select date '2027-01-11' as week_start_date, 'Demo' as event_type, 'Alpha' as school, 'Newark' as region, 1 as seats, 1 as goal_completed, cast(null as string) as notes, 'weekly' as cadence
+          union all
+          select date '2027-01-18', 'Demo', 'Alpha', 'Newark', 1, 1, cast(null as string), 'weekly'
+          union all
+          select date '2027-02-08', 'Demo', 'Beta', 'Camden', 1, 1, cast(null as string), 'biweekly'
+          union all
+          select date '2027-02-22', 'Demo', 'Beta', 'Camden', 1, 0, cast(null as string), 'biweekly'
+          union all
+          select date '2027-03-01', 'Demo', 'Beta', 'Camden', 1, cast(null as int64), cast(null as string), 'biweekly'
+      - input: ref('int_people__recruitment_interview_events')
+        format: sql
+        rows: |
+          select 'Alpha' as school, date '2027-01-11' as week_start, true as counts_as_demo
+          union all
+          select 'Alpha', date '2027-01-11', true
+          union all
+          select 'Alpha', date '2027-01-18', false
+          union all
+          select 'Beta', date '2027-02-08', true
+          union all
+          select 'Beta', date '2027-02-15', true
+    expect:
+      rows:
+        - school: Alpha
+          week_start_date: 2027-01-11
+          demos_completed_in_week: 2
+          demos_completed: 2
+          is_goal_met: true
+        - school: Alpha
+          week_start_date: 2027-01-18
+          demos_completed_in_week: 0
+          demos_completed: 0
+          is_goal_met: false
+        - school: Beta
+          week_start_date: 2027-02-08
+          demos_completed_in_week: 1
+          demos_completed: 1
+          is_goal_met: true
+        - school: Beta
+          week_start_date: 2027-02-22
+          demos_completed_in_week: 0
+          demos_completed: 1
+          is_goal_met: true
+        - school: Beta
+          week_start_date: 2027-03-01
+          demos_completed_in_week: 0
+          demos_completed: 0
+          is_goal_met: null
