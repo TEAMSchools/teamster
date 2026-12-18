@@ -55,7 +55,7 @@ models:
     +materialized: table
   # Temporary, for one archive rebuild: only the calendar_week chain is on, so
   # the deploy can rebuild nothing else in the frozen kippmiami_powerschool
-  # archive. Remove the package again after the prod build.
+  # archive. Remove the package again after the prod build. Refs #6827
   powerschool:
     +materialized: table
     +enabled: false

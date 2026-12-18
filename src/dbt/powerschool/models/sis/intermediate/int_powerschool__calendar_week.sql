@@ -103,37 +103,29 @@ with
             ) as week_number_term,
 
         from week_rollup
-    ),
-
-    with_in_session as (
-        select
-            wc.*,
-
-            sy.first_in_session_day_school_year,
-            sy.last_in_session_day_school_year,
-        from window_calcs as wc
-        left join
-            school_year_in_session as sy
-            on wc.schoolid = sy.schoolid
-            and wc.yearid = sy.yearid
     )
 
 select
-    *,
+    wc.*,
+
+    sy.first_in_session_day_school_year,
+    sy.last_in_session_day_school_year,
 
     case
         when
-            academic_year = {{ var("current_academic_year") }}
+            wc.academic_year = {{ var("current_academic_year") }}
             and current_date('{{ var("local_timezone") }}')
-            between week_start_monday and week_end_sunday
+            between wc.week_start_monday and wc.week_end_sunday
         then true
         when
-            academic_year = {{ var("current_academic_year") }}
+            wc.academic_year = {{ var("current_academic_year") }}
             and current_date('{{ var("local_timezone") }}')
-            > date_add(last_week_start_school_year, interval 6 day)
-            and week_start_monday = last_week_start_school_year
+            > date_add(wc.last_week_start_school_year, interval 6 day)
+            and wc.week_start_monday = wc.last_week_start_school_year
         then true
         else false
     end as is_current_week_mon_sun,
 
-from with_in_session
+from window_calcs as wc
+left join
+    school_year_in_session as sy on wc.schoolid = sy.schoolid and wc.yearid = sy.yearid
