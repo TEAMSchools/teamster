@@ -1,6 +1,6 @@
 with
     -- ADP business units, legal names as ADP spells them
-    bu_xref as (
+    business_units as (
         select business_unit_code, business_unit_name,
         from
             unnest(
@@ -78,4 +78,4 @@ select
         when 'KPAT'
         then '925'
     end as state_school_id,
-from bu_xref
+from business_units
