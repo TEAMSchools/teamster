@@ -179,6 +179,8 @@ jobs:
             holds, for the domain owner ("Data model owner decisions" in
             dbt-architecture.md).
 
+            Every ledger, int_, rpt_, and mart alike, also has these 3 lines.
+
             A5 line: every row-pick (dbt_utils.deduplicate, or row_number()
             filtered to 1) and every collapse to 1 agreed value (a group by or
             count(distinct) = 1 over a value the source repeats), and the
