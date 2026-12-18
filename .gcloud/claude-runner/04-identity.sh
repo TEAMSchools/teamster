@@ -49,9 +49,9 @@ grant() {
 # datasets, and jobUser cannot create datasets. So list every schema dbt would
 # write to: parse each project as the runner would (GITHUB_USER=claude_runner)
 # and read the resolved schema of its models, seeds, snapshots, tests (their
-# store_failures dataset), and sources. Re-running
-# this script picks up new custom schemas. dbt parse does not connect to the
-# warehouse; its own target path keeps the codespace's manifests untouched.
+# store_failures dataset), and sources. Re-running this script picks up new
+# custom schemas. dbt parse does not connect to the warehouse; its own target
+# path keeps the codespace's manifests untouched.
 dev_datasets=$(
 	for p in ${dbt_projects}; do
 		GITHUB_USER=claude_runner DBT_PROFILES_DIR="${repo_root}/.dbt" \

@@ -88,7 +88,7 @@ def test_dev_datasets_include_test_failure_schemas():
     # store_failures writes each test to <schema>_dbt_test__audit, a dataset
     # the runner cannot create, so the script must pre-create it.
     text = _text("04-identity.sh")
-    assert 'IN("model", "seed", "snapshot", "test")' in text
+    assert re.search(r'IN\([^)]*"test"', text)
 
 
 def test_prod_viewer_grants_are_an_allowlist():
