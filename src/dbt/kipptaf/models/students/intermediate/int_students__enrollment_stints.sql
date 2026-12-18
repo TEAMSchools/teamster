@@ -78,7 +78,7 @@ with
             adv.advisory_name,
             adv.advisor_lastfirst,
 
-            stu.is_504 as focus_is_504,
+            stu.is_504,
 
             enr.ps_schoolid as schoolid,
             enr.startdate as entrydate,
@@ -372,8 +372,7 @@ with
             cast(null as bool) as is_self_contained,
             cast(null as string) as districtcoderesident_stint,
 
-            -- a Miami null means the Focus flag is unset, not a negative
-            focus_is_504 as is_504,
+            is_504,
         from focus_final
     ),
 
