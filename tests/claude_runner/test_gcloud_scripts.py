@@ -203,9 +203,9 @@ def test_vpc_sc_lets_pilot_nodes_pull_only_their_own_images():
     rules = yaml.safe_load((GCLOUD_DIR.parent / "vpc-sc/egress.yaml").read_text())
     [rule] = [r for r in rules if r["title"] == "claude-runner-nodes-pull-own-images"]
     pilot = "512433820385"
-    assert rule["egressFrom"]["identities"] == [
-        f"serviceAccount:{pilot}-compute@developer.gserviceaccount.com"
-    ]
+    # A pull's first registry request carries no identity, which only
+    # ANY_IDENTITY matches; operations and resources keep the rule narrow.
+    assert rule["egressFrom"] == {"identityType": "ANY_IDENTITY"}
     assert rule["egressTo"]["operations"] == [
         {
             "serviceName": "artifactregistry.googleapis.com",
