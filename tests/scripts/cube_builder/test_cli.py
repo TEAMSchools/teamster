@@ -1,0 +1,114 @@
+import json
+
+# trunk-ignore(pyright/reportMissingImports): conftest.py registers cube_builder
+from cube_builder import cli
+from test_inventory import _CATALOG
+from test_members import MetaCube, _cube
+from test_workbook_fields import _workbook
+
+
+def test_members_command_writes_json_and_prints_groups(monkeypatch, tmp_path, capsys):
+    cube = MetaCube(
+        [_cube("a", ["m", "bad"]), _cube("b", ["n"])],
+        {
+            "a.m": ("fct_a", "sum(`t`.x)"),
+            "a.bad": ("fct_a", None),
+            "b.n": ("fct_a", "sum(`t`.x)"),
+        },
+    )
+    cube.host = "cube.test"
+    monkeypatch.setattr(cli, "make_cube", lambda args: cube)
+    out = tmp_path / "members.json"
+
+    assert cli.main(["members", "--out", str(out)]) == 0
+
+    written = json.loads(out.read_text())
+    assert sorted(m["name"] for m in written["members"]) == ["a.m", "b.n"]
+    assert written["skipped"] == [{"name": "a.bad", "reason": "cannot compile a.bad"}]
+    assert written["cube_host"] == "cube.test"
+    captured = capsys.readouterr()
+    assert "same SQL: a.m, b.n" in captured.out
+    assert "skipped a.bad: cannot compile a.bad" in captured.err
+
+
+def test_inventory_workbook_command_prints_json(tmp_path, capsys):
+    path = tmp_path / "w.twb"
+    path.write_text(_workbook(), encoding="utf-8")
+
+    assert cli.main(["inventory-workbook", str(path)]) == 0
+
+    printed = json.loads(capsys.readouterr().out)
+    assert {u["caption"] for u in printed} >= {"Tardy Rate", "school", "region"}
+    assert all(isinstance(u["sheets"], list) for u in printed)
+
+
+def test_inventory_workbook_command_refuses_a_missing_or_broken_file(tmp_path, capsys):
+    assert cli.main(["inventory-workbook", str(tmp_path / "none.twb")]) == 2
+    broken = tmp_path / "b.twb"
+    broken.write_text("<workbook", encoding="utf-8")
+
+    assert cli.main(["inventory-workbook", str(broken)]) == 2
+    assert "not a workbook" in capsys.readouterr().err
+
+
+def _inventory_inputs(tmp_path):
+    catalog = tmp_path / "plan.md"
+    catalog.write_text(_CATALOG, encoding="utf-8")
+    review = tmp_path / "review.json"
+    review.write_text(
+        json.dumps(
+            [
+                {
+                    "caption": "Walkthrough Rate",
+                    "name": "SUM(w)",
+                    "role": "measure",
+                    "formula": "",
+                    "sheets": ["S"],
+                    "presentation": False,
+                }
+            ]
+        ),
+        encoding="utf-8",
+    )
+    asana = tmp_path / "asana.json"
+    asana.write_text("[]", encoding="utf-8")
+    return [
+        "inventory",
+        str(catalog),
+        "ddi_suite",
+        "--review",
+        str(review),
+        "--asana",
+        str(asana),
+    ]
+
+
+def test_inventory_command_prints_a_table_then_json(tmp_path, capsys):
+    members = tmp_path / "members.json"
+    members.write_text(json.dumps({"members": [], "skipped": []}), encoding="utf-8")
+
+    assert cli.main([*_inventory_inputs(tmp_path), "--members", str(members)]) == 0
+
+    out = capsys.readouterr().out
+    assert "| field | kind | member | sources | disagreement |" in out
+    assert "| Walkthrough Rate | measure |  | catalog, review |" in out
+    printed = json.loads(out[out.index("[\n") :])
+    assert {r["field"] for r in printed} >= {"Walkthrough Rate", "Unused Count"}
+    assert printed[0]["sources"] == ["catalog", "review"]
+
+
+def test_inventory_without_a_members_file_says_to_run_members(tmp_path, capsys):
+    argv = [*_inventory_inputs(tmp_path), "--members", str(tmp_path / "missing.json")]
+
+    assert cli.main(argv) == 2
+    assert "run `members`" in capsys.readouterr().err
+
+
+def test_inventory_with_an_unreadable_members_file_says_to_run_members(
+    tmp_path, capsys
+):
+    members = tmp_path / "members.json"
+    members.write_text("{not json", encoding="utf-8")
+
+    assert cli.main([*_inventory_inputs(tmp_path), "--members", str(members)]) == 2
+    assert "run `members`" in capsys.readouterr().err
