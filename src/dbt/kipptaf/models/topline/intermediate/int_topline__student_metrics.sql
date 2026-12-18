@@ -162,9 +162,8 @@ with
             null as numerator,
             null as denominator,
 
-            if(n_lessons_passed >= 2, 1, 0) as metric_value,
-        from {{ ref("int_assessments__iready_lessons_weekly") }}
-        where academic_year >= {{ var("current_academic_year") - 1 }}
+            if(n_lessons_passed_week >= 2, 1, 0) as metric_value,
+        from {{ ref("int_topline__iready_lessons_weekly") }}
 
         union all
 
@@ -181,9 +180,8 @@ with
             null as numerator,
             null as denominator,
 
-            time_on_task_minutes as metric_value,
-        from {{ ref("int_assessments__iready_lessons_weekly") }}
-        where academic_year >= {{ var("current_academic_year") - 1 }}
+            time_on_task_min_week as metric_value,
+        from {{ ref("int_topline__iready_lessons_weekly") }}
 
         union all
 
