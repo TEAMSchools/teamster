@@ -129,3 +129,23 @@ def test_parameter_entries_export_their_shared_worksheet():
     setup_sheets.setup(_dashboard([a, b]), tbl, FakeWarehouse(), seed=1)
     assert tbl.copies == [("wb", ["Growth by School"])]
     assert {sheet for sheet, _ in tbl.exports} == {"Growth by School"}
+
+
+class RecordingWarehouse(FakeWarehouse):
+    def __init__(self):
+        self.sql = []
+
+    def run(self, sql):
+        self.sql.append(sql)
+        return super().run(sql)
+
+
+def test_setup_applies_the_sheets_default_filters():
+    sheet = _sheet()
+    sheet.filters.append(
+        dashfile.FilterMap("Region", "region", "v.region_name", ["Camden"])
+    )
+    wh = RecordingWarehouse()
+    setup_sheets.setup(_dashboard([sheet]), FakeTableau(), wh, extra=0, seed=1)
+    compared = [s for s in wh.sql if "SELECT DISTINCT" not in s]
+    assert all("CAST(region AS STRING) IN ('Camden')" in s for s in compared)

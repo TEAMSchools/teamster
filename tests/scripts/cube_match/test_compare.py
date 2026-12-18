@@ -175,3 +175,35 @@ def test_filter_on_a_key_column_is_not_added_twice():
     assert query["dimensions"].count(f"{V}.region_name") == 1
     assert "{dims}" not in compare.fill(sheet, group_by=[region])
     assert "region, region" not in compare.fill(sheet, group_by=[region])
+
+
+def _with_exclusion():
+    sheet = _sheet()
+    sheet.filters[0] = dashfile.FilterMap(
+        "Grade Level", "grade_level", f"{V}.grade_level", ["K", None], exclude=True
+    )
+    return sheet
+
+
+def test_exclusive_default_applies_as_not_in_on_both_sides():
+    sheet = _with_exclusion()
+    excl = compare.effective_exclusions(sheet)
+    assert excl == {"Grade Level": ["K", None]}
+    where = compare.dash_where(sheet, {}, excl)
+    assert where == (
+        "(grade_level IS NOT NULL AND CAST(grade_level AS STRING) NOT IN ('K'))"
+    )
+    query = compare.cube_query(sheet, exclude=excl)
+    assert {
+        "member": f"{V}.grade_level",
+        "operator": "notEquals",
+        "values": ["K"],
+    } in query["filters"]
+    assert {"member": f"{V}.grade_level", "operator": "set"} in query["filters"]
+
+
+def test_a_chosen_value_replaces_an_exclusion():
+    sheet = _with_exclusion()
+    assert compare.effective_exclusions(sheet, {"Grade Level": ["3"]}) == {}
+    assert compare.effective_exclusions(sheet, testing="Grade Level") == {}
+    assert compare.effective_values(sheet) == {}

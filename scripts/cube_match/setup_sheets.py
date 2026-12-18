@@ -14,7 +14,13 @@ import random
 from dataclasses import dataclass, field
 from decimal import ROUND_HALF_UP, Decimal
 
-from .compare import dash_where, display, fill
+from .compare import (
+    dash_where,
+    display,
+    effective_exclusions,
+    effective_values,
+    fill,
+)
 from .dashfile import Dashboard, Sheet
 
 
@@ -102,7 +108,12 @@ def setup(
                 exported = _from_export(
                     sheet, tbl.export(copy, sheet.worksheet or sheet.name, sent)
                 )
-                where = dash_where(sheet, {k: [v] for k, v in filters.items()})
+                chosen = {k: [v] for k, v in filters.items()}
+                where = dash_where(
+                    sheet,
+                    effective_values(sheet, chosen),
+                    effective_exclusions(sheet, chosen),
+                )
                 computed = _from_sql(sheet, wh.run(fill(sheet, where)).rows)
                 result.exports += 1
                 differing = sum(

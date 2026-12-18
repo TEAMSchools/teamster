@@ -36,3 +36,12 @@ def test_unhide_touches_only_named_windows():
     assert "<window class='worksheet' name='BAN 1' />" in out
     assert "<window class='worksheet' hidden='true' name='Unused Sheet' />" in out
     assert "<window class='dashboard' hidden='true' name='Old Dashboard' />" in out
+
+
+def test_exclusive_filter_is_marked_and_null_read_as_none():
+    sheet = workbook.read(TWB)[0]
+    f = {x["caption"]: x for x in sheet.filters}["expected_test"]
+    assert f["exclude"] is True
+    assert f["values"] == ["BOY->MOY", None]
+    region = {x["caption"]: x for x in sheet.filters}["Region"]
+    assert region["exclude"] is False

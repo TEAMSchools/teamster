@@ -9,6 +9,8 @@ from dataclasses import dataclass, field
 
 import defusedxml.ElementTree as SafeET
 
+_ENUMERATION = "{http://www.tableausoftware.com/xml/user}ui-enumeration"
+
 # A shelf or filter column reference: [datasource].[derivation:field:type].
 _REF = re.compile(
     r"\[(?P<ds>[^\]]+)\]\.\[(?:[^:\]]*:)?(?P<field>[^:\]]+)(?::[^\]]*)?\]"
@@ -22,8 +24,10 @@ class SheetInfo:
     Attributes:
         name: The worksheet's name.
         dashboards: The published dashboards it sits on.
-        filters: Each filter as `{caption, field, kind, values}`; `kind` is
-            `categorical` or `range`, and a range's `values` are its min and max.
+        filters: Each filter as `{caption, field, kind, values, exclude}`;
+            `kind` is `categorical` or `range`, a range's `values` are its min
+            and max, `exclude` marks a selection of everything but `values`, and
+            None stands for the null member.
         parameters: The workbook's parameter captions.
         fields: Field captions on the sheet's shelves.
         calcs: Calculated fields the sheet's datasources define, caption to
@@ -94,17 +98,22 @@ def _filters(ws: ET.Element, columns: dict) -> list[dict]:
             kind = "range"
         else:
             values = [
-                _unquote(g.get("member", ""))
+                None if g.get("member") == "%null%" else _unquote(g.get("member", ""))
                 for g in flt.iter("groupfilter")
                 if g.get("function") == "member"
             ]
             kind = "categorical"
+        exclude = any(
+            g.get("function") == "except" or g.get(_ENUMERATION) == "exclusive"
+            for g in flt.iter("groupfilter")
+        )
         out.append(
             {
                 "caption": _caption(columns, m["ds"], name),
                 "field": name,
                 "kind": kind,
                 "values": values,
+                "exclude": exclude,
             }
         )
     return out

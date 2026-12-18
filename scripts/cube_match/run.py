@@ -92,12 +92,14 @@ class _Ctx:
     def compare(
         self, sheet: Sheet, values=None, group_by=(), testing=None
     ) -> list[Cell]:
-        values = compare.effective_values(sheet, values, testing)
+        chosen = values
+        values = compare.effective_values(sheet, chosen, testing)
+        exclude = compare.effective_exclusions(sheet, chosen, testing)
         cols = compare.cube_columns(sheet, group_by=group_by)
         cube_sql = self.compile(
-            compare.cube_query(sheet, values=values, group_by=group_by)
+            compare.cube_query(sheet, values=values, group_by=group_by, exclude=exclude)
         )
-        where = compare.dash_where(sheet, values or {})
+        where = compare.dash_where(sheet, values, exclude)
         sql = compare.cell_sql(sheet, cube_sql, cols, where=where, group_by=group_by)
         return compare.cells(self.query(sql), [k for k in cols if k != "value"])
 
@@ -106,13 +108,17 @@ class _Ctx:
     ) -> list[rules.StudentDiff]:
         if not sheet.rows_sql:
             return []
-        values = compare.effective_values(sheet, values, testing)
+        chosen = values
+        values = compare.effective_values(sheet, chosen, testing)
+        exclude = compare.effective_exclusions(sheet, chosen, testing)
         query = compare.cube_query(
-            dataclasses.replace(sheet, cube_query=sheet.cube_rows_query), values=values
+            dataclasses.replace(sheet, cube_query=sheet.cube_rows_query),
+            values=values,
+            exclude=exclude,
         )
         query.pop("measures", None)
         cube_sql = self.compile(query)
-        where = compare.dash_where(sheet, values or {})
+        where = compare.dash_where(sheet, values, exclude)
         rows = self.query(rules.rows_diff_sql(sheet, cube_sql, where=where)).rows
         return rules.diffs_from(rows, sheet.keys)
 
@@ -298,7 +304,9 @@ def _combos(ctx: _Ctx, rng: random.Random, seed: int | None) -> None:
                 if not sheet.rows_sql:
                     break
                 applied = compare.effective_values(sheet, values)
-                where = compare.dash_where(sheet, applied)
+                where = compare.dash_where(
+                    sheet, applied, compare.effective_exclusions(sheet, values)
+                )
                 rows_sql = sheet.rows_sql.replace("{where}", f"({where})")
                 n = ctx.query(
                     f"SELECT COUNT(DISTINCT {sheet.student_column}) AS n FROM ({rows_sql})"

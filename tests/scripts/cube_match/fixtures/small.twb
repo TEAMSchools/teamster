@@ -26,6 +26,15 @@
               <groupfilter function='member' level='[none:region:nk]' member='&quot;Newark&quot;' />
             </groupfilter>
           </filter>
+          <filter class='categorical' column='[federated.abc].[none:expected_test:nk]'>
+            <groupfilter function='except' user:ui-domain='database' user:ui-enumeration='exclusive' xmlns:user='http://www.tableausoftware.com/xml/user'>
+              <groupfilter function='level-members' level='[none:expected_test:nk]' />
+              <groupfilter function='union'>
+                <groupfilter function='member' level='[none:expected_test:nk]' member='&quot;BOY-&gt;MOY&quot;' />
+                <groupfilter function='member' level='[none:expected_test:nk]' member='%null%' />
+              </groupfilter>
+            </groupfilter>
+          </filter>
           <filter class='quantitative' column='[federated.abc].[sum:grade_level:qk]' included-values='in-range'>
             <min>3</min>
             <max>8</max>

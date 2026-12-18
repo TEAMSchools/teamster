@@ -66,10 +66,29 @@ def effective_values(
     values = {
         f.caption: list(f.values)
         for f in sheet.filters
-        if f.member and f.column and f.values and f.caption != testing
+        if f.member and f.column and f.values and not f.exclude and f.caption != testing
     }
     values.update(overrides or {})
     return values
+
+
+def effective_exclusions(
+    sheet: Sheet, overrides: dict[str, list] | None = None, testing: str | None = None
+) -> dict[str, list]:
+    """Return the exclusive defaults a check applies: filters saved as "every
+    value except these", minus the filter under test and any filter given a
+    chosen value."""
+    chosen = set(overrides or {})
+    return {
+        f.caption: list(f.values)
+        for f in sheet.filters
+        if f.member
+        and f.column
+        and f.values
+        and f.exclude
+        and f.caption != testing
+        and f.caption not in chosen
+    }
 
 
 def display(value, sheet: Sheet) -> float | None:
@@ -90,7 +109,9 @@ def extra_groupings(sheet: Sheet, group_by: Sequence[FilterMap]) -> list[FilterM
     return [f for f in group_by if f.column and f.member and f.column not in sheet.keys]
 
 
-def dash_where(sheet: Sheet, values: dict[str, list]) -> str:
+def dash_where(
+    sheet: Sheet, values: dict[str, list], exclude: dict[str, list] | None = None
+) -> str:
     """Return the dashboard-side predicate for chosen filter values.
 
     Only mapped filters are applied; values compare as text, so a number
@@ -104,6 +125,16 @@ def dash_where(sheet: Sheet, values: dict[str, list]) -> str:
             continue
         listed = ", ".join(_literal(v) for v in chosen)
         parts.append(f"CAST({f.column} AS STRING) IN ({listed})")
+    for caption, dropped in (exclude or {}).items():
+        f = by_caption[caption]
+        keep = [v for v in dropped if v is not None]
+        tests = []
+        if None in dropped:
+            tests.append(f"{f.column} IS NOT NULL")
+        if keep:
+            listed = ", ".join(_literal(v) for v in keep)
+            tests.append(f"CAST({f.column} AS STRING) NOT IN ({listed})")
+        parts.append("(" + " AND ".join(tests) + ")")
     return " AND ".join(parts) or "TRUE"
 
 
@@ -111,6 +142,7 @@ def cube_query(
     sheet: Sheet,
     values: dict[str, list] | None = None,
     group_by: Sequence[FilterMap] = (),
+    exclude: dict[str, list] | None = None,
 ) -> dict:
     """Return the sheet's Cube query with chosen filter values and extra groupings."""
     query = copy.deepcopy(sheet.cube_query)
@@ -124,6 +156,17 @@ def cube_query(
                     "operator": "equals",
                     "values": [str(v) for v in chosen],
                 }
+            )
+    for caption, dropped in (exclude or {}).items():
+        f = by_caption[caption]
+        keep = [str(v) for v in dropped if v is not None]
+        if None in dropped:
+            query.setdefault("filters", []).append(
+                {"member": f.member, "operator": "set"}
+            )
+        if keep:
+            query.setdefault("filters", []).append(
+                {"member": f.member, "operator": "notEquals", "values": keep}
             )
     for f in extra_groupings(sheet, group_by):
         if f.member not in query.setdefault("dimensions", []):

@@ -32,13 +32,16 @@ class FilterMap:
         column: The dashboard source column it filters, if any.
         member: The Cube member for it; None means Cube has no member, so the
             report lists it as "Cube can't filter by <caption>".
-        values: The published default selection; None means every value.
+        values: The published default selection; None means every value. A
+            None inside the list stands for the null member.
+        exclude: Whether the default is every value except `values`.
     """
 
     caption: str
     column: str | None
     member: str | None
     values: list | None = None
+    exclude: bool = False
 
 
 @dataclass
