@@ -1,3 +1,4 @@
+import dataclasses
 import json
 from datetime import UTC, datetime
 
@@ -166,3 +167,24 @@ def test_tableau_failure_still_runs_and_reports(monkeypatch, tmp_path, capsys):
     monkeypatch.setattr(cli.run_mod, "run", fake)
     assert cli.main(["check", str(path), "--target", "b"]) == 0
     assert seen["published"] is None
+
+
+def test_check_one_sheet_runs_only_it_and_writes_no_result(
+    monkeypatch, tmp_path, capsys
+):
+    path = _wire(monkeypatch, tmp_path, validated=True)
+    d = _dashboard()
+    d.sheets.append(dataclasses.replace(d.sheets[0], name="Other Sheet"))
+    dashfile.save(d, path)
+    seen = {}
+
+    def fake(dash, cube, wh, published, target, budget_s=900, seed=None, **_):
+        seen["live"] = [s.name for s in dash.sheets if not s.skip]
+        r = RunResult(dash.key, target, "2026-12-17T16:00:00+00:00", steps_reached=7)
+        return r
+
+    monkeypatch.setattr(cli.run_mod, "run", fake)
+    assert cli.main(["check", str(path), "--sheet", "BAN 1"]) == 0
+    assert seen["live"] == ["BAN 1"]
+    assert not (tmp_path / "results").exists()
+    assert "only the named sheets" in capsys.readouterr().out

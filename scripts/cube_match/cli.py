@@ -110,6 +110,14 @@ def _check(args) -> int:
     d = _load(args.file)
     if d is None:
         return 2
+    partial = bool(args.sheet)
+    if partial:
+        wanted = set(args.sheet)
+        missing = wanted - {s.name for s in d.sheets}
+        if missing:
+            print(f"No sheet named {', '.join(sorted(missing))}", file=sys.stderr)
+            return 2
+        d.sheets = [s for s in d.sheets if s.name in wanted and not s.skip]
     try:
         published = workbook_published(d)
     except Exception as exc:  # noqa: BLE001 - the run reports it instead
@@ -125,7 +133,12 @@ def _check(args) -> int:
         seed=args.seed,
     )
     print(report.render(r))
-    if args.target == "production":
+    if partial:
+        print(
+            "This run checked only the named sheets, so it cannot validate the "
+            "dashboard and writes no result file."
+        )
+    elif args.target == "production":
         out = Path(args.file).parent / "results" / f"{d.key}.json"
         out.parent.mkdir(parents=True, exist_ok=True)
         out.write_text(
@@ -175,6 +188,12 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--budget", type=int, default=900, help="seconds")
     p.add_argument("--seed", type=int, default=None)
     p.add_argument("--cube-url", help="a local Cube's REST URL, for a branch")
+    p.add_argument(
+        "--sheet",
+        action="append",
+        default=[],
+        help="check only this sheet; repeat it; for building, never for validating",
+    )
     p.set_defaults(fn=_check)
 
     p = sub.add_parser(
