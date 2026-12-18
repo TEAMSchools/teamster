@@ -50,7 +50,7 @@ EXPECTED_ARGS = [
     "--release-idle-session-min",
     "30",
     "--confine-repo-settings",
-    "warn",
+    "enforce",
     "--base-dir",
     "/var/lib/claude-runner",
     "--repository-folder",

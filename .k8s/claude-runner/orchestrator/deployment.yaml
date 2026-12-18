@@ -42,7 +42,7 @@ spec:
             - --min-idle
             - "0"
             - --expected-spawn-seconds
-            - "600"
+            - "180"
           env:
             - name: ALLOWED_ACCOUNT_ID
               value: REPLACE_ME_ACCOUNT_ID
