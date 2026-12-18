@@ -1517,6 +1517,13 @@ sheets:
       value: "% of Total Distinct count of Schedule Student Number"
     export_aliases:
       region: { CAM: Camden, NEW: Newark, MIA: Miami, PAT: Paterson }
+      growth:
+        {
+          Miss Assess: Missing Assessment,
+          "1 ▲": 1 Level Growth,
+          "2+ ▲": 2+ Level Growth,
+          "1+ ▼": 1+ Negative Growth,
+        }
     parameters:
       Select Start Window Parameter: BOY
       Select End Window Parameter: MOY
