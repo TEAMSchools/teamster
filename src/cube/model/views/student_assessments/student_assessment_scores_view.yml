@@ -31,9 +31,11 @@ views:
           - count_scored
           - count_proficient
           - count_students
+          - count_students_proficient
           - count_assessments
           - pct_taken
           - pct_proficient
+          - pct_students_proficient
           - pct_proficient_formative
           - pct_proficient_crq
           - count_students_banded
@@ -186,6 +188,7 @@ views:
         includes:
           - grade_level
           - grade_level_band
+          - student_grade_band
           - graduation_year
           - year_in_network
           - is_retained_year
@@ -246,7 +249,8 @@ views:
               contains_pii: false
               ai_context: >-
                 A grade_band filter is a school filter. For a student's grade,
-                use grade_level.
+                use grade_level, or student_grade_band for its ES, MS or HS
+                level.
           - campus
           - city
           - school_id
@@ -297,14 +301,15 @@ views:
         figure is analyst-built; say so. Students can sit a diagnostic more than
         once in a window, mostly i-Ready. Repeat sittings inflate count_scored
         and pull pct_proficient down, because retakes score lower
-        (count_students is already distinct); de-duplicate them before a
-        student-level rate, and since which sitting counts is an open decision,
-        say which you kept. A missing current-year state result is a release
-        lag, not a defect. Query this view, not upstream i-Ready tables, which
-        carry re-pull duplicates. A CCSS code's own grade can differ from
-        grade_level_tested; that is spiral review, not an error. DIBELS holds
-        Benchmark and Progress Monitoring rows, which measure different things;
-        filter or group DIBELS questions by test_type.
+        (count_students is already distinct). Before a student-level rate,
+        de-duplicate them, or use pct_students_proficient, which counts a
+        student proficient if any sitting is; since which sitting counts is an
+        open decision, say which rule you used. A missing current-year state
+        result is a release lag, not a defect. Query this view, not upstream
+        i-Ready tables, which carry re-pull duplicates. A CCSS code's own grade
+        can differ from grade_level_tested; that is spiral review, not an error.
+        DIBELS holds Benchmark and Progress Monitoring rows, which measure
+        different things; filter or group DIBELS questions by test_type.
       folders:
         - name: Assessment
           members:
@@ -461,6 +466,7 @@ views:
             - last_enrolled_date
             - grade_level
             - grade_level_band
+            - student_grade_band
             - graduation_year
             - year_in_network
             - is_retained_year

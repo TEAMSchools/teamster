@@ -23,9 +23,10 @@ models:
               [schoolid, yearid, week_start_date, _dbt_source_project]
           config:
             severity: error
-      # int_students__enrollment_daily joins weeks on a date range, so two
-      # weeks sharing a day would double that day. End dates are inclusive,
-      # which is why gaps are required rather than allowed.
+      # int_students__enrollment_daily joins weeks on week_start_monday, so two
+      # weeks for one school sharing a Monday would double that week's days.
+      # End dates are inclusive, which is why gaps are required rather than
+      # allowed.
       - dbt_utils.mutually_exclusive_ranges:
           arguments:
             lower_bound_column: week_start_monday

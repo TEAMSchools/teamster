@@ -72,7 +72,11 @@ def test_installs_managed_settings_as_root():
 
 
 def test_removes_sudo_and_never_installs_op_gcloud_gh():
-    assert re.search(r"apt-get purge[^\n]*\bsudo\b", re.sub(r"\\\n", " ", DOCKERFILE))
+    joined = re.sub(r"\\\n", " ", DOCKERFILE)
+    # sudo's pre-removal script refuses without this when root has no password
+    assert re.search(r"SUDO_FORCE_REMOVE=yes apt-get purge[^\n]*\bsudo\b", joined)
+    # and the build fails if sudo survives anyway
+    assert re.search(r"!\s*command -v sudo", joined)
     assert "/etc/sudoers.d" in DOCKERFILE
     for line in instructions():
         if line.startswith("RUN ") and re.search(r"(install|add)\b", line):
