@@ -39,7 +39,9 @@
       - projects/1084591168360
 
 # The Claude runner pilot's nodes sit on this project's Shared VPC, so their
-# image pulls from the pilot project's own registry leave the perimeter.
+# image pulls from the pilot project's own registry leave the perimeter. The
+# identity is the default compute account 03-cluster.sh leaves on the nodes;
+# change it here if that script ever sets a node service account.
 - title: claude-runner-nodes-pull-own-images
   egressFrom:
     identities:
