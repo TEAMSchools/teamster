@@ -332,28 +332,31 @@ models:
         data_type: numeric
         description: >-
           Position of the score's band within the performance band set it was
-          scored against. Illuminate and Focus Assessments only; null for every
-          other source. Band sets differ in cut points, in band count, and in
-          which band starts mastery, so band 5 is not always the top. Not
-          comparable across assessments, or across response types within one
-          assessment: standard and group rows can carry different band labels
-          than the assessment's overall rows.
+          scored against. Illuminate and Focus Assessments and state tests only;
+          null for every other source. On a state test, the state's performance
+          level. Band sets differ in cut points, in band count, and in which
+          band starts mastery, so band 5 is not always the top. Not comparable
+          across assessments, or across response types within one assessment:
+          standard and group rows can carry different band labels than the
+          assessment's overall rows.
         config:
           meta:
             contains_pii: true
 
-      # Read from int_assessments__performance_band_union on source, band set
-      # id and band number.
+      # Internal rows read int_assessments__performance_band_union on source,
+      # band set id and band number; state rows read int_assessments__state_scores.
       - name: mastery_level
         data_type: string
         description: >-
           The band's level relative to its set's mastery band. At/Above is the
           mastery band and every band above it; Approaching is every band below
-          it labeled Level 2 on a Focus Assessments set, or the band directly
-          below the mastery band on an Illuminate set; Below is every other
-          band. Illuminate and Focus Assessments only; null for every other
-          source, for not-taken rows, and when the band set's setup breaks the
-          rule's assumptions.
+          it labeled Level 2 on a Focus Assessments set, the band directly below
+          the mastery band on an Illuminate set, or the level directly below the
+          state's proficiency cut on a state test (NJGPA has none); Below is
+          every other band. Illuminate and Focus Assessments and state tests
+          only; null for every other source, for not-taken rows, for a state
+          score with no level, and when an Illuminate or Focus Assessments band
+          set's setup breaks the rule's assumptions.
         config:
           meta:
             contains_pii: true
@@ -361,9 +364,11 @@ models:
       - name: is_far_below
         data_type: boolean
         description: >-
-          True for the lowest band of a set when it is not a mastery band.
-          Illuminate and Focus Assessments only; null for every other source,
-          for not-taken rows, and when the band set's setup breaks the level
+          True for the lowest band of a set when it is not a mastery band; on a
+          state test, level 1 when not proficient. Illuminate and Focus
+          Assessments and state tests only; null for every other source, for
+          not-taken rows, for a state score with no level, and when an
+          Illuminate or Focus Assessments band set's setup breaks the level
           rule's assumptions.
         config:
           meta:
@@ -488,6 +493,126 @@ models:
           meta:
             contains_pii: true
 
+      - name: test_school_level
+        data_type: string
+        description: >-
+          The school level of the state test taken: ES for grade 3 and 4 tests,
+          HS for high school tests (ALG02, GEO01, MATGP, ELA09, ELA10, ELA11,
+          ELAGP and SCI11, and ALG01 taken in grade 9 or higher), MS for every
+          other state test. Set by the test, not by the student's school. Null
+          for every other source.
+        config:
+          meta:
+            contains_pii: true
+
+      - name: student_growth_percentile
+        data_type: int64
+        description: >-
+          The student's growth percentile on the state test, from the state
+          score file. Filled on New Jersey rows from spring 2026; null on
+          earlier New Jersey rows, on Florida state rows, and for every other
+          source.
+        config:
+          meta:
+            contains_pii: true
+
+      - name: state_race_ethnicity
+        data_type: string
+        description: >-
+          The student's race and ethnicity as the New Jersey state score file
+          reports it, in the state's letter code. Null on New Jersey rows whose
+          file reports no race, on Florida state rows, and for every other
+          source.
+        config:
+          meta:
+            contains_pii: true
+
+      - name: state_multilingual_learner_status
+        data_type: string
+        description: >-
+          The student's multilingual learner status as the New Jersey state
+          score file reports it: Current, Exited within 4 years, or Not ML.
+          NJDOE's reporting group is Current plus Exited within 4 years. Files
+          that do not report former learners (PARCC, NJGPA before 2026) read
+          only Current or Not ML. Null where the file reports nothing, on
+          Florida state rows, and for every other source.
+        config:
+          meta:
+            contains_pii: true
+
+      - name: is_state_iep
+        data_type: boolean
+        description: >-
+          True when the New Jersey state score file reports an IEP. Null on
+          Florida state rows and for every other source.
+        config:
+          meta:
+            contains_pii: true
+
+      - name: is_state_504
+        data_type: boolean
+        description: >-
+          True when the New Jersey state score file reports a 504 plan. Null on
+          Florida state rows and for every other source.
+        config:
+          meta:
+            contains_pii: true
+
+      - name: is_state_economically_disadvantaged
+        data_type: boolean
+        description: >-
+          True when the New Jersey state score file reports the student as
+          economically disadvantaged, false when it reports not. Null where the
+          file reports neither, on Florida state rows, and for every other
+          source.
+        config:
+          meta:
+            contains_pii: true
+
+      - name: state_gender
+        data_type: string
+        description: >-
+          The student's gender as the New Jersey state score file reports it (F,
+          M or X). Null where the file reports none, on Florida state rows, and
+          for every other source.
+        config:
+          meta:
+            contains_pii: true
+
+      - name: percent_progress_to_typical_growth
+        data_type: numeric
+        description: >-
+          Percent of the student's annual typical growth target the i-Ready
+          diagnostic sitting reached, as the vendor reports it. 100 means the
+          target was met; the value is not capped and can run far above 100, so
+          an average is skewed by a few large values. Null on every row but
+          i-Ready overall rows.
+        config:
+          meta:
+            contains_pii: true
+
+      - name: percent_progress_to_stretch_growth
+        data_type: numeric
+        description: >-
+          Percent of the student's annual stretch growth target the i-Ready
+          diagnostic sitting reached, as the vendor reports it. 100 means the
+          target was met; the value is not capped and can run far above 100, so
+          an average is skewed by a few large values. Null on every row but
+          i-Ready overall rows.
+        config:
+          meta:
+            contains_pii: true
+
+      - name: is_latest_in_round
+        data_type: boolean
+        description: >-
+          True on the latest i-Ready diagnostic sitting the fact keeps for the
+          student, subject and testing round. Null on every row but i-Ready
+          overall rows.
+        config:
+          meta:
+            contains_pii: true
+
 unit_tests:
   - name: fct_assessment_scores_enrollment_scoped__dibels_pm_row
     description: >-
@@ -504,8 +629,37 @@ unit_tests:
         rows: []
       - input: ref("int_assessments__performance_band_union")
         rows: []
+      # sql format: a dict or empty mock reads the deferred relation, which
+      # lacks the state columns this model's upstream gains
       - input: ref("int_assessments__state_scores")
-        rows: []
+        format: sql
+        rows: |
+          select
+              cast(null as int64) as student_number,
+              cast(null as int64) as academic_year,
+              cast(null as string) as subject_area,
+              cast(null as string) as module_code,
+              cast(null as string) as administration_period,
+              cast(null as string) as assessment_type,
+              cast(null as string) as score_source,
+              cast(null as string) as _dbt_source_project,
+              cast(null as string) as performance_level_label,
+              cast(null as string) as illuminate_subject_area,
+              cast(null as string) as race_ethnicity,
+              cast(null as string) as mastery_level,
+              cast(null as string) as test_school_level,
+              cast(null as int64) as student_growth_percentile,
+              cast(null as numeric) as scale_score,
+              cast(null as bool) as is_proficient,
+              cast(null as bool) as is_504,
+              cast(null as bool) as is_iep,
+              cast(null as bool) as is_far_below,
+              cast(null as date) as test_date,
+              cast(null as int64) as performance_level,
+              cast(null as bool) as is_economically_disadvantaged,
+              cast(null as string) as gender,
+              cast(null as string) as multilingual_learner_status,
+          limit 0
       - input: ref("int_assessments__iready_domain_unpivot")
         rows: []
       - input: ref("stg_google_sheets__assessments__vendor_subject_crosswalk")
@@ -543,6 +697,9 @@ unit_tests:
               cast(null as string) as assessment_id,
               cast(null as int64) as proficiency_level_change_since_first_period,
               cast(null as int64) as proficiency_level_change_since_second_period,
+              cast(null as numeric) as percent_progress_to_typical_growth,
+              cast(null as numeric) as percent_progress_to_stretch_growth,
+              cast(null as bool) as is_latest_in_round,
               false as is_aimline_met,
               cast(50 as numeric) as aimline_score_goal,
               true as is_padded_benchmark_met,

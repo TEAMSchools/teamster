@@ -1,4 +1,59 @@
 with
+    -- the 3 files hold every Pearson row except NJGPA, whose staging drops these
+    -- fields
+    pearson_student_groups as (
+        select
+            _dbt_source_project,
+            studenttestuuid,
+            economicdisadvantagestatus as economic_disadvantage_status,
+
+            true as has_nj_ml_status_field,
+
+            coalesce(njmlstatus, njelstatus) as nj_ml_status,
+            coalesce(gender, sex) as gender,
+        from {{ ref("stg_pearson__njsla") }}
+
+        union all
+
+        select
+            _dbt_source_project,
+            studenttestuuid,
+            economicdisadvantagestatus as economic_disadvantage_status,
+
+            true as has_nj_ml_status_field,
+
+            coalesce(njmlstatus, njelstatus) as nj_ml_status,
+            coalesce(gender, sex) as gender,
+        from {{ ref("stg_pearson__njsla_science") }}
+
+        union all
+
+        select
+            _dbt_source_project,
+            studenttestuuid,
+            economicdisadvantagestatus as economic_disadvantage_status,
+
+            false as has_nj_ml_status_field,
+
+            njelstatus as nj_ml_status,
+            coalesce(gender, sex) as gender,
+        from {{ ref("stg_pearson__parcc") }}
+    ),
+
+    pearson as (
+        select
+            p.*,
+            g.has_nj_ml_status_field,
+            g.nj_ml_status,
+            g.economic_disadvantage_status,
+            g.gender,
+        from {{ ref("int_pearson__all_assessments") }} as p
+        left join
+            pearson_student_groups as g
+            on p._dbt_source_project = g._dbt_source_project
+            and p.studenttestuuid = g.studenttestuuid
+    ),
+
     unioned as (
         select
             _dbt_source_relation,
@@ -6,7 +61,6 @@ with
             `admin` as administration_round,
             administration_period,
             aligned_iep_status,
-            aligned_ml_status,
             aligned_performance_band_group,
             aligned_subject,
             aligned_test_code,
@@ -60,7 +114,15 @@ with
             _dbt_source_project,
 
             cast(null as int64) as student_growth_percentile,
-        from {{ ref("int_pearson__all_assessments") }}
+            nj_ml_status,
+            economic_disadvantage_status,
+            gender,
+            has_nj_ml_status_field,
+
+            case
+                economic_disadvantage_status when 'Y' then true when 'N' then false
+            end as is_economically_disadvantaged,
+        from pearson
 
         union all
 
@@ -70,7 +132,6 @@ with
             administration_round,
             administration_period,
             aligned_iep_status,
-            aligned_ml_status,
             aligned_performance_band_group,
             aligned_subject,
             aligned_test_code,
@@ -122,7 +183,36 @@ with
             aligned_aggregate_ethnicity,
             _dbt_source_project,
             student_growth_percentile,
+            nj_ml_status,
+            economic_disadvantage_status,
+            gender,
+
+            true as has_nj_ml_status_field,
+
+            case
+                economic_disadvantage_status when 'Y' then true when 'N' then false
+            end as is_economically_disadvantaged,
         from {{ ref("int_cambium__all_assessments") }}
+    ),
+
+    statused as (
+        select
+            *,
+
+            case
+                when nj_ml_status = 'Y'
+                then 'Current'
+                when nj_ml_status in ('F1', 'F2', 'F3', 'F4')
+                then 'Exited within 4 years'
+                -- a current learner the file left without a status
+                when multilingual_learner = 'Y'
+                then 'Current'
+                when has_nj_ml_status_field
+                then 'Not ML'
+                when multilingual_learner is not null
+                then 'Not ML'
+            end as multilingual_learner_status,
+        from unioned
     )
 
 select
@@ -131,7 +221,6 @@ select
     u.administration_round,
     u.administration_period,
     u.aligned_iep_status,
-    u.aligned_ml_status,
     u.aligned_performance_band_group,
     u.aligned_subject,
     u.aligned_test_code,
@@ -181,11 +270,24 @@ select
     u.aligned_aggregate_ethnicity,
     u._dbt_source_project,
     u.student_growth_percentile,
+    u.nj_ml_status,
+    u.economic_disadvantage_status,
+    u.gender,
+    u.is_economically_disadvantaged,
+    u.multilingual_learner_status,
 
     cast(u.state_student_id as string) as state_student_id,
 
     coalesce(x.student_number, u.student_number) as student_number,
-from unioned as u
+
+    -- NJDOE counts current learners and learners exited within 4 years
+    case
+        when u.multilingual_learner_status in ('Current', 'Exited within 4 years')
+        then 'ML'
+        when u.multilingual_learner_status = 'Not ML'
+        then 'Not ML'
+    end as aligned_ml_status,
+from statused as u
 left join
     {{ ref("stg_google_sheets__pearson__student_crosswalk") }} as x
     on u.student_test_uuid = x.student_test_uuid

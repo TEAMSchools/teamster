@@ -311,10 +311,18 @@ What `int_assessments__state_nj_scores` itself does:
   `last_or_surname`, `administration_round`, `scale_score` and so on), so both
   vendors land in one shape. Never assume a row in it is Pearson.
 - It casts `state_student_id` to string.
-- The race, ML and IEP mappings are not here. They are written twice, once in
-  the pearson package `int_pearson__all_assessments` and once in the cambium
-  package `int_cambium__all_assessments`, because neither package can call into
-  the other. The Pearson side is frozen, so in practice the Cambium model has to
+- It derives the multilingual-learner status itself, in
+  `multilingual_learner_status`, once after the two vendors are unioned, from
+  the state file's `nj_ml_status`: `Current` (code `Y`), `Exited within 4 years`
+  (codes `F1` to `F4`) or `Not ML`. A row whose file left the status blank but
+  marks a current learner is `Current`. PARCC and Pearson NJGPA files carry no
+  exit codes, so their rows read only `Current` or `Not ML`.
+- `aligned_ml_status` is NJDOE's reporting group over that status: `ML` is
+  `Current` plus `Exited within 4 years`.
+- The race and IEP mappings are not here. They are written twice, once in the
+  pearson package `int_pearson__all_assessments` and once in the cambium package
+  `int_cambium__all_assessments`, because neither package can call into the
+  other. The Pearson side is frozen, so in practice the Cambium model has to
   keep matching it.
 - Cambium reports an abandoned attempt as its own scored row. The cambium
   package model keeps only `test_status = 'completed'`, in both its NJSLA and
@@ -469,12 +477,13 @@ except the Camden City AY2025 subgroups under
 [Known issues](#camden-city-has-no-ay2025-race-economic-status-ml-or-disability-comps).
 NJ has no 2019 or 2020 rows (COVID) and Paterson starts at 2023.
 
-Paterson City's AY2025 ML comps are loaded as published, but read them against
-AY2024 with care. NJDOE's 2025-26 files count far more current MLs in Paterson
-City than the 2024-25 files did (586 against 396 in grade 3 ELA) and no former
-MLs at all. The files' own ML-Yes field agrees with the new count, so the rows
-stand, but the jump may come from how the field was recorded rather than from
-the students.
+The sheet's ML rows are NJDOE's all-learner group, current plus former MLs, the
+definition KTAF's own ML group follows. Paterson City's AY2025 ML comps are
+loaded as published, but read them with care. NJDOE's 2025-26 files record
+almost no former MLs in Paterson City (none in grade 3 ELA, against 109 the year
+before) and far more current MLs (586 against 396). The ML group moves less (586
+against 505), so the files may have recorded former learners as current. The
+files' own ML-Yes field agrees with the current count, so the rows stand.
 
 #### Interim comps from media, before the official files
 
@@ -602,8 +611,8 @@ those breakouts describe how the fields were recorded, not the students:
 
 - Race: most testers are Declined-To-Report.
 - Economic status: most testers are not economically disadvantaged.
-- ML: the current-ML count is a fraction of the files' own ML-Yes count (18
-  against 70 in grade 3 ELA).
+- ML: the ML count, current plus former, is a fraction of the files' own ML-Yes
+  count (18 against 70 in grade 3 ELA), and no former MLs are recorded.
 - Disability: the count is suppressed in nearly every test, including tests
   where IEP-Yes counts 50 to 82 students, and falls well short of IEP-Yes in
   grade 11 science and NJGPA ELA.

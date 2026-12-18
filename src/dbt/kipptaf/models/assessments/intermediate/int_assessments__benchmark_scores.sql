@@ -115,6 +115,14 @@ with
             cast(null as int64) as proficiency_level_change_since_first_period,
             cast(null as int64) as proficiency_level_change_since_second_period,
 
+            percent_progress_to_annual_typical_growth_percent
+            as percent_progress_to_typical_growth,
+            percent_progress_to_annual_stretch_growth_percent
+            as percent_progress_to_stretch_growth,
+
+            -- rn_subj_round ranks the round's sittings latest first
+            rn_subj_round = 1 as is_latest_in_round,
+
             'iready' as score_source,
             'iready' as source_system,
 
@@ -165,6 +173,9 @@ with
 
             cast(null as int64) as proficiency_level_change_since_first_period,
             cast(null as int64) as proficiency_level_change_since_second_period,
+            cast(null as numeric) as percent_progress_to_typical_growth,
+            cast(null as numeric) as percent_progress_to_stretch_growth,
+            cast(null as bool) as is_latest_in_round,
 
             'star' as score_source,
             'renlearn' as source_system,
@@ -226,6 +237,10 @@ with
             measure_standard_level_change_since_moy
             as proficiency_level_change_since_second_period,
 
+            cast(null as numeric) as percent_progress_to_typical_growth,
+            cast(null as numeric) as percent_progress_to_stretch_growth,
+            cast(null as bool) as is_latest_in_round,
+
             'dibels' as score_source,
             'amplify' as source_system,
             -- DIBELS test_type, an administration key input: keep in step across models
@@ -275,6 +290,9 @@ with
             cast(null as string) as assessment_id,
             cast(null as int64) as proficiency_level_change_since_first_period,
             cast(null as int64) as proficiency_level_change_since_second_period,
+            cast(null as numeric) as percent_progress_to_typical_growth,
+            cast(null as numeric) as percent_progress_to_stretch_growth,
+            cast(null as bool) as is_latest_in_round,
 
             'dibels_pm' as score_source,
             'amplify' as source_system,
@@ -345,6 +363,9 @@ with
             cast(null as string) as assessment_id,
             cast(null as int64) as proficiency_level_change_since_first_period,
             cast(null as int64) as proficiency_level_change_since_second_period,
+            cast(null as numeric) as percent_progress_to_typical_growth,
+            cast(null as numeric) as percent_progress_to_stretch_growth,
+            cast(null as bool) as is_latest_in_round,
 
             'dibels_pm' as score_source,
             'amplify' as source_system,
@@ -428,6 +449,9 @@ with
             cast(null as string) as assessment_id,
             cast(null as int64) as proficiency_level_change_since_first_period,
             cast(null as int64) as proficiency_level_change_since_second_period,
+            cast(null as numeric) as percent_progress_to_typical_growth,
+            cast(null as numeric) as percent_progress_to_stretch_growth,
+            cast(null as bool) as is_latest_in_round,
 
             'dibels_pm' as score_source,
             'amplify' as source_system,
@@ -510,6 +534,9 @@ select
     u.assessment_id,
     u.proficiency_level_change_since_first_period,
     u.proficiency_level_change_since_second_period,
+    u.percent_progress_to_typical_growth,
+    u.percent_progress_to_stretch_growth,
+    u.is_latest_in_round,
     u.is_aimline_met,
     u.aimline_score_goal,
     u.is_padded_benchmark_met,

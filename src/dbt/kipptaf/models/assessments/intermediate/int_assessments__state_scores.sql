@@ -39,6 +39,10 @@ with
             aligned_ml_status,
             aligned_aggregate_ethnicity,
             aligned_iep_status,
+            student_growth_percentile,
+            is_economically_disadvantaged,
+            gender,
+            multilingual_learner_status,
 
             'state_nj' as score_source,
             'pearson' as crosswalk_source_system,
@@ -88,10 +92,42 @@ with
             cast(null as string) as aligned_ml_status,
             cast(null as string) as aligned_aggregate_ethnicity,
             cast(null as string) as aligned_iep_status,
+            cast(null as int64) as student_growth_percentile,
+            cast(null as bool) as is_economically_disadvantaged,
+            cast(null as string) as gender,
+            cast(null as string) as multilingual_learner_status,
 
             'state_fl' as score_source,
             'fldoe' as crosswalk_source_system,
         from {{ ref("int_fldoe__all_assessments") }}
+    ),
+
+    banded as (
+        select
+            *,
+
+            case
+                -- high school state test codes
+                when
+                    module_code in (
+                        'ALG02',
+                        'GEO01',
+                        'MATGP',
+                        'ELA09',
+                        'ELA10',
+                        'ELA11',
+                        'ELAGP',
+                        'SCI11'
+                    )
+                then 'HS'
+                -- Algebra I is a high school test from grade 9
+                when
+                    module_code = 'ALG01'
+                    and coalesce(grade_level_when_assessed, test_grade) >= 9
+                then 'HS'
+                else '3-8'
+            end as test_grade_range,
+        from unioned
     )
 
 select
@@ -134,6 +170,11 @@ select
     u.aligned_ml_status,
     u.aligned_aggregate_ethnicity,
     u.aligned_iep_status,
+    u.student_growth_percentile,
+    u.is_economically_disadvantaged,
+    u.gender,
+    u.multilingual_learner_status,
+    u.test_grade_range,
     u.crosswalk_source_system as source_system,
 
     coalesce(x.illuminate_subject_area, u.raw_subject) as illuminate_subject_area,
@@ -149,6 +190,13 @@ select
         false
     ) as is_annual_state_test,
 
+    u.iep_status = 'Has IEP' as is_iep,
+    if(
+        u.performance_level is not null,
+        u.performance_level = 1 and u.is_proficient is not true,
+        null
+    ) as is_far_below,
+
     case
         when u.score_source = 'state_fl' and u.assessment_name = 'EOC'
         then u.academic_year + 1
@@ -162,7 +210,27 @@ select
             and u.administration_period = 'PM1'
         then u.academic_year
     end as benchmark_academic_year,
-from unioned as u
+
+    case
+        when u.performance_level is null
+        then null
+        when u.is_proficient
+        then 'At/Above'
+        -- level 1 is the lowest level, never Approaching
+        when u.is_approaching_int = 1 and u.performance_level > 1
+        then 'Approaching'
+        else 'Below'
+    end as mastery_level,
+
+    case
+        when u.test_grade_range = 'HS'
+        then 'HS'
+        -- NJDOE reports grade 3 and 4 tests as elementary
+        when u.test_grade in (3, 4)
+        then 'ES'
+        else 'MS'
+    end as test_school_level,
+from banded as u
 left join
     {{ ref("stg_google_sheets__assessments__vendor_subject_crosswalk") }} as x
     on u.crosswalk_source_system = x.source_system
