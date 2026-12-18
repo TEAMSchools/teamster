@@ -13,6 +13,30 @@ models:
           config:
             severity: error
     columns:
+      - name: cadence
+        data_type: string
+        description:
+          weekly or biweekly. A biweekly school's goal covers its week and the
+          previous live week.
+        data_tests:
+          - not_null:
+              config:
+                severity: warn
+              description:
+                A weekly_goals row has no cadence, so its completed count and
+                goal met are blank on the dashboard. Fill in weekly or biweekly
+                on the weekly_goals tab.
+          - accepted_values:
+              arguments:
+                values:
+                  - weekly
+                  - biweekly
+              config:
+                severity: warn
+              description:
+                A weekly_goals row has a cadence other than weekly or biweekly
+                (check case and spelling), so its completed count and goal met
+                are blank on the dashboard. Fix it on the weekly_goals tab.
       - name: week_start_date
         data_type: date
         description: Monday the goal week starts.
@@ -35,8 +59,3 @@ models:
       - name: notes
         data_type: string
         description: Recruitment team notes, such as a paused goal.
-      - name: cadence
-        data_type: string
-        description:
-          weekly or biweekly. A biweekly school's goal covers its week and the
-          previous live week.

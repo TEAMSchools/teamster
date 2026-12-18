@@ -39,11 +39,11 @@ models:
                 field: school
               config:
                 severity: warn
-                where: school is not null
+                where: counts_as_demo
               description:
-                The school short name does not match any school on the
-                weekly_goals tab, so its demos never count toward a goal. Fix
-                the school_aliases tab or the weekly_goals tab.
+                A demo's school short name does not match any school on the
+                weekly_goals tab, so the demo counts toward no goal. Fix the
+                school_aliases tab or the weekly_goals tab.
       - name: source
         data_type: string
         description: Calendar system the meeting came from (outlook, calendly).

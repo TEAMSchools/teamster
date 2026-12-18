@@ -47,11 +47,14 @@ with
             cadence,
             demos_completed_in_week,
 
-            if(
-                cadence = 'biweekly',
-                demos_completed_in_week + coalesce(demos_completed_previous_week, 0),
-                demos_completed_in_week
-            ) as demos_completed,
+            case
+                cadence
+                when 'weekly'
+                then demos_completed_in_week
+                when 'biweekly'
+                then
+                    demos_completed_in_week + coalesce(demos_completed_previous_week, 0)
+            end as demos_completed,
         from with_previous
     )
 

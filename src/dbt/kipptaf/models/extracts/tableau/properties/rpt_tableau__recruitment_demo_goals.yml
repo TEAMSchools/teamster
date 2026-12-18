@@ -3,11 +3,11 @@ models:
     description: >-
       Recruitment Dashboard demos-vs-goal view. Completed demos against the
       weekly demo goal, 1 row per school per live week from the weekly_goals
-      tab. A live week with no demos shows 0. Demos in a dead week (no goal row)
-      count toward no week. For a biweekly school, each live week's completed
-      count adds the previous live week's own count, so the goal covers 2 live
-      weeks; the school's first live week has nothing before it and counts only
-      itself.
+      tab. A live week with no demos shows 0. Demos in a dead week (no goal
+      row), or whose school is not on the weekly_goals tab, count toward no
+      week. For a biweekly school, each live week's completed count adds the
+      previous live week's own count, so the goal covers 2 live weeks; the
+      school's first live week has nothing before it and counts only itself.
     data_tests:
       - dbt_utils.unique_combination_of_columns:
           arguments:
@@ -20,12 +20,20 @@ models:
       - name: week_start_date
         data_type: date
         description: Monday the goal week starts.
-      - name: event_type
-        data_type: string
-        description: Meeting type the goal counts (Demo).
+        data_tests:
+          - not_null:
+              config:
+                severity: error
       - name: school
         data_type: string
         description: School short name.
+        data_tests:
+          - not_null:
+              config:
+                severity: error
+      - name: event_type
+        data_type: string
+        description: Meeting type the goal counts (Demo).
       - name: region
         data_type: string
         description: Region of the school, from the weekly_goals tab.
@@ -52,7 +60,7 @@ models:
         description:
           Completed demos measured against the goal. Weekly schools use this
           week's count. Biweekly schools add the previous live week's
-          demos_completed_in_week.
+          demos_completed_in_week. Null when cadence is not weekly or biweekly.
       - name: is_goal_met
         data_type: boolean
         description:
