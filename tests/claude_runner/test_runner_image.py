@@ -130,12 +130,14 @@ def test_dockerignore_keeps_local_dbt_files_out():
 def test_dbt_needs_no_network_beyond_bigquery():
     # The session's egress allows no dbt host: dbt must not phone home, check
     # for updates, or download its BigQuery driver at run time.
-    env = "\n".join(line for line in instructions() if line.startswith("ENV "))
-    assert "DBT_SEND_ANONYMOUS_USAGE_STATS=false" in env
-    assert "DBT_DISABLE_VERSION_CHECK=true" in env
     lines = instructions()
+    env = "\n".join(line for line in lines if line.startswith("ENV "))
+    # both names: the run showed the pair works, not which name dbt reads
+    assert "DBT_SEND_ANONYMOUS_USAGE_STATS=false" in env
+    assert "DBT_ENGINE_SEND_ANONYMOUS_USAGE_STATS=false" in env
+    assert "DBT_DISABLE_VERSION_CHECK=true" in env
     (i,) = [n for n, line in enumerate(lines) if "dbt system install-drivers" in line]
-    assert "libadbc_driver_bigquery-" in lines[i]
+    assert "! -name 'libadbc_driver_bigquery-*' -delete" in lines[i]
     # the driver cache is per-user: bake it as the session user
     users = [line.split()[1] for line in lines[:i] if line.startswith("USER ")]
     assert users[-1] == "vscode"

@@ -18,8 +18,10 @@ ARG CLAUDE_CODE_VERSION=2.1.345
 ARG CLAUDE_CODE_SHA256=ae700e8ead0ca546017716bb07d708b13647de63e0cb9218eed14f3ec59139d6
 
 # The session's egress allows no dbt host, so dbt must not send usage stats or
-# check for updates; either call hangs until it times out.
+# check for updates; either call hangs until it times out. Both stats names are
+# set: a session showed the pair works, not which name dbt reads.
 ENV DBT_DISABLE_VERSION_CHECK=true \
+    DBT_ENGINE_SEND_ANONYMOUS_USAGE_STATS=false \
     DBT_SEND_ANONYMOUS_USAGE_STATS=false \
     DBT_PROFILES_DIR=/workspaces/teamster/.dbt \
     PATH=/opt/teamster-venv/bin:${PATH} \
