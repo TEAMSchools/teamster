@@ -195,3 +195,23 @@ def test_vpc_sc_rule_is_bigquery_only():
     assert rule["ingressFrom"]["identities"] == [gsa]
     ops = rule["ingressTo"]["operations"]
     assert [o["serviceName"] for o in ops] == ["bigquery.googleapis.com"]
+
+
+def test_vpc_sc_lets_pilot_nodes_pull_only_their_own_images():
+    # Pilot nodes sit on the Shared VPC inside the perimeter, so pulls from the
+    # pilot's registry are egress; without this rule, enforcing blocks them.
+    rules = yaml.safe_load((GCLOUD_DIR.parent / "vpc-sc/egress.yaml").read_text())
+    [rule] = [r for r in rules if r["title"] == "claude-runner-nodes-pull-own-images"]
+    pilot = "512433820385"
+    assert rule["egressFrom"]["identities"] == [
+        f"serviceAccount:{pilot}-compute@developer.gserviceaccount.com"
+    ]
+    assert rule["egressTo"]["operations"] == [
+        {
+            "serviceName": "artifactregistry.googleapis.com",
+            "methodSelectors": [
+                {"method": "artifactregistry.googleapis.com/DockerRead"}
+            ],
+        }
+    ]
+    assert rule["egressTo"]["resources"] == [f"projects/{pilot}"]
