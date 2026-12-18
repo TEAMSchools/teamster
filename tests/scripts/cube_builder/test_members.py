@@ -1,3 +1,5 @@
+import urllib.parse
+
 # trunk-ignore(pyright/reportMissingImports): conftest.py registers cube_builder
 from cube_builder import members
 
@@ -227,3 +229,44 @@ def test_builder_cube_reads_meta_through_cube_match():
     )
     assert cube.meta() == {"cubes": []}
     assert calls == [("GET", "https://cube.example/cubejs-api/v1/meta")]
+
+
+def test_members_compiles_through_a_real_builder_cube_and_skips_a_nested_sql_error():
+    meta = {
+        "cubes": [
+            {
+                "name": "v",
+                "type": "view",
+                "measures": [{"name": "v.m", "title": "M"}, {"name": "v.bad"}],
+                "dimensions": [],
+            }
+        ]
+    }
+
+    def fetch(method, url, headers, body):
+        if url.endswith("/meta"):
+            return meta
+        if "v.bad" in urllib.parse.unquote(url):
+            return {"sql": {"error": "cannot compile v.bad"}}
+        return {
+            "sql": {
+                "sql": [
+                    "SELECT sum(`t`.x) `v__m` FROM kipptaf_marts.fct_a AS `t` WHERE `t`.y = ?",
+                    ["1"],
+                ]
+            }
+        }
+
+    cube = members.BuilderCube(
+        "https://cube.example/cubejs-api/v1",
+        "s",
+        "analyst@example.org",
+        fetch=fetch,
+        sleep=lambda s: None,
+    )
+    skipped: list[dict] = []
+
+    found = members.members(cube, skipped)
+
+    assert [(m.name, m.sql, m.fact) for m in found] == [("v.m", "sum(`t`.x)", "fct_a")]
+    assert [s["name"] for s in skipped] == ["v.bad"]

@@ -11,7 +11,6 @@ import re
 
 # trunk-ignore(bandit/B405): types only; parsing goes through defusedxml
 import xml.etree.ElementTree as ET
-from collections import defaultdict
 from dataclasses import dataclass
 
 import defusedxml.ElementTree as SafeET

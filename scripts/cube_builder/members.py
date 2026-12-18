@@ -190,7 +190,13 @@ def members(cube: BuilderCube, skipped: list[dict] | None = None) -> list[Member
             try:
                 compiled = cube.compile({"measures": [name]})
                 sql = _measure_expression(compiled.sql, owner, short)
-            except CubeError as exc:
+            except (CubeError, KeyError, TypeError) as exc:
+                # A reply with no SQL (an error nested under `sql`) skips the measure.
+                exc = (
+                    exc
+                    if isinstance(exc, CubeError)
+                    else CubeError(f"no SQL in Cube's reply ({exc!r})")
+                )
                 if skipped is not None:
                     skipped.append({"name": name, "reason": str(exc)})
                 continue

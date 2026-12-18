@@ -211,7 +211,6 @@ def test_inventory_shows_the_groups_of_a_code_group_on_a_shelf():
 
 
 def test_inventory_lists_a_code_group_used_only_as_a_filter():
-    from pathlib import Path
 
     xml = (Path(__file__).parent / "fixtures" / "dki_grid.twb").read_text()
 
