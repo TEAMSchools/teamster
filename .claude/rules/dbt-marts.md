@@ -18,9 +18,11 @@ materialization, FK declarations, pre-merge checklist):
 
 Dimensional marts (star schema) are consumed by Cube, Tableau, and the `rpt_`
 layer. Bridge models (`bridge_*`) resolve a many-to-many relationship. They have
-3 uses: link 2 dimensions, link a fact to a group of dimension rows, or list
-every path through a ragged hierarchy. A bridge whose relationship changes over
-time carries effective dates, like a type 2 dimension.
+4 uses: link 2 dimensions, link a fact to a group of dimension rows, list every
+path through a ragged hierarchy, or record who was expected to have an event (an
+expectation row: `bridge_assessment_expectations_student_scoped`). A bridge
+whose relationship changes over time carries effective dates, like a type 2
+dimension.
 
 ### Grain
 
@@ -30,9 +32,10 @@ whether its grain already exists, its name, its keys, then its columns.
 - Fact or dimension. Each FK on a fact row names at most 1 row of its dimension
   or parent fact (_Parent-fact inheritance_), so a dimension is only something
   each event row carries a key to at most 1 row of. Rows of measures about a
-  population (counts, rates, published benchmark figures that many scores are
-  compared against) are a fact. Classify by that test, not by an existing
-  model's `dim_` or `fct_` prefix.
+  population (counts, rates, published comparison figures such as a state's
+  proficiency rate) are a fact; a published cut score is a decode (_Goal or
+  decode_ below). Classify by that test, not by an existing model's `dim_` or
+  `fct_` prefix.
 - 1 fact per grain. Before adding a fact, check whether an existing fact has its
   grain and keys (`fct_assessment_scores_enrollment_scoped` holds 1 row per
   score sat, for every source). If one does, add the values there under
