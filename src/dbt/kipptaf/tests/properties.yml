@@ -1536,6 +1536,20 @@ data_tests:
       any date.
     config:
       severity: error
+  - name: fct_survey_responses__unique_response_key
+    description: >-
+      Fails when 2 rows of fct_survey_responses share a survey_response_key. A
+      Google Forms grid or check-all-that-apply question writes several answers
+      per response and question, which would duplicate the key. The mart is a
+      view, and a test on a view runs only when its code changes, so this check
+      runs on the nightly build of int_surveys__manager_survey_details, which
+      feeds the mart.
+    config:
+      severity: error
+      meta:
+        dagster:
+          ref:
+            name: int_surveys__manager_survey_details
   - name: dim_staff_reporting_chain__no_reporting_loop
     description: >-
       Fails when 2 staff each sit above the other in the reporting chain, which
