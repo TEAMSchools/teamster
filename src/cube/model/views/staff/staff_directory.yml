@@ -31,14 +31,21 @@ views:
           - full_time_equivalency
           - effective_start_date
 
-      - join_path: staff_work_history.dates
-        prefix: true
+      # Bounded dates (see staff_work_history_dates). Aliased to the dates_*
+      # names the plain dates join used to give them.
+      - join_path: staff_work_history.staff_work_history_dates
+        prefix: false
         includes:
-          - date_day
-          - academic_year
-          - month_name
-          - month_number
-          - year_number
+          - name: date_day
+            alias: dates_date_day
+          - name: academic_year
+            alias: dates_academic_year
+          - name: month_name
+            alias: dates_month_name
+          - name: month_number
+            alias: dates_month_number
+          - name: year_number
+            alias: dates_year_number
 
       - join_path: staff_work_history.staff
         prefix: false

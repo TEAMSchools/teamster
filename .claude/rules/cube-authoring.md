@@ -56,6 +56,14 @@ and diagnostics are in the `cube-ops` skill.
   `sql:` (Cube custom-calendar recipe). `many_to_one` fan-trap protection trusts
   your declared `relationship` + `primary_key`, so any non-overlap invariant the
   join relies on must be test-enforced upstream in dbt.
+- **Bound a range join's input, not its ON clause.** Cube emits every join as a
+  `LEFT JOIN`, and BigQuery does not push an ON-clause bound into the joined
+  side of a range join, so it scans all of `dim_dates` to 9999. Bound the input
+  with a cube that `extends` the join-less target and sets
+  `sql: SELECT * FROM <mart> WHERE <bound>`
+  (`staff/staff_work_history_dates.yml`). That filtered single-table select is
+  the one exception to the rule above: it reads 1 model, and its `*` cannot
+  collide. Never bound with a floor that only today's data satisfies.
 - **Join on keys and readable columns**, never a hard-coded hash literal. A role
   cube over 1 slice of a fact joins on its key columns plus a readable literal
   (`{CUBE}.discipline = 'ELA'`), not on a precomputed surrogate-key value.
