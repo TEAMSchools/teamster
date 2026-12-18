@@ -1,0 +1,2986 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Data engineering platform for KIPP TEAM & Family Schools">
+      
+      
+      
+      
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../../images/truck.svg">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+    
+    
+      
+        <title>KIPP Miami FAST Lean Rebuild Implementation Plan - teamster</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../../assets/stylesheets/main.57a0d79d.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("../../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    <body dir="ltr">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#kipp-miami-fast-lean-rebuild-implementation-plan" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow md-header--lifted" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../../.." title="teamster" class="md-header__button md-logo" aria-label="teamster" data-md-component="logo">
+      
+  <img src="../../../images/truck.svg" alt="logo">
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            teamster
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              KIPP Miami FAST Lean Rebuild Implementation Plan
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/TEAMSchools/teamster" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M173.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6m-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3m44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9M252.8 8C114.1 8 8 113.3 8 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C436.2 457.8 504 362.9 504 252 504 113.3 391.5 8 252.8 8M105.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1m-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7m32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1m-11.4-14.7c-1.6 1-1.6 3.6 0 5.9s4.3 3.3 5.6 2.3c1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2"/></svg>
+  </div>
+  <div class="md-source__repository">
+    TEAMSchools/teamster
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+    
+      
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../.." class="md-tabs__link">
+        
+  
+  
+    
+  
+  Home
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../../guides/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Guides
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../../troubleshooting/dagster/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Troubleshooting
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../../reference/architecture/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Reference
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../../models/fresh-dashboard-data-model/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Models
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../../reference/automations/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Automations
+
+      </a>
+    </li>
+  
+
+      
+    </ul>
+  </div>
+</nav>
+    
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../../.." title="teamster" class="md-nav__button md-logo" aria-label="teamster" data-md-component="logo">
+      
+  <img src="../../../images/truck.svg" alt="logo">
+
+    </a>
+    teamster
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/TEAMSchools/teamster" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M173.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6m-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3m44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9M252.8 8C114.1 8 8 113.3 8 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C436.2 457.8 504 362.9 504 252 504 113.3 391.5 8 252.8 8M105.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1m-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7m32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1m-11.4-14.7c-1.6 1-1.6 3.6 0 5.9s4.3 3.3 5.6 2.3c1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2"/></svg>
+  </div>
+  <div class="md-source__repository">
+    TEAMSchools/teamster
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../../guides/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Guides
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_2" id="__nav_2_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Guides
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/codespaces/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Codespaces
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/local-development/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Local Development
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/dagster/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Dagster
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/google-sheets/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Google Sheets & Forms
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/launch-page-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Launch Page
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/adp-location-renames/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADP Location Renames
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/dbt-development/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    dbt Development
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/sftp-integration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    SFTP Integration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/superpowers/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Claude Code & Superpowers
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/cube/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Cube
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/cube-dashboard-build/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Moving a Dashboard to Cube
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/cube-match/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    cube-match
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../cube-match/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Does Cube Match the Dashboard?
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/claude-cube-connector/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Claude + Cube Connector
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/cube-access-individual-exceptions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Cube Access - Individual Exceptions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/tableau-permissions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tableau Permissions (People Data)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Troubleshooting
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Troubleshooting
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../troubleshooting/dagster/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Dagster
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../troubleshooting/dbt/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    dbt
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../troubleshooting/vscode/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    VS Code
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../troubleshooting/vpc-service-controls/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    VPC Service Controls
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reference
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Reference
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/architecture/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Architecture
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/adding-an-integration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Adding an Integration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/io-managers/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    IO Managers
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/fiscal-year-partitioning/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Fiscal Year & Partitioning
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/dbt-conventions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    dbt Conventions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/finalsite-focus-import/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Finalsite to Focus Import
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/marts-data-models/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Marts Data Models
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/automation-conditions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Automation Conditions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Models
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Models
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/fresh-dashboard-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    FRESH Dashboard Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/carat-dashboard-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CARAT Dashboard Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/gradebook-audit-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Gradebook Audit Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/csgf-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CSGF Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/crdc-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CRDC Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/ddi-stack-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    DDI Stack Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/hs-early-warning-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    HS Early Warning Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/dibels-dashboard-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    DIBELS Dashboard Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/stat-dashboard-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    STAT Dashboard Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/njdoe-universal-screener-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    NJDOE Universal Screener Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/athletic-eligibility-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Athletic Eligibility Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/academic-health-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Academic Health Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/grad-plan-tracking-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Grad Plan Tracking Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/ignite-r2i-extract/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    IGNITE R2I Extract
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/miami-fast-dashboard-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    KIPP Miami FAST Dashboard Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/automations/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Automations
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#global-constraints" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Global Constraints
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#review-focus" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Review Focus
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#part-1-dbt-pr" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Part 1: dbt PR
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Part 1: dbt PR">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#task-1-restore-the-reporting-category-passthrough" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Task 1: Restore the reporting-category passthrough
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#task-2-add-the-prior-sublevels-floor-to-int_assessments__fast_previous_year" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Task 2: Add the prior sublevel's floor to int_assessments__fast_previous_year
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#task-3-rewrite-and-re-enable-rpt_tableau__miami_fast" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Task 3: Rewrite and re-enable rpt_tableau__miami_fast
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#task-4-document-the-data-model" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Task 4: Document the data model
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#task-5-repo-checks-and-pr" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Task 5: Repo checks and PR
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#part-2-workbook-on-a-review-copy" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Part 2: Workbook, on a review copy
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Part 2: Workbook, on a review copy">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#task-6-pull-and-strip-to-fast" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Task 6: Pull and strip to FAST
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#task-7-swap-to-the-new-column-list-and-probe" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Task 7: Swap to the new column list and probe
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#task-8-overview-dashboard" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Task 8: Overview dashboard
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#task-9-my-students-dashboard" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Task 9: My students dashboard
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#task-10-review-and-hand-over" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Task 10: Review and hand over
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#part-3-cutover" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Part 3: Cutover
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Part 3: Cutover">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#task-11-production-publish-and-exposure" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Task 11: Production publish and exposure
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+    <a href="https://github.com/TEAMSchools/teamster/edit/main/docs/superpowers/plans/2026-12-12-miami-fast-lean-rebuild.md" title="Edit this page" class="md-content__button md-icon" rel="edit">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M10 20H6V4h7v5h5v3.1l2-2V8l-6-6H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h4zm10.2-7c.1 0 .3.1.4.2l1.3 1.3c.2.2.2.6 0 .8l-1 1-2.1-2.1 1-1c.1-.1.2-.2.4-.2m0 3.9L14.1 23H12v-2.1l6.1-6.1z"/></svg>
+    </a>
+  
+  
+
+
+<h1 id="kipp-miami-fast-lean-rebuild-implementation-plan">KIPP Miami FAST Lean Rebuild Implementation Plan</h1>
+<blockquote>
+<p><strong>For agentic workers:</strong> REQUIRED SUB-SKILL: Use
+superpowers:subagent-driven-development or superpowers:executing-plans to
+implement this plan task-by-task. Steps use checkbox (<code>- [ ]</code>) syntax for
+tracking.</p>
+</blockquote>
+<p><strong>Goal:</strong> Rebuild the KIPP Miami FAST workbook as 2 dashboards (Overview, My
+students) on 1 current-year, FAST-only <code>rpt_tableau__miami_fast</code>.</p>
+<p><strong>Architecture:</strong> Part 1 is a dbt PR: restore the reporting-category
+passthrough, add 1 column to <code>int_assessments__fast_previous_year</code>, and rewrite
+and re-enable <code>rpt_tableau__miami_fast</code> with a unit test. Part 2 edits the
+existing workbook's XML on a review copy, after Part 1 is live in prod. Part 3
+publishes to production and re-enables the exposure.</p>
+<p><strong>Tech Stack:</strong> dbt (BigQuery), Tableau <code>.twb</code> XML, <code>docs/tableau-xml/scripts/</code>,
+tableauserverclient via <code>tsc_session.py</code>.</p>
+<p><strong>Spec:</strong> <code>docs/superpowers/specs/2026-12-12-miami-fast-lean-rebuild-design.md</code>.
+Its <em>Revision, 2026-12-12</em> section overrides the body where they differ.</p>
+<h2 id="global-constraints">Global Constraints</h2>
+<ul>
+<li>Worktree:
+  <code>/workspaces/teamster/.claude/worktrees/anthonygwalters/feat/claude-miami-fast-lean-rebuild</code>
+  (<code>$wt</code> below), branch <code>anthonygwalters/feat/claude-miami-fast-lean-rebuild</code>.
+  Use <code>git -C $wt</code> and absolute paths on every call. Always <code>uv run</code>.</li>
+<li>Run <code>uv run dbt deps --project-dir $wt/src/dbt/kipptaf</code> and the same for
+  <code>kippmiami</code>, each in its own call, before the first dbt command.</li>
+<li><code>--state</code> is always absolute:
+  <code>/workspaces/teamster/src/dbt/&lt;project&gt;/target/prod</code>.</li>
+<li>Population: <code>region = 'Miami'</code>, <code>is_enrolled_y1</code>, <code>rn_year = 1</code>,
+  <code>academic_year = current_academic_year</code>, <code>grade_level &gt;= 3</code>. FAST scores only.</li>
+<li>1 data source, <code>rpt_tableau__miami_fast</code>, read through an extract. The model
+  stays a view. The exposure keeps its name, <code>kipp_miami_fast_iready_analysis</code>,
+  and stays <code>enabled: false</code> until Task 11.</li>
+<li>No small-cell suppression anywhere.</li>
+<li>Every student count is a distinct count where <code>rn_test_fast = 1</code>. Every
+  percent of tested students divides by students with a score in the selected
+  window.</li>
+<li>Level colors: L1 <code>#e58f0a</code>, L2 <code>#fcd99b</code>, L3 <code>#b9caf0</code>, L4 <code>#2f5fc4</code>, L5
+  <code>#001e62</code>. Category colors: below <code>#e58f0a</code>, near <code>#d6dde7</code>, above <code>#2f5fc4</code>.
+  Dashboards are 1366 px wide.</li>
+<li>Review copies publish to a non-production project, named
+  <code>ZZ-REVIEW &lt;YYYY-MM-DD&gt; KIPP Miami FAST Analysis</code>. Production only after the
+  user names production as the target and answers yes to "Are you sure? This
+  overwrites the production workbook and is visible to the whole network."</li>
+<li>Workbook files, renders and edit scripts live in
+  <code>$wt/.claude/scratch/miami-fast-wb/</code> (gitignored). Nothing from a render or a
+  <code>.twb</code> goes into git, GitHub, or an artifact.</li>
+<li>The PR says <code>Refs #6570</code> and links the mart-gap issue #6769.</li>
+</ul>
+<h2 id="review-focus">Review Focus</h2>
+<ol>
+<li>Untested rows with a prior PM3 carry <code>is_fldoe_growth = false</code>, which the
+   spec keeps. A gain rate that forgets the tested filter counts untested
+   students as "no gain". Pinned in Task 3 (unit test rows) and Task 8 (KPI calc
+   assertion).</li>
+<li>The FTE filter must default to All. Its old setting, <code>true</code>, blanks every
+   sheet because <code>is_enrolled_fte</code> is false on every 2026 row. Pinned in Task 7.</li>
+<li>Before PM3 scores exist, the default window must be PM2, not the empty PM3,
+   and it is per subject. Pinned in Task 3 (unit test student 7).</li>
+<li>"Not below in any" must leave out untested students, who have no category
+   rows. Pinned in Task 9.</li>
+<li>A tested student with no teacher match drops out of My students but must
+   still count on Overview. Pinned in Task 3 (verification query) and Task 8
+   (Overview sheets carry no teacher filter).</li>
+</ol>
+<hr />
+<h2 id="part-1-dbt-pr">Part 1: dbt PR</h2>
+<h3 id="task-1-restore-the-reporting-category-passthrough">Task 1: Restore the reporting-category passthrough</h3>
+<p><strong>Files:</strong></p>
+<ul>
+<li>Create (restore from <code>c7be154b40^</code>):
+  <code>src/dbt/kipptaf/models/fldoe/intermediate/int_fldoe__fast_standard_performance_unpivot.sql</code>
+  and
+  <code>src/dbt/kipptaf/models/fldoe/intermediate/properties/int_fldoe__fast_standard_performance_unpivot.yml</code></li>
+<li>Modify: <code>src/dbt/kipptaf/models/fldoe/sources-kippmiami.yml</code></li>
+</ul>
+<p><strong>Interfaces:</strong></p>
+<ul class="task-list">
+<li>
+<p>Produces: <code>ref("int_fldoe__fast_standard_performance_unpivot")</code> with
+  <code>student_id</code>, <code>academic_year</code>, <code>administration_window</code>, <code>assessment_grade</code>,
+  <code>assessment_subject</code>, <code>standard</code>, <code>performance</code>, <code>performance_int</code>,
+  <code>_dbt_source_project</code>. Grain: student × year × window × standard.</p>
+</li>
+<li class="task-list-item">
+<p><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 1: Restore the 2 files</strong></p>
+</li>
+</ul>
+<div class="highlight"><pre><span></span><code>git<span class="w"> </span>-C<span class="w"> </span><span class="nv">$wt</span><span class="w"> </span>checkout<span class="w"> </span>c7be154b40^<span class="w"> </span>--<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>src/dbt/kipptaf/models/fldoe/intermediate/int_fldoe__fast_standard_performance_unpivot.sql<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>src/dbt/kipptaf/models/fldoe/intermediate/properties/int_fldoe__fast_standard_performance_unpivot.yml
+</code></pre></div>
+<ul class="task-list">
+<li class="task-list-item">
+<p><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 2: Re-add the source table</strong>
+      <code>int_fldoe__fast_standard_performance_unpivot</code> to the <code>kippmiami_fldoe</code>
+      source, between <code>stg_fldoe__science</code> and <code>int_fldoe__all_assessments</code>,
+      with the same <code>config.meta.dagster</code> block shape as its neighbors
+      (<code>group: fldoe</code>, asset key
+      <code>[kippmiami, fldoe, int_fldoe__fast_standard_performance_unpivot]</code>).</p>
+</li>
+<li class="task-list-item">
+<p><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 3: Add descriptions</strong> to the restored properties file: a model
+      description (one row per student, PM window and FAST reporting category; a
+      passthrough over the kippmiami model) and one per column. No uniqueness
+      test: a union passthrough carries none (<code>.claude/rules/dbt-models.md</code>).</p>
+</li>
+<li class="task-list-item">
+<p><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 4: Build both into dev</strong></p>
+</li>
+</ul>
+<p>Run, each in its own call:</p>
+<div class="highlight"><pre><span></span><code>uv<span class="w"> </span>run<span class="w"> </span>dbt<span class="w"> </span>build<span class="w"> </span>--select<span class="w"> </span>int_fldoe__fast_standard_performance_unpivot<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--project-dir<span class="w"> </span><span class="nv">$wt</span>/src/dbt/kippmiami<span class="w"> </span>--target<span class="w"> </span>dev<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--defer<span class="w"> </span>--favor-state<span class="w"> </span>--state<span class="w"> </span>/workspaces/teamster/src/dbt/kippmiami/target/prod
+uv<span class="w"> </span>run<span class="w"> </span>dbt<span class="w"> </span>build<span class="w"> </span>--select<span class="w"> </span>int_fldoe__fast_standard_performance_unpivot<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--project-dir<span class="w"> </span><span class="nv">$wt</span>/src/dbt/kipptaf<span class="w"> </span>--target<span class="w"> </span>dev<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--defer<span class="w"> </span>--favor-state<span class="w"> </span>--state<span class="w"> </span>/workspaces/teamster/src/dbt/kipptaf/target/prod
+</code></pre></div>
+<p>Expected: both PASS. The kipptaf build reads the personal
+<code>zz_&lt;user&gt;_kippmiami_fldoe</code> copy the first build made.</p>
+<ul class="task-list">
+<li class="task-list-item">
+<p><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 5: Verify row parity</strong> with the BigQuery MCP: <code>count(*)</code> for
+      <code>academic_year = 2026</code> in the dev kipptaf passthrough equals the same
+      count in <code>kippmiami_fldoe.int_fldoe__fast_standard_performance_unpivot</code>.</p>
+</li>
+<li class="task-list-item">
+<p><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 6: Commit</strong></p>
+</li>
+</ul>
+<div class="highlight"><pre><span></span><code>git<span class="w"> </span>-C<span class="w"> </span><span class="nv">$wt</span><span class="w"> </span>add<span class="w"> </span>-u<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>git<span class="w"> </span>-C<span class="w"> </span><span class="nv">$wt</span><span class="w"> </span>add<span class="w"> </span>src/dbt/kipptaf/models/fldoe/intermediate
+git<span class="w"> </span>-C<span class="w"> </span><span class="nv">$wt</span><span class="w"> </span>commit<span class="w"> </span>-m<span class="w"> </span><span class="s2">"feat(dbt): restore the FAST reporting-category passthrough"</span>
+</code></pre></div>
+<h3 id="task-2-add-the-prior-sublevels-floor-to-int_assessments__fast_previous_year">Task 2: Add the prior sublevel's floor to <code>int_assessments__fast_previous_year</code></h3>
+<p><strong>Files:</strong></p>
+<ul>
+<li>Modify:
+  <code>src/dbt/kipptaf/models/assessments/intermediate/int_assessments__fast_previous_year.sql</code></li>
+<li>Modify:
+  <code>src/dbt/kipptaf/models/assessments/intermediate/properties/int_assessments__fast_previous_year.yml</code></li>
+</ul>
+<p><strong>Interfaces:</strong></p>
+<ul class="task-list">
+<li>
+<p>Produces: <code>prev_pm3_sublevel_scale_low</code> (int64): the lowest scale score of the
+  student's prior PM3 sublevel on this year's grade-level scale.</p>
+</li>
+<li class="task-list-item">
+<p><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 1: Select <code>cw3.scale_low as prev_pm3_sublevel_scale_low</code></strong> next to
+      <code>cw2.scale_low as scale_for_proficiency</code>. The <code>cw3</code> join already exists
+      (comment "gets growth scale for students scoring 3 or 4") and selects
+      nothing today.</p>
+</li>
+<li class="task-list-item">
+<p><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 2: Add the column</strong> to the properties file with a description.</p>
+</li>
+<li class="task-list-item">
+<p><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 3: Build into dev</strong></p>
+</li>
+</ul>
+<div class="highlight"><pre><span></span><code>uv<span class="w"> </span>run<span class="w"> </span>dbt<span class="w"> </span>build<span class="w"> </span>--select<span class="w"> </span>int_assessments__fast_previous_year<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--project-dir<span class="w"> </span><span class="nv">$wt</span>/src/dbt/kipptaf<span class="w"> </span>--target<span class="w"> </span>dev<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--defer<span class="w"> </span>--favor-state<span class="w"> </span>--state<span class="w"> </span>/workspaces/teamster/src/dbt/kipptaf/target/prod
+</code></pre></div>
+<p>Expected: PASS.</p>
+<ul class="task-list">
+<li class="task-list-item">
+<p><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 4: Verify</strong> on the dev relation for <code>academic_year = 2026</code>:
+      <code>prev_pm3_sublevel_scale_low</code> is non-null wherever
+      <code>prev_pm3_sublevel_number</code> is, and below <code>scale_for_growth</code> wherever both
+      are non-null. Expected: 0 violations of either.</p>
+</li>
+<li class="task-list-item">
+<p><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 5: Commit</strong></p>
+</li>
+</ul>
+<div class="highlight"><pre><span></span><code>git<span class="w"> </span>-C<span class="w"> </span><span class="nv">$wt</span><span class="w"> </span>add<span class="w"> </span>-u
+git<span class="w"> </span>-C<span class="w"> </span><span class="nv">$wt</span><span class="w"> </span>commit<span class="w"> </span>-m<span class="w"> </span><span class="s2">"feat(dbt): carry the prior PM3 sublevel's floor on this year's scale"</span>
+</code></pre></div>
+<h3 id="task-3-rewrite-and-re-enable-rpt_tableau__miami_fast">Task 3: Rewrite and re-enable <code>rpt_tableau__miami_fast</code></h3>
+<p><strong>Files:</strong></p>
+<ul>
+<li>Modify: <code>src/dbt/kipptaf/models/extracts/tableau/rpt_tableau__miami_fast.sql</code></li>
+<li>Modify:
+  <code>src/dbt/kipptaf/models/extracts/tableau/properties/rpt_tableau__miami_fast.yml</code></li>
+</ul>
+<p><strong>Interfaces:</strong></p>
+<ul class="task-list">
+<li>Consumes: Task 1's passthrough; Task 2's <code>prev_pm3_sublevel_scale_low</code>.</li>
+<li>
+<p>Produces (the workbook's column list, contract-enforced, in this order):
+  <code>academic_year</code> int64, <code>student_number</code> int64, <code>fleid</code> string, <code>lastfirst</code>
+  string, <code>grade_level</code> int64, <code>schoolid</code> int64, <code>school_name</code> string,
+  <code>school_abbreviation</code> string, <code>gender</code> string, <code>ethnicity</code> string,
+  <code>is_retained_year</code> bool, <code>is_esol</code> bool, <code>bucket</code> string, <code>is_enrolled_fte2</code>
+  bool, <code>is_enrolled_fte3</code> bool, <code>is_enrolled_fte</code> bool, <code>discipline</code> string,
+  <code>fsa_subject</code> string, <code>administration_window</code> string, <code>course_number</code> string,
+  <code>course_name</code> string, <code>section_number</code> string, <code>teacher_name</code> string,
+  <code>teachernumber</code> string, <code>assessment_name</code> string, <code>test_code</code> string,
+  <code>achievement_level</code> string, <code>fast_level_int</code> int64, <code>scale_score</code> int64,
+  <code>fast_sublevel_name</code> string, <code>fast_sublevel_number</code> int64, <code>is_proficient</code>
+  int64, <code>fast_scale_points_to_proficiency</code> int64, <code>prev_pm3_scale</code> int64,
+  <code>prev_pm3_level_int</code> int64, <code>prev_pm3_sublevel_name</code> string,
+  <code>prev_pm3_sublevel_number</code> int64, <code>scale_for_growth_prev_pm3</code> int64,
+  <code>fldoe_dynamic_percentile_rank</code> float64, <code>reporting_category</code> string,
+  <code>category_performance</code> string, <code>is_ese</code> bool, <code>is_prev_pm3_proficient</code> bool,
+  <code>is_low_25</code> bool, <code>is_fldoe_growth</code> bool, <code>rn_test_fast</code> int64,
+  <code>is_latest_window</code> bool, <code>points_to_learning_gain</code> int64.</p>
+</li>
+<li class="task-list-item">
+<p><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 1: Rewrite the properties file</strong></p>
+</li>
+<li>
+<p>Remove <code>config: enabled: false</code>.</p>
+</li>
+<li>Model description: what one row is (spec <em>Grain and rows</em>), the population,
+    that it is FAST only, and that <code>rn_test_fast = 1</code> gives 1 row per student,
+    subject and window. No outage history.</li>
+<li>Columns: exactly the Interfaces list, each with <code>data_type</code> and a
+    description. Describe <code>points_to_learning_gain</code> by the 3 cases in the spec's
+    revision, and <code>is_fldoe_growth</code> by the CASE in Step 3.</li>
+<li>Tag tiers 1 to 3 of <code>.claude/rules/ferpa-pii.md</code>
+    <code>config.meta.contains_pii: true</code> (names, ids, scores, gender, ethnicity,
+    ESE, ESOL, bucket, flags). Leave school, course, section, window and
+    category columns untagged.</li>
+<li>Model-level test, <code>config: severity: error</code>:
+    <code>dbt_utils.unique_combination_of_columns</code> on <code>student_number</code>,
+    <code>academic_year</code>, <code>discipline</code>, <code>administration_window</code>,
+    <code>reporting_category</code>.</li>
+<li>Unit test (below).</li>
+</ul>
+<div class="highlight"><pre><span></span><code><span class="nt">unit_tests</span><span class="p">:</span>
+<span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">rpt_tableau__miami_fast__learning_gain_and_latest_window</span>
+<span class="w">    </span><span class="nt">description</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">&gt;-</span>
+<span class="w">      </span><span class="no">Points to a gain follow is_fldoe_growth for every prior PM3 level, the</span>
+<span class="w">      </span><span class="no">default window is the latest scored window per subject, and end-of-course</span>
+<span class="w">      </span><span class="no">scores never land as FAST.</span>
+<span class="w">    </span><span class="nt">model</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">rpt_tableau__miami_fast</span>
+<span class="w">    </span><span class="nt">overrides</span><span class="p">:</span>
+<span class="w">      </span><span class="nt">vars</span><span class="p">:</span>
+<span class="w">        </span><span class="nt">current_academic_year</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">2026</span>
+<span class="w">    </span><span class="nt">given</span><span class="p">:</span>
+<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">input</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">ref("int_extracts__student_enrollments_subjects")</span>
+<span class="w">        </span><span class="nt">rows</span><span class="p">:</span>
+<span class="w">          </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="p p-Indicator">{</span>
+<span class="nt">              student_number</span><span class="p">:</span><span class="w"> </span><span class="nv">1</span><span class="p p-Indicator">,</span>
+<span class="nt">              academic_year</span><span class="p">:</span><span class="w"> </span><span class="nv">2026</span><span class="p p-Indicator">,</span>
+<span class="nt">              fleid</span><span class="p">:</span><span class="w"> </span><span class="nv">FL001</span><span class="p p-Indicator">,</span>
+<span class="nt">              region</span><span class="p">:</span><span class="w"> </span><span class="nv">Miami</span><span class="p p-Indicator">,</span>
+<span class="nt">              is_enrolled_y1</span><span class="p">:</span><span class="w"> </span><span class="nv">true</span><span class="p p-Indicator">,</span>
+<span class="nt">              rn_year</span><span class="p">:</span><span class="w"> </span><span class="nv">1</span><span class="p p-Indicator">,</span>
+<span class="nt">              grade_level</span><span class="p">:</span><span class="w"> </span><span class="nv">5</span><span class="p p-Indicator">,</span>
+<span class="nt">              discipline</span><span class="p">:</span><span class="w"> </span><span class="nv">ELA</span><span class="p p-Indicator">,</span>
+<span class="nt">              fast_subject</span><span class="p">:</span><span class="w"> </span><span class="nv">English Language Arts</span><span class="p p-Indicator">,</span>
+<span class="nt">              _dbt_source_project</span><span class="p">:</span><span class="w"> </span><span class="nv">kippmiami</span><span class="p p-Indicator">,</span>
+<span class="w">            </span><span class="p p-Indicator">}</span>
+<span class="w">          </span><span class="c1"># students 2 to 6: same as student 1 with student_number 2..6 and fleid FL002..FL006</span>
+<span class="w">          </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="p p-Indicator">{</span>
+<span class="nt">              student_number</span><span class="p">:</span><span class="w"> </span><span class="nv">7</span><span class="p p-Indicator">,</span>
+<span class="nt">              academic_year</span><span class="p">:</span><span class="w"> </span><span class="nv">2026</span><span class="p p-Indicator">,</span>
+<span class="nt">              fleid</span><span class="p">:</span><span class="w"> </span><span class="nv">FL007</span><span class="p p-Indicator">,</span>
+<span class="nt">              region</span><span class="p">:</span><span class="w"> </span><span class="nv">Miami</span><span class="p p-Indicator">,</span>
+<span class="nt">              is_enrolled_y1</span><span class="p">:</span><span class="w"> </span><span class="nv">true</span><span class="p p-Indicator">,</span>
+<span class="nt">              rn_year</span><span class="p">:</span><span class="w"> </span><span class="nv">1</span><span class="p p-Indicator">,</span>
+<span class="nt">              grade_level</span><span class="p">:</span><span class="w"> </span><span class="nv">5</span><span class="p p-Indicator">,</span>
+<span class="nt">              discipline</span><span class="p">:</span><span class="w"> </span><span class="nv">Math</span><span class="p p-Indicator">,</span>
+<span class="nt">              fast_subject</span><span class="p">:</span><span class="w"> </span><span class="nv">Mathematics</span><span class="p p-Indicator">,</span>
+<span class="nt">              _dbt_source_project</span><span class="p">:</span><span class="w"> </span><span class="nv">kippmiami</span><span class="p p-Indicator">,</span>
+<span class="w">            </span><span class="p p-Indicator">}</span>
+<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">input</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">ref("int_students__course_enrollments")</span>
+<span class="w">        </span><span class="nt">rows</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[]</span>
+<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">input</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">ref("int_fldoe__all_assessments")</span>
+<span class="w">        </span><span class="nt">rows</span><span class="p">:</span>
+<span class="w">          </span><span class="c1"># all PM2, FAST, ELA, kippmiami: (student_id, scale_score, sublevel_number)</span>
+<span class="w">          </span><span class="c1"># FL001 300 3; FL002 325 6; FL003 335 6; FL004 360 7; FL005 316 5; FL006 305 4</span>
+<span class="w">          </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="p p-Indicator">{</span>
+<span class="nt">              student_id</span><span class="p">:</span><span class="w"> </span><span class="nv">FL007</span><span class="p p-Indicator">,</span>
+<span class="nt">              academic_year</span><span class="p">:</span><span class="w"> </span><span class="nv">2026</span><span class="p p-Indicator">,</span>
+<span class="nt">              discipline</span><span class="p">:</span><span class="w"> </span><span class="nv">Math</span><span class="p p-Indicator">,</span>
+<span class="nt">              administration_window</span><span class="p">:</span><span class="w"> </span><span class="nv">PM1</span><span class="p p-Indicator">,</span>
+<span class="nt">              assessment_name</span><span class="p">:</span><span class="w"> </span><span class="nv">FAST</span><span class="p p-Indicator">,</span>
+<span class="nt">              scale_score</span><span class="p">:</span><span class="w"> </span><span class="nv">300</span><span class="p p-Indicator">,</span>
+<span class="nt">              sublevel_number</span><span class="p">:</span><span class="w"> </span><span class="nv">4</span><span class="p p-Indicator">,</span>
+<span class="nt">              _dbt_source_project</span><span class="p">:</span><span class="w"> </span><span class="nv">kippmiami</span><span class="p p-Indicator">,</span>
+<span class="w">            </span><span class="p p-Indicator">}</span>
+<span class="w">          </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="p p-Indicator">{</span>
+<span class="nt">              student_id</span><span class="p">:</span><span class="w"> </span><span class="nv">FL007</span><span class="p p-Indicator">,</span>
+<span class="nt">              academic_year</span><span class="p">:</span><span class="w"> </span><span class="nv">2026</span><span class="p p-Indicator">,</span>
+<span class="nt">              discipline</span><span class="p">:</span><span class="w"> </span><span class="nv">Math</span><span class="p p-Indicator">,</span>
+<span class="nt">              administration_window</span><span class="p">:</span><span class="w"> </span><span class="nv">PM3</span><span class="p p-Indicator">,</span>
+<span class="nt">              assessment_name</span><span class="p">:</span><span class="w"> </span><span class="nv">EOC</span><span class="p p-Indicator">,</span>
+<span class="nt">              scale_score</span><span class="p">:</span><span class="w"> </span><span class="nv">500</span><span class="p p-Indicator">,</span>
+<span class="nt">              sublevel_number</span><span class="p">:</span><span class="w"> </span><span class="nv">null</span><span class="p p-Indicator">,</span>
+<span class="nt">              _dbt_source_project</span><span class="p">:</span><span class="w"> </span><span class="nv">kippmiami</span><span class="p p-Indicator">,</span>
+<span class="w">            </span><span class="p p-Indicator">}</span>
+<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">input</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">ref("int_assessments__fast_previous_year")</span>
+<span class="w">        </span><span class="nt">format</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">sql</span>
+<span class="w">        </span><span class="c1"># columns: student_number, academic_year (2026), assessment_subject</span>
+<span class="w">        </span><span class="c1"># ('English Language Arts'), _dbt_source_project, prev_pm3_scale,</span>
+<span class="w">        </span><span class="c1"># prev_pm3_level_int, prev_pm3_sublevel_name, prev_pm3_sublevel_number,</span>
+<span class="w">        </span><span class="c1"># scale_for_growth, prev_pm3_sublevel_scale_low,</span>
+<span class="w">        </span><span class="c1"># fldoe_dynamic_percentile_rank (0.5)</span>
+<span class="w">        </span><span class="c1"># rows (student, prev scale, prev level, prev sublevel, growth scale, sublevel floor):</span>
+<span class="w">        </span><span class="c1"># 1: 298, 1, 3, 310, 290    2: 330, 3, 6, 345, 320</span>
+<span class="w">        </span><span class="c1"># 3: 345, 4, 7, 360, 350    4: 372, 5, 8, null, 370</span>
+<span class="w">        </span><span class="c1"># 5: 305, 2, 4, 312, 300    students 6 and 7: no row</span>
+<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">input</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">ref("int_fldoe__fast_standard_performance_unpivot")</span>
+<span class="w">        </span><span class="nt">format</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">sql</span>
+<span class="w">        </span><span class="c1"># zero rows; typed columns student_id, academic_year,</span>
+<span class="w">        </span><span class="c1"># assessment_subject, administration_window, standard, performance,</span>
+<span class="w">        </span><span class="c1"># _dbt_source_project</span>
+<span class="w">    </span><span class="nt">expect</span><span class="p">:</span>
+<span class="w">      </span><span class="nt">rows</span><span class="p">:</span>
+<span class="w">        </span><span class="c1"># (student_number, discipline, administration_window,</span>
+<span class="w">        </span><span class="c1">#  is_fldoe_growth, points_to_learning_gain, is_latest_window)</span>
+<span class="w">        </span><span class="c1"># 1 ELA: PM1 false null false | PM2 false 10 true | PM3 false null false</span>
+<span class="w">        </span><span class="c1"># 2 ELA: PM1 false null false | PM2 false 6 true  | PM3 false null false</span>
+<span class="w">        </span><span class="c1"># 3 ELA: PM1 false null false | PM2 false 15 true | PM3 false null false</span>
+<span class="w">        </span><span class="c1"># 4 ELA: PM1 false null false | PM2 false 10 true | PM3 false null false</span>
+<span class="w">        </span><span class="c1"># 5 ELA: PM1 false null false | PM2 true null true | PM3 false null false</span>
+<span class="w">        </span><span class="c1"># 6 ELA: PM1 null null false  | PM2 null null true | PM3 null null false</span>
+<span class="w">        </span><span class="c1"># 7 Math: PM1 null null true  | PM2 null null false | PM3 null null false</span>
+</code></pre></div>
+<p>Write the commented rows out as real rows: 21 <code>expect</code> rows, each with all 6
+columns. dbt requires a <code>format: sql</code> fixture to select every column of its
+input model, so the 2 sql fixtures list the full column set with typed nulls
+(<code>cast(null as string) as ...</code>), and the empty one ends <code>where false</code>. The
+inputs are sql because Task 2's column and Task 1's model do not exist in prod
+yet. The arithmetic: student 2 is <code>greatest(330 + 1, 320) - 325 = 6</code>; student 3
+is <code>greatest(345 + 1, 350) - 335 = 15</code>; student 4 is <code>370 - 360</code>. Student 7's
+EOC row must not make Math PM3 the latest window.</p>
+<ul class="task-list">
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 2: Run the unit test and watch it fail</strong></li>
+</ul>
+<div class="highlight"><pre><span></span><code>uv<span class="w"> </span>run<span class="w"> </span>dbt<span class="w"> </span>build<span class="w"> </span>--select<span class="w"> </span>int_fldoe__fast_standard_performance_unpivot<span class="w"> </span>int_assessments__fast_previous_year<span class="w"> </span>rpt_tableau__miami_fast<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--project-dir<span class="w"> </span><span class="nv">$wt</span>/src/dbt/kipptaf<span class="w"> </span>--target<span class="w"> </span>dev<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--defer<span class="w"> </span>--favor-state<span class="w"> </span>--state<span class="w"> </span>/workspaces/teamster/src/dbt/kipptaf/target/prod
+</code></pre></div>
+<p>Expected: FAIL. The old SQL reads disabled i-Ready models and lacks the new
+columns, so the failure is a disabled-node parse error, a contract error, or a
+unit-test column error.</p>
+<ul class="task-list">
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 3: Rewrite the SQL</strong></li>
+</ul>
+<p>One CTE, <code>scored</code>, then a final select. In <code>scored</code>, the driver, joins and
+filters are:</p>
+<div class="highlight"><pre><span></span><code><span class="k">from</span><span class="w"> </span><span class="err">{{</span><span class="w"> </span><span class="k">ref</span><span class="p">(</span><span class="ss">"int_extracts__student_enrollments_subjects"</span><span class="p">)</span><span class="w"> </span><span class="err">}}</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="n">co</span>
+<span class="k">cross</span><span class="w"> </span><span class="k">join</span><span class="w"> </span><span class="k">unnest</span><span class="p">([</span><span class="s1">'PM1'</span><span class="p">,</span><span class="w"> </span><span class="s1">'PM2'</span><span class="p">,</span><span class="w"> </span><span class="s1">'PM3'</span><span class="p">])</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="n">administration_window</span>
+<span class="k">left</span><span class="w"> </span><span class="k">join</span>
+<span class="w">    </span><span class="err">{{</span><span class="w"> </span><span class="k">ref</span><span class="p">(</span><span class="ss">"int_students__course_enrollments"</span><span class="p">)</span><span class="w"> </span><span class="err">}}</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="n">ce</span>
+<span class="w">    </span><span class="k">on</span><span class="w"> </span><span class="n">co</span><span class="p">.</span><span class="n">student_number</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">ce</span><span class="p">.</span><span class="n">students_student_number</span>
+<span class="w">    </span><span class="k">and</span><span class="w"> </span><span class="n">co</span><span class="p">.</span><span class="n">academic_year</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">ce</span><span class="p">.</span><span class="n">cc_academic_year</span>
+<span class="w">    </span><span class="k">and</span><span class="w"> </span><span class="n">co</span><span class="p">.</span><span class="n">_dbt_source_project</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">ce</span><span class="p">.</span><span class="n">_dbt_source_project</span>
+<span class="w">    </span><span class="k">and</span><span class="w"> </span><span class="n">co</span><span class="p">.</span><span class="n">schoolid</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">ce</span><span class="p">.</span><span class="n">cc_schoolid</span>
+<span class="w">    </span><span class="k">and</span><span class="w"> </span><span class="n">co</span><span class="p">.</span><span class="n">discipline</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">ce</span><span class="p">.</span><span class="n">core_subject</span>
+<span class="w">    </span><span class="k">and</span><span class="w"> </span><span class="n">ce</span><span class="p">.</span><span class="n">rn_core_subject_year</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1</span>
+<span class="k">left</span><span class="w"> </span><span class="k">join</span>
+<span class="w">    </span><span class="err">{{</span><span class="w"> </span><span class="k">ref</span><span class="p">(</span><span class="ss">"int_fldoe__all_assessments"</span><span class="p">)</span><span class="w"> </span><span class="err">}}</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="n">ft</span>
+<span class="w">    </span><span class="k">on</span><span class="w"> </span><span class="n">co</span><span class="p">.</span><span class="n">fleid</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">ft</span><span class="p">.</span><span class="n">student_id</span>
+<span class="w">    </span><span class="k">and</span><span class="w"> </span><span class="n">co</span><span class="p">.</span><span class="n">academic_year</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">ft</span><span class="p">.</span><span class="n">academic_year</span>
+<span class="w">    </span><span class="k">and</span><span class="w"> </span><span class="n">co</span><span class="p">.</span><span class="n">discipline</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">ft</span><span class="p">.</span><span class="n">discipline</span>
+<span class="w">    </span><span class="k">and</span><span class="w"> </span><span class="n">co</span><span class="p">.</span><span class="n">_dbt_source_project</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">ft</span><span class="p">.</span><span class="n">_dbt_source_project</span>
+<span class="w">    </span><span class="k">and</span><span class="w"> </span><span class="n">administration_window</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">ft</span><span class="p">.</span><span class="n">administration_window</span>
+<span class="w">    </span><span class="c1">-- end-of-course scores also arrive as Math PM3</span>
+<span class="w">    </span><span class="k">and</span><span class="w"> </span><span class="n">ft</span><span class="p">.</span><span class="n">assessment_name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s1">'FAST'</span>
+<span class="k">left</span><span class="w"> </span><span class="k">join</span>
+<span class="w">    </span><span class="err">{{</span><span class="w"> </span><span class="k">ref</span><span class="p">(</span><span class="ss">"int_assessments__fast_previous_year"</span><span class="p">)</span><span class="w"> </span><span class="err">}}</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="n">p</span>
+<span class="w">    </span><span class="k">on</span><span class="w"> </span><span class="n">co</span><span class="p">.</span><span class="n">student_number</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">p</span><span class="p">.</span><span class="n">student_number</span>
+<span class="w">    </span><span class="k">and</span><span class="w"> </span><span class="n">co</span><span class="p">.</span><span class="n">academic_year</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">p</span><span class="p">.</span><span class="n">academic_year</span>
+<span class="w">    </span><span class="k">and</span><span class="w"> </span><span class="n">co</span><span class="p">.</span><span class="n">fast_subject</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">p</span><span class="p">.</span><span class="n">assessment_subject</span>
+<span class="w">    </span><span class="k">and</span><span class="w"> </span><span class="n">co</span><span class="p">.</span><span class="n">_dbt_source_project</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">p</span><span class="p">.</span><span class="n">_dbt_source_project</span>
+<span class="k">left</span><span class="w"> </span><span class="k">join</span>
+<span class="w">    </span><span class="err">{{</span><span class="w"> </span><span class="k">ref</span><span class="p">(</span><span class="ss">"int_fldoe__fast_standard_performance_unpivot"</span><span class="p">)</span><span class="w"> </span><span class="err">}}</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="n">fs</span>
+<span class="w">    </span><span class="k">on</span><span class="w"> </span><span class="n">co</span><span class="p">.</span><span class="n">fleid</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">fs</span><span class="p">.</span><span class="n">student_id</span>
+<span class="w">    </span><span class="k">and</span><span class="w"> </span><span class="n">co</span><span class="p">.</span><span class="n">academic_year</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">fs</span><span class="p">.</span><span class="n">academic_year</span>
+<span class="w">    </span><span class="k">and</span><span class="w"> </span><span class="n">co</span><span class="p">.</span><span class="n">fast_subject</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">fs</span><span class="p">.</span><span class="n">assessment_subject</span>
+<span class="w">    </span><span class="k">and</span><span class="w"> </span><span class="n">co</span><span class="p">.</span><span class="n">_dbt_source_project</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">fs</span><span class="p">.</span><span class="n">_dbt_source_project</span>
+<span class="w">    </span><span class="k">and</span><span class="w"> </span><span class="n">administration_window</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">fs</span><span class="p">.</span><span class="n">administration_window</span>
+<span class="k">where</span>
+<span class="w">    </span><span class="n">co</span><span class="p">.</span><span class="n">region</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s1">'Miami'</span>
+<span class="w">    </span><span class="k">and</span><span class="w"> </span><span class="n">co</span><span class="p">.</span><span class="n">is_enrolled_y1</span>
+<span class="w">    </span><span class="k">and</span><span class="w"> </span><span class="n">co</span><span class="p">.</span><span class="n">rn_year</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1</span>
+<span class="w">    </span><span class="k">and</span><span class="w"> </span><span class="n">co</span><span class="p">.</span><span class="n">academic_year</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="err">{{</span><span class="w"> </span><span class="n">var</span><span class="p">(</span><span class="ss">"current_academic_year"</span><span class="p">)</span><span class="w"> </span><span class="err">}}</span>
+<span class="w">    </span><span class="c1">-- FAST starts at grade 3</span>
+<span class="w">    </span><span class="k">and</span><span class="w"> </span><span class="n">co</span><span class="p">.</span><span class="n">grade_level</span><span class="w"> </span><span class="o">&gt;=</span><span class="w"> </span><span class="mi">3</span>
+</code></pre></div>
+<p><code>scored</code> selects the Interfaces columns it can take directly (renames:
+<code>co.student_name as lastfirst</code>, <code>co.school as school_abbreviation</code>,
+<code>co.lep_status as is_esol</code>, <code>co.nj_student_tier as bucket</code>,
+<code>co.is_fldoe_fte_2/_3/_all as is_enrolled_fte2/3/fte</code>,
+<code>co.fast_subject as fsa_subject</code>, <code>ce.cc_course_number as course_number</code>,
+<code>ce.courses_course_name as course_name</code>,
+<code>ce.cc_section_number as section_number</code>,
+<code>ce.teacher_lastfirst as teacher_name</code>,
+<code>ft.achievement_level_int as fast_level_int</code>,
+<code>ft.sublevel_name as fast_sublevel_name</code>,
+<code>ft.sublevel_number as fast_sublevel_number</code>,
+<code>ft.is_proficient_int as is_proficient</code>,
+<code>ft.points_to_proficiency as fast_scale_points_to_proficiency</code>,
+<code>p.scale_for_growth as scale_for_growth_prev_pm3</code>,
+<code>fs.standard as reporting_category</code>, <code>fs.performance as category_performance</code>)
+plus <code>p.prev_pm3_sublevel_scale_low</code> and:</p>
+<ul>
+<li><code>if(co.spedlep = 'SPED', true, false) as is_ese</code></li>
+<li><code>if(p.prev_pm3_level_int &gt;= 3, true, false) as is_prev_pm3_proficient</code></li>
+<li><code>if(p.fldoe_dynamic_percentile_rank &lt; .255, true, false) as is_low_25</code></li>
+<li><code>is_fldoe_growth</code>: the old model's CASE, unchanged.</li>
+<li><code>max(if(ft.scale_score is not null, administration_window, null)) over (partition by co.academic_year, co.discipline) as latest_window</code></li>
+<li><code>rn_test_fast</code>: the old window, partitioned by <code>co.student_number</code>,
+  <code>co.academic_year</code>, <code>co.discipline</code>, <code>administration_window</code>, ordered by
+  <code>fs.standard asc</code>.</li>
+</ul>
+<p>The final select lists every Interfaces column from <code>scored</code> (no
+<code>latest_window</code>, no <code>prev_pm3_sublevel_scale_low</code>), then:</p>
+<div class="highlight"><pre><span></span><code><span class="w">    </span><span class="k">if</span><span class="p">(</span><span class="n">administration_window</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">latest_window</span><span class="p">,</span><span class="w"> </span><span class="k">true</span><span class="p">,</span><span class="w"> </span><span class="k">false</span><span class="p">)</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="n">is_latest_window</span><span class="p">,</span>
+
+<span class="w">    </span><span class="c1">-- sublevels 6, 7 and 8 are Levels 3, 4 and 5</span>
+<span class="w">    </span><span class="k">case</span>
+<span class="w">        </span><span class="k">when</span><span class="w"> </span><span class="n">is_fldoe_growth</span><span class="w"> </span><span class="k">or</span><span class="w"> </span><span class="n">scale_score</span><span class="w"> </span><span class="k">is</span><span class="w"> </span><span class="k">null</span><span class="w"> </span><span class="k">or</span><span class="w"> </span><span class="n">prev_pm3_scale</span><span class="w"> </span><span class="k">is</span><span class="w"> </span><span class="k">null</span>
+<span class="w">        </span><span class="k">then</span><span class="w"> </span><span class="k">null</span>
+<span class="w">        </span><span class="k">when</span><span class="w"> </span><span class="n">prev_pm3_sublevel_number</span><span class="w"> </span><span class="o">&lt;=</span><span class="w"> </span><span class="mi">5</span>
+<span class="w">        </span><span class="k">then</span><span class="w"> </span><span class="n">scale_for_growth_prev_pm3</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">scale_score</span>
+<span class="w">        </span><span class="k">when</span><span class="w"> </span><span class="n">prev_pm3_sublevel_number</span><span class="w"> </span><span class="k">in</span><span class="w"> </span><span class="p">(</span><span class="mi">6</span><span class="p">,</span><span class="w"> </span><span class="mi">7</span><span class="p">)</span>
+<span class="w">        </span><span class="k">then</span><span class="w"> </span><span class="n">greatest</span><span class="p">(</span><span class="n">prev_pm3_scale</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="n">prev_pm3_sublevel_scale_low</span><span class="p">)</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">scale_score</span>
+<span class="w">        </span><span class="k">when</span><span class="w"> </span><span class="n">prev_pm3_sublevel_number</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">8</span>
+<span class="w">        </span><span class="k">then</span><span class="w"> </span><span class="n">prev_pm3_sublevel_scale_low</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">scale_score</span>
+<span class="w">    </span><span class="k">end</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="n">points_to_learning_gain</span><span class="p">,</span>
+</code></pre></div>
+<p>Delete every i-Ready, QAF, and crosswalk CTE.</p>
+<ul class="task-list">
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 4: Run the Step 2 command again</strong></li>
+</ul>
+<p>Expected: PASS, including the unit test and the uniqueness test.</p>
+<ul class="task-list">
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 5: Verify against the spec's numbers</strong> on the dev view
+      (<code>rn_test_fast = 1</code>, ELA, PM2, <code>school_name</code> containing "Royalty",
+      <code>grade_level = 5</code>):</li>
+</ul>
+<table>
+<thead>
+<tr>
+<th>Measure</th>
+<th>Filter</th>
+<th>Expected</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Tested</td>
+<td><code>scale_score is not null</code></td>
+<td>133</td>
+</tr>
+<tr>
+<td>Proficient</td>
+<td>tested and <code>is_proficient = 1</code></td>
+<td>53</td>
+</tr>
+<tr>
+<td>With a prior PM3</td>
+<td>tested and <code>prev_pm3_scale is not null</code></td>
+<td>115</td>
+</tr>
+<tr>
+<td>With a gain</td>
+<td>with a prior PM3 and <code>is_fldoe_growth</code></td>
+<td>50</td>
+</tr>
+<tr>
+<td>Lowest 25% with a prior PM3</td>
+<td>that and <code>is_low_25</code></td>
+<td>22</td>
+</tr>
+<tr>
+<td>Lowest 25% with a gain</td>
+<td>that and <code>is_fldoe_growth</code></td>
+<td>9</td>
+</tr>
+</tbody>
+</table>
+<p>A mismatch stops the task: compare against prod's <code>int_fldoe__all_assessments</code>
+before changing SQL.</p>
+<ul class="task-list">
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 6: Run the other checks</strong> on the dev view for 2026:</li>
+<li>Tested rows (<code>rn_test_fast = 1</code>, score present) with null <code>teacher_name</code>.
+    Expected: 0 (spec: 1,896 of 1,896 at PM1, 1,746 of 1,746 at PM2). Any
+    non-zero count goes in the PR's Reviewer Notes.</li>
+<li><code>is_latest_window</code> true only on PM2, for both subjects.</li>
+<li><code>is_enrolled_fte</code> false on every row.</li>
+<li>
+<p>Tested rows where <code>is_fldoe_growth</code> is false and <code>points_to_learning_gain</code>
+    is null or not positive. Expected: 0.</p>
+</li>
+<li class="task-list-item">
+<p><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 7: Commit</strong></p>
+</li>
+</ul>
+<div class="highlight"><pre><span></span><code>git<span class="w"> </span>-C<span class="w"> </span><span class="nv">$wt</span><span class="w"> </span>add<span class="w"> </span>-u
+git<span class="w"> </span>-C<span class="w"> </span><span class="nv">$wt</span><span class="w"> </span>commit<span class="w"> </span>-m<span class="w"> </span><span class="s2">"feat(dbt): rebuild rpt_tableau__miami_fast for the lean FAST dashboard"</span>
+</code></pre></div>
+<h3 id="task-4-document-the-data-model">Task 4: Document the data model</h3>
+<p><strong>Files:</strong></p>
+<ul class="task-list">
+<li>Create: <code>docs/models/miami-fast-dashboard-data-model.md</code></li>
+<li>
+<p>Modify: <code>mkdocs.yml</code> (nav entry under <code>Models</code>)</p>
+</li>
+<li class="task-list-item">
+<p><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 1: Write the page</strong> in the shape of
+      <code>docs/models/fresh-dashboard-data-model.md</code>: what the dashboard shows, the
+      lineage (the 5 models <code>rpt_tableau__miami_fast</code> reads), the grain, the
+      learning-gain and points-to-gain rules, FAST only, the FTE flags and their
+      blank source (point to the TEAMster Asana task), and the daily refresh
+      once the exposure is on. No student data.</p>
+</li>
+<li class="task-list-item">
+<p><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 2: Add the nav entry</strong> and run
+      <code>uv run --group docs mkdocs build --strict 2&gt;&amp;1 | tail -n 20</code> from <code>$wt</code>.
+      Expected: no warning naming the new page.</p>
+</li>
+<li class="task-list-item">
+<p><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 3: Commit</strong></p>
+</li>
+</ul>
+<div class="highlight"><pre><span></span><code>git<span class="w"> </span>-C<span class="w"> </span><span class="nv">$wt</span><span class="w"> </span>add<span class="w"> </span>-u<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>git<span class="w"> </span>-C<span class="w"> </span><span class="nv">$wt</span><span class="w"> </span>add<span class="w"> </span>docs/models/miami-fast-dashboard-data-model.md
+git<span class="w"> </span>-C<span class="w"> </span><span class="nv">$wt</span><span class="w"> </span>commit<span class="w"> </span>-m<span class="w"> </span><span class="s2">"docs(dbt): document the KIPP Miami FAST dashboard data model"</span>
+</code></pre></div>
+<h3 id="task-5-repo-checks-and-pr">Task 5: Repo checks and PR</h3>
+<p><strong>Files:</strong></p>
+<ul class="task-list">
+<li>
+<p>Modify (only if a check asks): <code>src/dbt/kipptaf/standard-baseline.tsv</code>,
+  <code>src/dbt/kipptaf/dbt_project.yml</code></p>
+</li>
+<li class="task-list-item">
+<p><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 1: Layer check</strong></p>
+</li>
+</ul>
+<div class="highlight"><pre><span></span><code>git<span class="w"> </span>-C<span class="w"> </span><span class="nv">$wt</span><span class="w"> </span>fetch<span class="w"> </span>origin<span class="w"> </span>main
+git<span class="w"> </span>-C<span class="w"> </span><span class="nv">$wt</span><span class="w"> </span>diff<span class="w"> </span>-U0<span class="w"> </span>--no-renames<span class="w"> </span>origin/main...HEAD<span class="w"> </span>&gt;<span class="w"> </span>/tmp/claude-1000/s/457753154645/scratchpad/pr.diff
+uv<span class="w"> </span>run<span class="w"> </span>dbt<span class="w"> </span>parse<span class="w"> </span>--project-dir<span class="w"> </span><span class="nv">$wt</span>/src/dbt/kipptaf<span class="w"> </span>--profiles-dir<span class="w"> </span><span class="nv">$wt</span>/src/dbt/kipptaf
+uv<span class="w"> </span>run<span class="w"> </span>python<span class="w"> </span><span class="nv">$wt</span>/scripts/check_dbt_standard.py<span class="w"> </span>--project-dir<span class="w"> </span><span class="nv">$wt</span>/src/dbt/kipptaf<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--diff<span class="w"> </span>/tmp/claude-1000/s/457753154645/scratchpad/pr.diff
+</code></pre></div>
+<p>Expected: new A1 lines for <code>kipptaf.rpt_tableau__miami_fast</code> reading
+<code>kipptaf.int_fldoe__all_assessments</code> and
+<code>kipptaf.int_fldoe__fast_standard_performance_unpivot</code>. Restore exactly the
+flagged lines from 944597cf89, issue <code>#5812</code> (open). Re-run. Expected: exit 0.</p>
+<ul class="task-list">
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 2: View authorizations</strong></li>
+</ul>
+<div class="highlight"><pre><span></span><code>uv<span class="w"> </span>run<span class="w"> </span>dbt<span class="w"> </span>parse<span class="w"> </span>--target<span class="w"> </span>prod<span class="w"> </span>--project-dir<span class="w"> </span><span class="nv">$wt</span>/src/dbt/kipptaf<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--profiles-dir<span class="w"> </span><span class="nv">$wt</span>/src/dbt/kipptaf<span class="w"> </span>--target-path<span class="w"> </span>target/prod-check
+uv<span class="w"> </span>run<span class="w"> </span>python<span class="w"> </span><span class="nv">$wt</span>/scripts/check_view_authorizations.py<span class="w"> </span>--project-dir<span class="w"> </span><span class="nv">$wt</span>/src/dbt/kipptaf<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--manifest<span class="w"> </span><span class="nv">$wt</span>/src/dbt/kipptaf/target/prod-check/manifest.json<span class="w"> </span>--suggest
+</code></pre></div>
+<p><code>--target prod</code> here is a parse only; it writes nothing to the warehouse.
+Expected: exit 0. If it names a missing dataset (likely <code>kipptaf_fldoe</code> or
+<code>kipptaf_assessments</code> for <code>kipptaf_tableau</code>), add it to that dataset's
+<code>+grant_access_to</code> list in <code>dbt_project.yml</code> as <code>--suggest</code> prints, and re-run.</p>
+<ul class="task-list">
+<li class="task-list-item">
+<p><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 3: Grain-test backlog</strong> — read #5990 with
+      <code>mcp__github__issue_read</code>. If it lists <code>rpt_tableau__miami_fast</code>, check it
+      off in a comment that names this PR.</p>
+</li>
+<li class="task-list-item">
+<p><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 4: Lint</strong> — from <code>$wt</code>, run
+      <code>/workspaces/teamster/.trunk/tools/trunk check --force --no-fix &lt;every changed .sql .yml .md&gt; &lt;/dev/null</code>.
+      Fix lint findings; formatting is the commit hook's.</p>
+</li>
+<li class="task-list-item">
+<p><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 5: Commit any fixes, push, open the PR</strong> with
+      <code>.github/pull_request_template.md</code>. The body includes <code>Refs #6570</code> and the
+      mart gap #6769. Reviewer Notes cover: the exposure stays disabled until
+      the production publish (Task 11), the restored A1 baseline lines, and the
+      revision section of the spec. Offer CI watch and claude-review responses.</p>
+</li>
+</ul>
+<hr />
+<h2 id="part-2-workbook-on-a-review-copy">Part 2: Workbook, on a review copy</h2>
+<p>Start only after the PR merges, <code>kipptaf_tableau.rpt_tableau__miami_fast</code>
+returns 2026 rows in prod, and its uniqueness test passed in the merge run. The
+spec deletes the School and Teacher dashboards; this plan does that by renaming
+them in place to Overview and My students and replacing their contents. That
+keeps their zone skeletons and the 2 roster filter actions, which name those
+dashboards as their source. Follow the <code>tableau-workbook-xml</code> skill loop on
+every edit: assertion first and watched failing, a mutant the assertion catches,
+<code>check_twb.py --ref base.twb</code>, <code>check_geometry.py --baseline base.twb</code> for each
+edited dashboard, repack, publish, render. <code>$wb</code> below is
+<code>$wt/.claude/scratch/miami-fast-wb</code>. Each edit is a script
+<code>$wb/edits/NN_&lt;name&gt;.py</code> that asserts each anchor matched once, and its output
+snapshot is <code>$wb/NN_&lt;name&gt;.twb</code>.</p>
+<h3 id="task-6-pull-and-strip-to-fast">Task 6: Pull and strip to FAST</h3>
+<ul class="task-list">
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 1: Pull fresh</strong> workbook <code>9a4decae-3707-468f-8098-d3f625d770eb</code>
+      with <code>include_extract=True</code> into <code>$wb/base.twbx</code> and <code>$wb/base.twb</code>.
+      Record <code>updated_at</code> and the revision number in <code>$wb/NOTES.md</code>. Run both
+      checkers on the base; a failure there is a checker bug.</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 2: Ask the user</strong> which non-production project the review copy goes
+      to (default <code>GPA-monitor-temp</code>, <code>c74d8e08-b856-4430-a759-ebacb061e376</code>).
+      Record the id in <code>NOTES.md</code>.</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 3: Assertion, then edit.</strong> The assertion is that the workbook holds
+      only the <code>rpt_tableau__miami_fast</code> data source, the <code>School View</code> and
+      <code>Teacher View</code> dashboards, their sheets minus the i-Ready, STAR, QAF and
+      retention sheets, and <code>[Parameter 1]</code> and <code>[Parameter 2]</code>. The edit
+      deletes: the Region, K-2, K-2 X, Export and Landing Page dashboards, their
+      sheets, their <code>&lt;windows&gt;</code> entries, the 2 K-2 data sources, <code>Filter1</code> and
+      <code>Filter2</code>, and every i-Ready, STAR, QAF and retention calculation and
+      parameter.</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 4: Check</strong> with both checkers (School View and Teacher View
+      geometry), then snapshot <code>06_strip.twb</code>.</li>
+</ul>
+<h3 id="task-7-swap-to-the-new-column-list-and-probe">Task 7: Swap to the new column list and probe</h3>
+<ul class="task-list">
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 1: Assertion</strong> that no calculation, sheet or filter references a
+      column outside Task 3's Interfaces list. Name the old names it must not
+      find: <code>student_tier</code>, <code>standard_domain</code>, <code>mastery_indicator</code>,
+      <code>mastery_number</code>, <code>iep_status</code>, <code>lep_status</code>, <code>mdcps_id</code>, <code>team</code>,
+      <code>scale_score_prev</code>, <code>rn_year_fast</code>, <code>is_present_fte2</code>, <code>is_present_fte3</code>.</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 2: Assertion</strong> that the <code>[none:is_enrolled_fte:nk]</code> filter on every
+      sheet has no <code>member='true'</code> group filter, so it defaults to All (Review
+      Focus 2).</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 3: Edit.</strong> Rename references <code>student_tier</code>→<code>bucket</code>,
+      <code>standard_domain</code>→<code>reporting_category</code>,
+      <code>mastery_indicator</code>→<code>category_performance</code>, <code>iep_status</code>→<code>is_ese</code>,
+      <code>lep_status</code>→<code>is_esol</code>. Delete or rewrite every calc that reads a dropped
+      column. Replace the data source's <code>&lt;metadata-records&gt;</code> with Task 3's
+      column list and types. Set the FTE filters to All.</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 4: Probe.</strong> Repack, publish to the recorded project as
+      <code>ZZ-REVIEW &lt;date&gt; KIPP Miami FAST Analysis</code> with <code>hidden_views</code>, refresh
+      the extract, and render <code>Teacher - Roster</code> for ELA. Expected: rows render
+      with current students and no red-field errors. Do not build further until
+      this passes.</li>
+</ul>
+<h3 id="task-8-overview-dashboard">Task 8: Overview dashboard</h3>
+<p>Rename <code>School View</code> to <code>Overview</code>. Layout per spec <em>Overview</em>.</p>
+<ul class="task-list">
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 1: Parameters and calcs</strong> (assert each exists with this formula
+      before building sheets on it):</li>
+<li><code>[Window]</code> parameter: <code>Latest</code>, <code>PM1</code>, <code>PM2</code>, <code>PM3</code>; default <code>Latest</code>.</li>
+<li><code>[Selected window]</code>:
+    <code>IF [Window] = 'Latest' THEN { FIXED [discipline] : MAX(IF [is_latest_window] THEN [administration_window] END) } ELSE [Window] END</code>.</li>
+<li><code>[Earlier window]</code>: the PM before <code>[Selected window]</code>, null for PM1.</li>
+<li><code>[Is tested]</code>: <code>[rn_test_fast] = 1 AND NOT ISNULL([scale_score])</code>.</li>
+<li>Gain rate: numerator <code>[Is tested] AND [is_fldoe_growth]</code>, denominator
+    <code>[Is tested] AND NOT ISNULL([prev_pm3_scale])</code>. The assertion checks the
+    denominator calc references <code>[Is tested]</code> (Review Focus 1).</li>
+<li><code>[Student group]</code> parameter (All, ESE, ESOL, Lowest 25%) and its filter
+    calc. <code>[Show]</code> parameter (Levels, Learning gains). <code>[Parameter 1]</code> Group By
+    members become School, Grade, School/Grade, Bucket, ESE, ESOL.</li>
+<li>Filter row, left to right: School, Grade, Student group, Bucket, Subject
+    (single value), Window. The FTE filter from Task 7 stays, set to All.</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 2: Sheets:</strong> 3 KPI tiles (Proficient, Learning gains, Lowest 25%
+      gains, each with its earlier window beneath), the Levels bar (100%
+      stacked, L1 to L5 direct-labeled), the Learning gains bar (all students
+      and lowest 25% per group), and the roster (columns per spec). Overview
+      sheets carry no Teacher or Section filter (Review Focus 5). The roster's
+      PM1 and PM2 columns read every window, not <code>[Selected window]</code>.</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 3: Actions:</strong> <code>FAST bars &gt; Roster</code> targets the new roster from both
+      bar sheets, and 1 filter action from each KPI tile does the same (spec
+      <em>Goals</em>: every big number filters a roster). The Show swap uses the
+      2-sheet hide pattern.</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 4: Check, repack, publish, render</strong> Overview for ELA and Math at
+      <code>Window = PM2</code> and <code>Window = Latest</code>. Crop and read the KPI row, the chart
+      card and the roster header. The ELA PM2 KPI numbers for Royalty grade 5
+      match Task 3 Step 5.</li>
+</ul>
+<h3 id="task-9-my-students-dashboard">Task 9: My students dashboard</h3>
+<p>Rename <code>Teacher View</code> to <code>My students</code>. Layout per spec <em>My students</em>.</p>
+<ul class="task-list">
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 1: Calcs</strong> (assert each):</li>
+<li>Bubble group, tested rows only: <code>Level 3 and up</code> when
+    <code>[fast_level_int] &gt;= 3</code>; <code>Bubble</code> when
+    <code>[fast_level_int] = 2 AND [fast_scale_points_to_proficiency] &lt;= 10</code>; else
+    <code>More than 10 points</code>.</li>
+<li>Learning gain group: <code>Gain earned</code> when <code>[is_fldoe_growth]</code>;
+    <code>No prior score</code> when <code>ISNULL([prev_pm3_scale])</code>; <code>Close</code> when
+    <code>[points_to_learning_gain] &lt;= 6</code>; else <code>Needs support</code>. Only tested rows.</li>
+<li>Category group: the <code>[reporting_category]</code> where <code>[category_performance]</code> is
+    <code>Below the Standard</code>; <code>Not below in any</code> for tested students with no Below
+    row (FIXED on student, subject, window), never for untested students (Review
+    Focus 4). Assert the <code>Not below in any</code> calc references <code>[Is tested]</code>.</li>
+<li>School/Grade comparison: the same measure FIXED on <code>[schoolid]</code>,
+    <code>[grade_level]</code>, <code>[discipline]</code>, <code>[administration_window]</code>. When the
+    filtered class spans more than 1 grade, compare to the school, FIXED on
+    <code>[schoolid]</code>, <code>[discipline]</code>, <code>[administration_window]</code>.</li>
+<li><code>[Parameter 2]</code> Student Grouping members become Level, Sublevel, Learning
+    gain, Bubble, Bucket, Category.</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 2: Sheets:</strong> 4 big numbers titled <code>This class at &lt;window&gt;</code> (the
+      title surface, never a mark label), the group builder, and the class
+      roster with 1 chip per reporting category in the category colors.</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 3: Actions:</strong> <code>Grouper &gt; Roster</code> from the group builder, plus 1
+      filter action from each big number to the class roster.</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 4: Check, repack, publish, render</strong> My students for 1 ELA and 1
+      Math section at PM2, each Student Grouping value. Crop and read the big
+      numbers, each group list, and the chips.</li>
+</ul>
+<h3 id="task-10-review-and-hand-over">Task 10: Review and hand over</h3>
+<ul class="task-list">
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 1: Full render</strong> of both dashboards, ELA and Math, at PM2. No
+      <code>####</code>, blank labels, ellipsised captions, missing legend entries, or
+      overlapping zones.</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 2: Hand over</strong> the <code>.twbx</code> path and the review link. Ask the user
+      to click every filter action and parameter, hover the tooltips, and open
+      the <code>.twbx</code> in Desktop. List what was verified and what was inferred, per
+      the skill's step 8.</li>
+</ul>
+<hr />
+<h2 id="part-3-cutover">Part 3: Cutover</h2>
+<h3 id="task-11-production-publish-and-exposure">Task 11: Production publish and exposure</h3>
+<ul class="task-list">
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 1: Production publish</strong> only after the user names production and
+      answers yes to the confirmation. Overwrite the existing workbook under its
+      current name so its id, URL, permissions and subscriptions stay. Record
+      the revision number before the publish. Tell the user to open the
+      production workbook and check it.</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 2: Exposure PR</strong> (new branch, <code>Refs #6570</code>): remove
+      <code>enabled: false</code> from <code>kipp_miami_fast_iready_analysis</code>, set <code>depends_on</code>
+      to <code>ref("rpt_tableau__miami_fast")</code> only, and set its label to "KIPP Miami
+      FAST Analysis". Merging this PR closes nothing; close #6570 by hand once
+      the user confirms the workbook.</li>
+</ul>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+    <div class="md-copyright__highlight">
+      Copyright &copy; KIPP TEAM & Family Schools
+    </div>
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../../..", "features": ["content.action.edit", "content.code.copy", "navigation.instant", "navigation.indexes", "navigation.sections", "navigation.tabs", "navigation.tabs.sticky", "navigation.top", "search.highlight", "search.suggest", "toc.follow"], "search": "../../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../../../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>
