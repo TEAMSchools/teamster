@@ -90,13 +90,14 @@ whether its grain already exists, its name, its keys, then its columns.
   the expectation bridge.
 - Goal or decode. A threshold the vendor's own data or documentation names (a
   placement level such as i-Ready's "Early On Grade Level", a cut in its score
-  guide) is a decode of the score. Any other threshold students are held to (2
-  lessons passed a week) is a KTAF goal: a goals row, never a literal in SQL,
-  with its verdict per the `is_mastery` bullet below. When the reviewer cannot
-  tell which, the domain owner confirms. When KTAF also keeps a vendor's cut in
-  a sheet (College Board benchmarks in the CARAT Scaffold), it is still a
-  decode, and the SQL reads it from the sheet's staging model, never a second
-  copy as a literal.
+  guide) is a decode of the score. Any other threshold every student in a group
+  is held to (2 lessons passed a week) is a KTAF goal: a goals row, never a
+  literal in SQL, with its verdict per the `is_mastery` bullet below. When the
+  reviewer cannot tell which, the domain owner confirms. A target set for 1
+  student is neither: it is a column on that student's event row (`is_mastery`
+  bullet). When KTAF also keeps a vendor's cut in a sheet (College Board
+  benchmarks in the CARAT Scaffold), it is still a decode, and the SQL reads it
+  from the sheet's staging model, never a second copy as a literal.
 - A goals dimension is wide on structure and long on data. A fixed list (goal
   levels, raw and adjusted variants, the student groups the goal sheet has
   columns for) may be columns. A list someone extends by adding sheet rows

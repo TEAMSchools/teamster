@@ -232,15 +232,17 @@ an extract holds, move that logic into the domain `int_` both read.
 
 #### A13. Single-source logic sits upstream of the domain `int_`
 
-Ask first whether a filter decides which rows a mart holds (a grade band, a date
-cutoff). That filter is a business rule about the mart, not about 1 source: it
-stays in the domain `int_`, listed for the domain owner to confirm, whatever
-columns it reads. Any other filter, decode, or reshape that reads 1 source
-system's columns only goes in that source's `stg_` or source `int_`; picking an
-export's own row type (i-Ready's `date_range = 'Weekly'`) is one. A domain
-`int_` joins sources, resolves identity, and conforms values to a shared set;
-mapping 1 source's values to that set (i-Ready's `Reading` to discipline `ELA`)
-is conforming and may stay there.
+Ask first whether a filter decides which real records a mart reports on (a grade
+band, a date cutoff). That filter is a business rule about the mart, not about 1
+source: it stays in the domain `int_`, listed for the domain owner to confirm,
+whatever columns it reads. Dropping rows that are not real records (soft
+deletes, a vendor's test records) is source cleanup, not that rule. Any other
+filter, decode, or reshape that reads 1 source system's columns only goes in
+that source's `stg_` or source `int_`; picking an export's own row type
+(i-Ready's `date_range = 'Weekly'`) is one. A domain `int_` joins sources,
+resolves identity, and conforms values to a shared set; mapping 1 source's
+values to that set (i-Ready's `Reading` to discipline `ELA`) is conforming and
+may stay there.
 
 - Why: logic about 1 source belongs where every reader of that source gets it;
   inside a domain `int_` it is hidden from the next model that reads the source.
