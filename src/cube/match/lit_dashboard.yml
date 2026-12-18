@@ -2082,10 +2082,26 @@ sheets:
         member_fingerprints:
           student_assessment_goals_view.sum_region_students_needed: ""
 
-  - {
-      name: LIT Dashboard - Landing Page / titles,
-      skip: "Title, video and text sheets show no number",
-    }
+  - name: "Region Overview BM - Title"
+    skip: Title, video and text sheets show no number
+  - name: "Region Overview PM - Title"
+    skip: Title, video and text sheets show no number
+  - name: "Region Overview PM Aim - Title"
+    skip: Title, video and text sheets show no number
+  - name: "Region Overview PM Growth - Title "
+    skip: Title, video and text sheets show no number
+  - name: "School Overview BM - Title"
+    skip: Title, video and text sheets show no number
+  - name: "School Overview PM Aim - Title"
+    skip: Title, video and text sheets show no number
+  - name: "Sight Words Overview - Title"
+    skip: Title, video and text sheets show no number
+  - name: "Sight Words Overview Video"
+    skip: Title, video and text sheets show no number
+  - name: "Sight Words Student Details - Title"
+    skip: Title, video and text sheets show no number
+  - name: "Sight Words Student Details Video"
+    skip: Title, video and text sheets show no number
   - { name: Percent Mastery Aggregate, skip: "Cube has no sight words view" }
   - { name: Student Mastery Quiz, skip: "Cube has no sight words view" }
   - {
@@ -2115,10 +2131,32 @@ sheets:
         "Cube has no share of Internal-method students meeting the padded
         benchmark (#6817)",
     }
-  - {
-      name: School Overview PM Aim - BAN 1 to 7 and Bars,
-      skip:
-        "Same calculations as the Region Aimline sheets; the Region sheets'
-        School filter check covers every school",
-    }
+  - name: "School Overview PM Aim - BAN 1"
+    skip:
+      "Same calculations as the Region Aimline sheet; the Region sheet's School
+      filter check covers every school"
+  - name: "School Overview PM Aim - BAN 2"
+    skip:
+      "Same calculations as the Region Aimline sheet; the Region sheet's School
+      filter check covers every school"
+  - name: "School Overview PM Aim - BAN 3"
+    skip:
+      "Same calculations as the Region Aimline sheet; the Region sheet's School
+      filter check covers every school"
+  - name: "School Overview PM Aim - BAN 4"
+    skip:
+      "Same calculations as the Region Aimline sheet; the Region sheet's School
+      filter check covers every school"
+  - name: "School Overview PM Aim - BAN 5"
+    skip:
+      "Same calculations as the Region Aimline sheet; the Region sheet's School
+      filter check covers every school"
+  - name: "School Overview PM Aim - BAN 7"
+    skip:
+      "Same calculations as the Region Aimline sheet; the Region sheet's School
+      filter check covers every school"
+  - name: "School Overview PM Aim - Bars"
+    skip:
+      "Same calculations as the Region Aimline sheet; the Region sheet's School
+      filter check covers every school"
 rules: []
