@@ -18,6 +18,8 @@ from typing import Any
 import jwt
 
 TIMEOUT_SECONDS = 120
+# Cube answers 10,000 rows unless asked for more.
+LOAD_LIMIT = 50000
 
 _LIMIT = re.compile(r"\s+LIMIT\s+\d+\s*$", re.IGNORECASE)
 
@@ -49,12 +51,14 @@ class Loaded:
         rollups: Rollup tables Cube answered from.
         rollup_refreshed: The oldest build time of those rollups; None when Cube
             answered from the warehouse.
+        capped: Whether the answer filled the row limit, so rows may be missing.
     """
 
     rows: list[dict]
     last_refresh: datetime | None = None
     rollups: list[str] = field(default_factory=list)
     rollup_refreshed: datetime | None = None
+    capped: bool = False
 
 
 def mint_token(secret: str, email: str, now: int, ttl: int = 300) -> str:
@@ -257,15 +261,17 @@ class Cube:
 
     def load(self, query: dict) -> Loaded:
         """Return the rows Cube serves for `query`, rollups included."""
-        out = self._call("POST", "/load", {"query": query})
+        out = self._call("POST", "/load", {"query": {"limit": LOAD_LIMIT, **query}})
         used = out.get("usedPreAggregations") or {}
         built = [
             datetime.fromtimestamp(v["lastUpdatedAt"] / 1000, tz=UTC)
             for v in used.values()
             if isinstance(v, dict) and v.get("lastUpdatedAt")
         ]
+        rows = list(out.get("data", []))
         return Loaded(
-            rows=list(out.get("data", [])),
+            rows=rows,
+            capped=len(rows) >= LOAD_LIMIT,
             last_refresh=_parse_time(out.get("lastRefreshTime")),
             rollups=list(used),
             rollup_refreshed=min(built, default=None),

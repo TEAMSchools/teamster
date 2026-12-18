@@ -152,3 +152,31 @@ def test_no_recorded_workbook_fingerprint_falls_back_to_the_publish_date():
     d = _formula_sheet("")
     stale = freshness.to_reconfirm(d, LATER, {"v.pct": "fp1"}, {"BAN 1": "wbfp"})
     assert [f.number for f in stale] == ["Rate"]
+
+
+def test_a_naive_recorded_publish_time_reads_as_utc():
+    d = _dashboard()
+    d.sheets[0].formulas[0].workbook_published = "2026-12-16T10:10:29"
+    published = datetime.fromisoformat(PUBLISHED)
+    assert freshness.to_reconfirm(d, published, _members()) == []
+
+
+def test_an_empty_recorded_publish_time_asks_for_reconfirmation():
+    d = _dashboard()
+    d.sheets[0].formulas[0].workbook_published = ""
+    published = datetime.fromisoformat(PUBLISHED)
+    assert [f.number for f in freshness.to_reconfirm(d, published, _members())] == [
+        "BAN 1 - Rate"
+    ]
+
+
+def test_rollup_lag_is_judged_against_the_fact_tables_only():
+    old = datetime(2026, 12, 18, 5, 0, tzinfo=UTC)
+    new = datetime(2026, 12, 18, 9, 0, tzinfo=UTC)
+    stamps = {
+        "kipptaf_marts.fct_assessment_scores_enrollment_scoped": old,
+        "kipptaf_marts.dim_students": new,
+    }
+    assert freshness.fact_modified(stamps) == old
+    assert freshness.fact_modified({"kipptaf_marts.dim_students": new}) == new
+    assert freshness.fact_modified({}) is None

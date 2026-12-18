@@ -206,7 +206,9 @@ def test_check_one_sheet_runs_only_it_and_writes_no_result(
     assert cli.main(["check", str(path), "--sheet", "BAN 1"]) == 0
     assert seen["live"] == ["BAN 1"]
     assert not (tmp_path / "results").exists()
-    assert "only the named sheets" in capsys.readouterr().out
+    out = capsys.readouterr().out
+    assert "only the named sheets" in out
+    assert "NOT VALIDATED" in out
 
 
 def test_setup_one_sheet_publishes_and_exports_only_it(monkeypatch, tmp_path, capsys):

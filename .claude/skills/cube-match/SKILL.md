@@ -20,8 +20,8 @@ run. Design: `docs/superpowers/specs/2026-12-17-cube-match-design.md`. Code:
    rule, or a rule records the difference.
 2. **The data matches.** Every default cell and every value of every mapped
    filter matches exactly at the decimals the sheet displays; the numbers Cube
-   serves match its logic; and 60 sampled filter combinations show no
-   unexplained difference: "At 95% confidence, fewer than 5% of filter
+   serves match its logic; and 60 sampled two-filter combinations show no
+   unexplained difference: "At 95% confidence, fewer than 5% of two-filter
    combinations of 10 or more students differ."
 
 One unexplained difference anywhere means not validated until it is fixed or a

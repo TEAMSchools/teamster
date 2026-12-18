@@ -175,6 +175,7 @@ def _check(args) -> int:
         seed=args.seed,
         published_sheets=sheets,
         sheet_fingerprints=fps,
+        partial=partial,
     )
     print(report.render(r))
     if partial:

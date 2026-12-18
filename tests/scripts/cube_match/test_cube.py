@@ -176,3 +176,12 @@ def test_load_reads_rollup_build_time_not_cache_time():
     loaded = _client(fetch).load({"measures": ["v.m"]})
     assert loaded.rollups == ["r1", "r2"]
     assert loaded.rollup_refreshed.timestamp() == 1797300000
+
+
+def test_load_asks_for_more_rows_than_cubes_default_and_flags_a_capped_answer():
+    fetch = FakeFetch([{"data": [{"v.m": 1}]}])
+    loaded = _client(fetch).load({"measures": ["v.m"]})
+    assert fetch.calls[0][3]["query"]["limit"] == cube.LOAD_LIMIT
+    assert loaded.capped is False
+    fetch = FakeFetch([{"data": [{"v.m": 1}] * cube.LOAD_LIMIT}])
+    assert _client(fetch).load({"measures": ["v.m"]}).capped is True

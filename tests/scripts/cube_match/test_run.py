@@ -1,7 +1,8 @@
 from datetime import UTC, datetime
 
 # trunk-ignore(pyright/reportMissingImports): registered by conftest.py
-from cube_match import dashfile, report, run
+from cube_match import dashfile, report, rules, run
+from cube_match.compare import Cell
 from cube_match.cube import Compiled, CubeError, Loaded
 from cube_match.warehouse import QueryResult
 
@@ -55,9 +56,10 @@ def _dashboard(sheets=None, rules=None):
 
 
 class FakeCube:
-    def __init__(self, fail=False, member_text="X"):
+    def __init__(self, fail=False, member_text="X", capped=False):
         self.fail = fail
         self.member_text = member_text
+        self.capped = capped
 
     def members(self):
         return {f"{V}.pct": {"kind": "measure", "type": "number"}}
@@ -72,7 +74,7 @@ class FakeCube:
 
     def load(self, query):
         rows = [{f"{V}.region_name": k, f"{V}.pct": 0.5} for k in ("Camden", "Newark")]
-        return Loaded(rows, None, [])
+        return Loaded(rows, None, [], capped=self.capped)
 
 
 class FakeWarehouse:
@@ -315,6 +317,7 @@ def test_validated_false_with_formula_to_reconfirm():
     )
     assert [f.number for f in r.to_reconfirm] == ["BAN 1 - Rate"]
     assert report.validated(r) is False
+    assert "workbook_published: 2026-12-16T10:00:00+00:00" in report.render(r)
 
 
 def test_report_names_unmapped_filters_as_cube_gaps():
@@ -826,3 +829,71 @@ def test_combinations_too_small_to_check_are_named_in_the_report():
     )
     assert r.combos_small == r.combos_target > 0
     assert "fewer than 10 students" in report.render(r)
+
+
+def test_a_capped_served_answer_is_not_checked_and_blocks_validated():
+    r = run.run(
+        _dashboard(),
+        FakeCube(capped=True),
+        FakeWarehouse(),
+        PUBLISHED,
+        "production",
+        seed=1,
+        published_sheets=["BAN 1"],
+    )
+    assert any("50,000 rows" in why for _, why in r.not_checked)
+    assert report.validated(r) is False
+
+
+def test_a_partial_run_never_validates():
+    kwargs = dict(seed=1, published_sheets=["BAN 1"])
+    whole = run.run(
+        _dashboard(rules=[_sc_rule(expected=(1, 10), higher="cube")]),
+        FakeCube(),
+        FakeWarehouse(camden_diff=True, rule_students=["s1"]),
+        PUBLISHED,
+        "production",
+        **kwargs,
+    )
+    assert report.validated(whole) is True
+    part = run.run(
+        _dashboard(rules=[_sc_rule(expected=(1, 10), higher="cube")]),
+        FakeCube(),
+        FakeWarehouse(camden_diff=True, rule_students=["s1"]),
+        PUBLISHED,
+        "production",
+        partial=True,
+        **kwargs,
+    )
+    assert report.validated(part) is False
+    assert (
+        "sheets",
+        "partial run: only the named sheets were checked",
+    ) in part.not_checked
+
+
+def test_a_pruned_query_that_errors_falls_back_to_unpruned():
+    class Broken(PruneAwareWarehouse):
+        def run(self, sql):
+            if "BETWEEN DATE" in sql and "WITH dash AS" in sql:
+                raise RuntimeError("No matching signature for operator BETWEEN")
+            return super().run(sql)
+
+    r = run.run(
+        _pruned_dashboard(), FakeCube(), Broken(), PUBLISHED, "production", seed=1
+    )
+    assert r.pruned == {"BAN 1": False}
+    assert "BAN 1" in r.default
+    assert not any(name == "BAN 1" for name, _ in r.not_checked)
+
+
+def test_a_combination_does_not_size_a_rule():
+    d = _dashboard(rules=[_sc_rule(higher="cube")])
+    ctx = run._Ctx(d, None, None, run.RunResult("lit", "production", "t"))
+    ctx.applicable_students = lambda sheet: {"sc": {"s1", "s2"}}
+    diffs = [rules.StudentDiff(("Camden",), s, "cube_only") for s in ("s1", "s2")]
+    cell = Cell(("Camden",), 0.5, 0.6, "differ")
+    ctx.explain(d.sheets[0], [cell], diffs, sized=False)
+    assert ctx.rule_totals == {}
+    ctx.explain(d.sheets[0], [cell], diffs)
+    assert ctx.rule_totals["sc"].students == 2

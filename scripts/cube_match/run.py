@@ -46,6 +46,7 @@ class RunResult:
     to_reconfirm: list[Formula] = field(default_factory=list)
     fingerprints: dict[str, str] = field(default_factory=dict)
     sheet_fingerprints: dict[str, str] = field(default_factory=dict)
+    workbook_published: str = ""
     default: dict[str, dict[str, int]] = field(default_factory=dict)
     filters: dict[str, dict[str, int]] = field(default_factory=dict)
     cube_gaps: dict[str, list[str]] = field(default_factory=dict)
@@ -176,12 +177,19 @@ class _Ctx:
         }
 
     def explain(
-        self, sheet: Sheet, found: list[Cell], diffs
+        self, sheet: Sheet, found: list[Cell], diffs, sized: bool = True
     ) -> tuple[list[Cell], list]:
+        """Apply the rules to a check's differing cells.
+
+        With `sized` false (a random combination), the rule's size is left
+        alone, so its range check gives the same answer on every seed.
+        """
         off = [c for c in found if c.status != "match"]
         left, results = rules.explain(
             sheet, off, diffs, self.d.rules, self.applicable_students(sheet)
         )
+        if not sized:
+            return left, results
         with self.lock:
             for res in results:
                 prior = self.rule_totals.get(res.rule)
@@ -265,6 +273,7 @@ def run(
     seed: int | None = None,
     workers: int = 12,
     published_sheets: list[str] | None = None,
+    partial: bool = False,
     sheet_fingerprints: dict[str, str] | None = None,
 ) -> RunResult:
     """Check one dashboard; see the module docstring for the steps.
@@ -284,6 +293,7 @@ def run(
             when Tableau could not be read. A sheet the file does not list, as
             an entry or a skip, blocks validation: the promise covers every
             published sheet.
+        partial: The run checks only named sheets, so it can never validate.
         sheet_fingerprints: Each worksheet's calculation fingerprint, from
             Tableau; a formula whose sheet fingerprint still matches needs no
             reconfirmation after a republish.
@@ -305,6 +315,7 @@ def run(
                 fingerprints[m] = cube.member_fingerprint(m, kinds[m])
         r.fingerprints = fingerprints
         r.sheet_fingerprints = dict(sheet_fingerprints or {})
+        r.workbook_published = published.isoformat() if published else ""
         r.to_reconfirm = freshness.to_reconfirm(
             d, published, fingerprints, r.sheet_fingerprints
         )
@@ -313,7 +324,11 @@ def run(
     except Exception as exc:  # noqa: BLE001
         r.not_checked.append(("formulas", str(exc)))
 
-    if published_sheets is None:
+    if partial:
+        r.not_checked.append(
+            ("sheets", "partial run: only the named sheets were checked")
+        )
+    elif published_sheets is None:
         r.not_checked.append(("sheets", "Tableau error: published sheets not read"))
     else:
         listed = {s.name for s in d.sheets} | {s.worksheet for s in d.sheets}
@@ -342,9 +357,17 @@ def run(
                 and year
                 and compare.prune(default_sql, d.prune, year) != default_sql
             ):
-                pruned = ctx.compare(sheet, force_prune=True)
+                try:
+                    pruned = ctx.compare(sheet, force_prune=True)
+                except Exception:  # noqa: BLE001
+                    # A pruned query that fails just means no pruning here.
+                    pruned = None
                 as_found = {c.key: (c.dashboard, c.cube, c.status) for c in found}
-                as_pruned = {c.key: (c.dashboard, c.cube, c.status) for c in pruned}
+                as_pruned = (
+                    {c.key: (c.dashboard, c.cube, c.status) for c in pruned}
+                    if pruned is not None
+                    else None
+                )
                 with ctx.lock:
                     r.pruned[sheet.name] = as_found == as_pruned
             r.default[sheet.name] = compare.summary(found)
@@ -354,9 +377,14 @@ def run(
                 exclude=compare.effective_exclusions(sheet),
             )
             loaded = cube.load(served_query)
+            if loaded.capped:
+                with ctx.lock:
+                    r.not_checked.append(
+                        (sheet.name, "served numbers: Cube's answer hit 50,000 rows")
+                    )
+                return
             cube_sql = ctx.compile(sheet.cube_query)
-            stamps = wh.modified(wh.tables_in(cube_sql)).values()
-            fact_modified = max(stamps, default=None)
+            fact_modified = freshness.fact_modified(wh.modified(wh.tables_in(cube_sql)))
             with ctx.lock:
                 r.served.append(
                     freshness.served(
@@ -483,7 +511,9 @@ def _combos(ctx: _Ctx, rng: random.Random, seed: int | None) -> None:
             found = ctx.compare(sheet, values=values)
             differs = False
             if any(c.status != "match" for c in found):
-                left, _ = ctx.explain(sheet, found, ctx.student_diffs(sheet, values))
+                left, _ = ctx.explain(
+                    sheet, found, ctx.student_diffs(sheet, values), sized=False
+                )
                 differs = bool(left)
                 where = ", ".join(f"{k} = {v}" for k, v in combo.values.items())
                 with ctx.lock:

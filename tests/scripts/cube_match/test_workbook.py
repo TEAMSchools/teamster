@@ -68,3 +68,10 @@ def test_sheet_fingerprint_ignores_a_calculation_the_sheet_does_not_use():
         1,
     )
     assert _fingerprint(unrelated) == _fingerprint(TWB)
+
+
+def test_unhide_matches_a_name_with_an_escaped_character():
+    twb = "<window class='worksheet' hidden='true' name='Growth &amp; Mobility' />"
+    assert workbook.unhide(twb, ["Growth & Mobility"]) == (
+        "<window class='worksheet' name='Growth &amp; Mobility' />"
+    )

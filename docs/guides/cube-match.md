@@ -13,9 +13,9 @@ A dashboard is validated when both of these hold:
    express the same rule, or the difference is recorded.
 2. **The data matches.** Every cell of every published sheet matches exactly at
    the decimals the sheet shows, and so does every value of every filter. The
-   numbers Cube serves match its logic. A random sample of 60 filter
+   numbers Cube serves match its logic. A random sample of 60 two-filter
    combinations shows no unexplained difference, which supports: "At 95%
-   confidence, fewer than 5% of filter combinations of 10 or more students
+   confidence, fewer than 5% of two-filter combinations of 10 or more students
    differ."
 
 A published sheet the dashboard file does not list, as a check or as a skip with

@@ -11,10 +11,18 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import UTC, datetime
 
 from .compare import Cell, display
 from .dashfile import Dashboard, Formula, Sheet
+
+
+def _recorded_time(text: str) -> datetime | None:
+    """Read a recorded publish time; one typed without an offset is UTC."""
+    if not text:
+        return None
+    t = datetime.fromisoformat(text)
+    return t if t.tzinfo else t.replace(tzinfo=UTC)
 
 
 def to_reconfirm(
@@ -37,10 +45,12 @@ def to_reconfirm(
     stale = []
     for sheet in d.sheets:
         for f in sheet.formulas:
-            confirmed = datetime.fromisoformat(f.workbook_published)
+            confirmed = _recorded_time(f.workbook_published)
             current = (sheet_fingerprints or {}).get(sheet.worksheet or sheet.name)
             if f.workbook_fingerprint and current:
                 workbook_changed = current != f.workbook_fingerprint
+            elif confirmed is None:
+                workbook_changed = True
             else:
                 workbook_changed = published is not None and published > confirmed
             changed = any(
@@ -50,6 +60,20 @@ def to_reconfirm(
             if workbook_changed or changed:
                 stale.append(f)
     return stale
+
+
+def fact_modified(stamps: dict[str, datetime]) -> datetime | None:
+    """Return when the newest fact or bridge table Cube read was built.
+
+    A rollup is stale only against the facts it aggregates; a dimension rebuilt
+    since says nothing about it. With no fact or bridge, every table counts.
+    """
+    facts = [
+        t
+        for name, t in stamps.items()
+        if name.split(".")[-1].startswith(("fct_", "bridge_"))
+    ]
+    return max(facts or list(stamps.values()), default=None)
 
 
 _MIDNIGHT = re.compile(r"^(\d{4}-\d{2}-\d{2})T00:00:00(?:\.0+)?Z?$")

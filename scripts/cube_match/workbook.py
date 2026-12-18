@@ -4,6 +4,7 @@ and calculations."""
 from __future__ import annotations
 
 import hashlib
+import html
 import re
 
 # trunk-ignore(bandit/B405): types only; parsing goes through defusedxml
@@ -198,7 +199,7 @@ def unhide(twb_xml: str, sheets: list[str]) -> str:
         name = re.search(r"name=(['\"])(.*?)\1", tag)
         if "class='worksheet'" not in tag and 'class="worksheet"' not in tag:
             return tag
-        if not name or name.group(2) not in wanted:
+        if not name or html.unescape(name.group(2)) not in wanted:
             return tag
         return re.sub(r"\s+hidden=(['\"])true\1", "", tag)
 
