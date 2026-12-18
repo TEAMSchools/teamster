@@ -46,9 +46,15 @@ models:
           # fresh as the last tick. The rollup follows this table's rebuilds,
           # so it is never fresher either; a view bought no freshness Cube
           # consumed.
+          #
+          # The 5:30 tick follows the 4:45 build of
+          # int_assessments__dibels_pm_expected and
+          # int_assessments__benchmark_expected_tests; without it Cube carries
+          # the day before's DIBELS expectations until 10:30, behind the
+          # Literacy Dashboard. Every model on this tick shares it.
           # Refs #4821
           automation_condition:
-            cron_schedule: 30 0,10,13,15,17 * * *
+            cron_schedule: 30 0,5,10,13,15,17 * * *
     columns:
       - name: assessment_score_key
         data_type: string
