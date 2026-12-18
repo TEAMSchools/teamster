@@ -89,6 +89,7 @@ RUN set -eux; \
         -exec sh -c 'ln -sfn "$(readlink -f "$1" | sed "s#^/tmp/teamster-build#/workspaces/teamster#")" "$1"' _ {} \; ; \
       mv "${dir}dbt_packages" "/opt/dbt-packages/$(basename "${dir}")"; \
     done; \
+    test -d /opt/dbt-packages/kipptaf; \
     chmod -R a-w /opt/dbt-packages; \
     rm -rf /tmp/teamster-build
 

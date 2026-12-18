@@ -110,6 +110,29 @@ def test_dockerignore_is_an_allowlist():
             ), f"{src} is not re-included"
 
 
+def test_dockerignore_reincludes_are_literal_paths():
+    # BuildKit does not re-include a wildcard path under a folder `*` excluded:
+    # `!src/dbt/*/packages.yml` sent an empty src/dbt, and fnmatch above (where
+    # `*` crosses `/`) passed it.
+    includes = [p[1:] for p in ignore_patterns() if p.startswith("!")]
+    assert not [p for p in includes if any(c in p for c in "*?[")]
+
+
+def test_dockerignore_keeps_local_dbt_files_out():
+    # COPY src/dbt is a layer of its own, so a later rm does not remove what a
+    # local build sent: dotfiles (dotenv files, virtualenvs) and build output.
+    patterns = ignore_patterns()
+    assert "src/dbt" in [p[1:] for p in patterns if p.startswith("!")]
+    for name in (".*", "*.log", "dbt_packages", "dbt_internal_packages", "target"):
+        assert f"src/dbt/**/{name}" in patterns, name
+
+
+def test_dbt_bake_fails_when_kipptaf_is_missing():
+    deps = next(line for line in instructions() if "dbt deps" in line)
+    assert "test -d /opt/dbt-packages/kipptaf" in deps
+    assert deps.index(" done") < deps.index("test -d /opt/dbt-packages/kipptaf")
+
+
 def test_rewrites_baked_package_links_to_absolute_before_moving():
     deps = next(line for line in instructions() if "dbt deps" in line)
     assert "readlink -f" in deps
