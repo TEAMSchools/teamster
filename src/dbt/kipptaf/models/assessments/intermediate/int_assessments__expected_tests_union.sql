@@ -19,8 +19,10 @@ with
     ),
 
     -- int_assessments__goals' rows, keyed as dim_assessment_goals keys them. A
-    -- lookup_ column a scope does not match on holds 0 or '', as the
-    -- expectations' lookup_ columns do for that scope, so it always matches.
+    -- lookup_ column a scope does not match on holds 0, '' or null (module_type,
+    -- matched with is not distinct from), as the expectations' lookup_ columns
+    -- do for that scope, so it always matches. Change these if() calls and that
+    -- family's lookup_ columns in expectations together.
     goals as (
         select
             goal_scope,
