@@ -232,13 +232,15 @@ an extract holds, move that logic into the domain `int_` both read.
 
 #### A13. Single-source logic sits upstream of the domain `int_`
 
-A filter, decode, or reshape that reads 1 source system's columns only goes in
-that source's `stg_` or source `int_`. A domain `int_` joins sources, resolves
-identity, and conforms values to a shared set; mapping 1 source's values to that
-set (i-Ready's `Reading` to discipline `ELA`) is conforming and may stay there.
-A filter that decides which rows a mart holds (a grade band, a date cutoff) is a
-business rule about the mart, not about 1 source: it stays in the domain `int_`,
-listed for the domain owner to confirm.
+Ask first whether a filter decides which rows a mart holds (a grade band, a date
+cutoff). That filter is a business rule about the mart, not about 1 source: it
+stays in the domain `int_`, listed for the domain owner to confirm, whatever
+columns it reads. Any other filter, decode, or reshape that reads 1 source
+system's columns only goes in that source's `stg_` or source `int_`; picking an
+export's own row type (i-Ready's `date_range = 'Weekly'`) is one. A domain
+`int_` joins sources, resolves identity, and conforms values to a shared set;
+mapping 1 source's values to that set (i-Ready's `Reading` to discipline `ELA`)
+is conforming and may stay there.
 
 - Why: logic about 1 source belongs where every reader of that source gets it;
   inside a domain `int_` it is hidden from the next model that reads the source.
@@ -281,8 +283,9 @@ Unless the user says they are the data model owner:
   for days, so the rest merges without waiting on it. A stacked PR gets no
   `claude-review` or dbt Cloud CI until it targets `main`. A new mart, or a new
   expectation grain (_Grain_ in `.claude/rules/dbt-marts.md`), is the exception:
-  write no code for it, stacked PR included, until the owner answers. Post its
-  grain, name, keys, and FK edges as a comment on its issue, tagging
+  write no code for it, stacked PR included, until the owner answers. A fact
+  that needs a new expectation grain waits with it. Post its grain, name, keys,
+  and FK edges as a comment on its issue (a new issue if none exists), tagging
   `@TEAMSchools/data-model`. The PR then lists only what changed since that
   answer.
 - List each choice under an "Owner decisions" heading in that PR's Reviewer
@@ -297,9 +300,10 @@ Unless the user says they are the data model owner:
 
 In every session, owner or not: a filter that decides which rows a mart holds (a
 grade band, a date cutoff, dropping rows outside a calendar) is a business rule.
-List each one in the PR for the domain owner to confirm; a code comment (S20)
-names it but does not approve it. A fixed year where a source's data starts or a
-system cutover happens is not one of these: its S20 comment is enough.
+List each one in the PR for the domain owner to confirm; a code comment (S20 in
+`.claude/rules/dbt-sql.md`) names it but does not approve it. A fixed year where
+a source's data starts or a system cutover happens is not one of these: its S20
+comment is enough.
 
 The label decides who approves a choice, not whether it is checked. Author and
 reviewer still test each owner-scoped choice against the A, S, and R rules and

@@ -94,8 +94,9 @@ whether its grain already exists, its name, its keys, then its columns.
   lessons passed a week) is a KTAF goal: a goals row, never a literal in SQL,
   with its verdict per the `is_mastery` bullet below. When the reviewer cannot
   tell which, the domain owner confirms. When KTAF also keeps a vendor's cut in
-  a sheet (College Board benchmarks in the CARAT Scaffold), the SQL reads it
-  from the sheet, never a second copy as a literal.
+  a sheet (College Board benchmarks in the CARAT Scaffold), it is still a
+  decode, and the SQL reads it from the sheet's staging model, never a second
+  copy as a literal.
 - A goals dimension is wide on structure and long on data. A fixed list (goal
   levels, raw and adjusted variants, the student groups the goal sheet has
   columns for) may be columns. A list someone extends by adding sheet rows
@@ -107,14 +108,14 @@ whether its grain already exists, its name, its keys, then its columns.
   that reads it (a Cube member, an `rpt_` model, an exposure), and that consumer
   exists when the PR merges: when the reader is not in the same PR, its PR
   stacks on the mart's PR and the 2 merge together. Leave the column out when a
-  consumer can derive it: through an FK (R9), or by a fixed mapping from another
-  column on the same row (`next_window` when it is always the window after
-  `window`). A verdict against a goals row is not derivable this way: it needs
-  the goals join, so it is stored (the `is_mastery` bullet). Matching a
-  dashboard label is not a reason on its own. A rollup of another fact's rows
-  (KTAF's own rate beside its comparison figures) is a Cube measure over that
-  fact, not a stored mart column; store it only when Cube cannot compute it, and
-  say why in the PR.
+  consumer can derive it: through an FK (R9), or by a fixed formula over other
+  columns on the same row (a ratio of 2 counts; `next_window` when it is always
+  the window after `window`). A verdict against a goals row is not derivable
+  this way: it needs the goals join, so it is stored (the `is_mastery` bullet).
+  Matching a dashboard label is not a reason on its own. A rollup of another
+  fact's rows (KTAF's own rate beside its comparison figures) is a Cube measure
+  over that fact, not a stored mart column; store it only when Cube cannot
+  compute it, and say why in the PR.
 - A column and the key input it stands for hold the same value. When an exposed
   column differs from the value the surrogate key hashes, change the key and
   migrate its consumers (`src/dbt/kipptaf/models/marts/CLAUDE.md`, _Hash-change
