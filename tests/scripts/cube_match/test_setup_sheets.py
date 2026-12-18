@@ -182,3 +182,17 @@ def test_zero_keys_are_read_as_zero_not_blank():
     assert setup_sheets._from_export(sheet, [{"Region": "0", "Rate": "50%"}]) == {
         ("0",): 50.0
     }
+
+
+class BoolWarehouse(FakeWarehouse):
+    def run(self, sql):
+        if "SELECT DISTINCT" in sql:
+            return QueryResult([{"v": False}, {"v": True}], 0, 0.0)
+        return super().run(sql)
+
+
+def test_true_false_values_are_written_the_way_bigquery_casts_them():
+    tbl = FakeTableau()
+    setup_sheets.setup(_dashboard([_sheet()]), tbl, BoolWarehouse(), seed=1)
+    sent = [f.get("Grade Level") for _, f in tbl.exports if f]
+    assert set(sent) <= {"true", "false"} and sent

@@ -92,6 +92,8 @@ def _candidates(sheet: Sheet, wh, rng: random.Random, extra: int) -> list[dict]:
         sql = f"SELECT DISTINCT {f.column} AS v FROM ({fill(sheet, group_by=[f])}) LIMIT 50"
         for row in wh.run(sql).rows:
             value = row["v"]
+            if isinstance(value, bool):
+                value = "true" if value else "false"
             if value is not None and (not f.values or value not in f.values):
                 pairs.append({f.caption: str(value)})
     rng.shuffle(pairs)

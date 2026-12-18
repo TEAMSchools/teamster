@@ -184,7 +184,10 @@ class Tableau:
             raise TableauError(f"the copy has no view {sheet!r}")
         opts = TSC.CSVRequestOptions()
         for caption, value in filters.items():
-            opts.vf(caption, ",".join(value) if isinstance(value, list) else value)
+            # Tableau separates a filter's values with commas, so a comma inside
+            # a value ("Last, First") is escaped.
+            values = value if isinstance(value, list) else [value]
+            opts.vf(caption, ",".join(str(v).replace(",", "\\,") for v in values))
 
         def rows(s: Any) -> bytes:
             s.views.populate_csv(view, opts)

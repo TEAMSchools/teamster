@@ -134,3 +134,9 @@ def test_packaged_workbook_is_republished_as_a_package_with_its_extract():
     assert server.suffix == ".twbx"
     assert server.extract == b"extract-bytes"
     assert "<window class='worksheet' name='BAN 1' />" in server.published[0][2]
+
+
+def test_export_escapes_commas_inside_a_value():
+    server = FakeServer()
+    _client(server).export("copy-1", "BAN 1", {"HOS": ["Healy, Sean", "Doe, Ann"]})
+    assert server.csv_filters == [{"HOS": "Healy\\, Sean,Doe\\, Ann"}]
