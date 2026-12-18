@@ -254,6 +254,13 @@ def validate(d: Dashboard) -> list[str]:
                 f"{s.name}: {len(s.keys)} keys but {len(dims)} Cube dimensions; "
                 "give one key per dimension, in the same order"
             )
+        row_dims = s.cube_rows_query.get("dimensions") or []
+        if s.student_member and s.student_member in row_dims[: len(s.keys)]:
+            problems.append(
+                f"{s.name}: cube_rows_query must list one dimension per key, in "
+                "key order, before the student; its rows_sql returns the keys "
+                "the same way"
+            )
         if not s.sql or not s.cube_query.get("measures"):
             problems.append(f"{s.name}: needs both its SQL and a Cube measure")
         for slot in ("{where}", "{dims}"):

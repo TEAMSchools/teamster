@@ -119,3 +119,12 @@ def test_sheet_sql_needs_both_slots():
     problems = dashfile.validate(_dashboard(sheets=[sheet]))
     assert any("{where}" in p for p in problems)
     assert any("{dims}" in p for p in problems)
+
+
+def test_student_rows_must_list_every_key_before_the_student():
+    sheet = _sheet(
+        keys=["region"],
+        cube_rows_query={"dimensions": ["v.student", "v.region_name"]},
+    )
+    problems = dashfile.validate(_dashboard(sheets=[sheet]))
+    assert any("cube_rows_query" in p and "before" in p for p in problems)
