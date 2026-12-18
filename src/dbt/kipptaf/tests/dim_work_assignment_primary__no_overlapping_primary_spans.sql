@@ -1,3 +1,4 @@
+-- depends_on: {{ ref("int_people__work_assignment_periods_union") }}
 with
     primary_spans as (
         select
