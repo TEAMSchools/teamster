@@ -127,7 +127,10 @@ select
 
     coalesce(ood.is_out_of_district, false) as is_out_of_district,
 
-    coalesce(njr.pid_504_tf, njs.is_504, false) as is_504,
+    {% if project_name != "kippmiami" %}
+        coalesce(njr.pid_504_tf, njs.is_504, false) as is_504,
+    {% else %} cast(null as bool) as is_504,
+    {% endif %}
 
     if(ood.dcid is not null, ood.programid, enr.schoolid) as reporting_schoolid,
 
@@ -135,11 +138,14 @@ select
 
     if(ood.dcid is not null, 'OD', sch.school_level) as school_level,
 
-    if(
-        enr.reenrollments_dcid is not null,
-        njr.districtcoderesident,
-        njs.districtcoderesident
-    ) as districtcoderesident_stint,
+    {% if project_name != "kippmiami" %}
+        if(
+            enr.reenrollments_dcid is not null,
+            njr.districtcoderesident,
+            njs.districtcoderesident
+        ) as districtcoderesident_stint,
+    {% else %} cast(null as string) as districtcoderesident_stint,
+    {% endif %}
 
     case
         when enr.grade_level = 99
@@ -175,12 +181,15 @@ left join
     and enr.academic_year = ood.academic_year
     and ood.is_out_of_district
     and ood.rn_student_program_year_desc = 1
-left join
-    {{ ref("stg_powerschool__s_nj_stu_x") }} as njs
-    on enr.students_dcid = njs.studentsdcid
-left join
-    {{ ref("stg_powerschool__s_nj_ren_x") }} as njr
-    on enr.reenrollments_dcid = njr.reenrollmentsdcid
+{#- the Miami archive rebuild disables the NJ extension tables -#}
+{% if project_name != "kippmiami" %}
+    left join
+        {{ ref("stg_powerschool__s_nj_stu_x") }} as njs
+        on enr.students_dcid = njs.studentsdcid
+    left join
+        {{ ref("stg_powerschool__s_nj_ren_x") }} as njr
+        on enr.reenrollments_dcid = njr.reenrollmentsdcid
+{% endif %}
 {% if project_name != "kipppaterson" %}
     left join
         {{ ref("stg_powerschool__u_clg_et_stu") }} as x1

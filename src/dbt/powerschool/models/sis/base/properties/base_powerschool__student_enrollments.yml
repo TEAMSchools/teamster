@@ -158,9 +158,10 @@ models:
       - name: is_504
         data_type: boolean
         description: >-
-          Whether the student has a Section 504 plan, from the stint's
-          re-enrollment record (pid_504_tf) when it sets the flag, else from the
-          student record (is_504), and false when neither sets it.
+          Whether the student has a Section 504 plan, from the stint's NJ
+          re-enrollment extension row (pid_504_tf) when one exists, else from
+          the student record (is_504), else false. Null in the Miami archive,
+          which has no NJ extension tables.
         config:
           meta:
             contains_pii: true
@@ -169,7 +170,8 @@ models:
         description: >-
           The New Jersey district of residence recorded for this stint, from the
           re-enrollment record for an earlier stint and from the student record
-          for the current one. Null when that record has no code.
+          for the current one. Null when that record has no code, and in the
+          Miami archive, which has no NJ extension tables.
         config:
           meta:
             contains_pii: true
