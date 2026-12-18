@@ -84,6 +84,13 @@ def test_gsa_roles_match_the_spec():
     assert "bigquery.dataEditor" in text and "bigquery.dataViewer" in text
 
 
+def test_dev_datasets_include_test_failure_schemas():
+    # store_failures writes each test to <schema>_dbt_test__audit, a dataset
+    # the runner cannot create, so the script must pre-create it.
+    text = _text("04-identity.sh")
+    assert 'IN("model", "seed", "snapshot", "test")' in text
+
+
 def test_prod_viewer_grants_are_an_allowlist():
     # A denylist let CI schemas, personal datasets, and logs through.
     loop = _text("04-identity.sh").split("bq ls", 1)[1]
