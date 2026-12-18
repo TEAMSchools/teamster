@@ -43,6 +43,7 @@ views:
           - pct_aimline_round_incomplete
           - pct_aimline_not_tested
           - pct_aimline_two_rounds_below
+          - pct_students_by_aimline_category
 
       - join_path: student_assessment_expectations.student_assessment_administrations
         includes:

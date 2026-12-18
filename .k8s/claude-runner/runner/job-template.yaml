@@ -62,6 +62,10 @@ spec:
               value: claude_runner
             - name: GOOGLE_CLOUD_PROJECT
               value: teamster-332318
+            # GoogleDirectoryResource reads it, as in prod; not a secret, but
+            # kept out of this public repo
+            - name: GOOGLE_WORKSPACE_CUSTOMER_ID
+              value: REPLACE_ME_WORKSPACE_CUSTOMER_ID
             - name: DISABLE_TELEMETRY
               value: "1"
             - name: DISABLE_ERROR_REPORTING

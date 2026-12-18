@@ -199,3 +199,41 @@ cubes:
         public: true
         meta:
           contains_pii: false
+
+    # The Literacy Dashboard's Region Overview PM - Goals SL Report averages the
+    # goals sheet (#6817). A Progress Monitoring goal is 1 value per region,
+    # round, grade and measure, so at that grain the average is the goal.
+    measures:
+      - name: avg_starting_score_goal
+        description: >-
+          Grain: DIBELS Progress Monitoring goals, meaningful only within 1
+          region, round, grade and measure; pooled wider, it averages the
+          distinct goals in the slice, unweighted (silent-failure trap). Average
+          of starting_score_goal.
+        sql: starting_score_goal
+        type: avg
+        public: true
+        meta:
+          contains_pii: false
+          ai_context: >-
+            Group by region_name, pm_season, pm_round_number, grade_level and
+            response_type_code, filter test_type to Progress Monitoring and
+            response_type to standard. A goal shows only where a student in the
+            slice has a score.
+
+      - name: avg_cumulative_growth_goal
+        description: >-
+          Grain: DIBELS Progress Monitoring goals, meaningful only within 1
+          region, round, grade and measure; pooled wider, it averages the
+          distinct goals in the slice, unweighted (silent-failure trap). Average
+          of cumulative_growth_goal.
+        sql: cumulative_growth_goal
+        type: avg
+        public: true
+        meta:
+          contains_pii: false
+          ai_context: >-
+            Group by region_name, pm_season, pm_round_number, grade_level and
+            response_type_code, filter test_type to Progress Monitoring and
+            response_type to standard. A goal shows only where a student in the
+            slice has a score.

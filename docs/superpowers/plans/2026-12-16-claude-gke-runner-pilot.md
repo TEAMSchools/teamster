@@ -534,9 +534,9 @@ def test_vpc_sc_rule_is_bigquery_only(): ...          # serviceName bigquery.goo
       it (Charlie; `02-shared-vpc.sh` by a member of the GCP network admins
       group) and what IT reviews.
 
-  - `01-project.sh`: create the project in folder 1012063811546, link billing
-    (placeholder), enable `container`, `artifactregistry`, `cloudbuild`,
-    `iamcredentials` APIs.
+  - `01-project.sh`: create the project in the folder that holds
+    `teamster-332318`, link billing (placeholder), enable `container`,
+    `artifactregistry`, `cloudbuild`, `iamcredentials` APIs.
   - `02-shared-vpc.sh`: enable host on `teamster-332318`, associate the pilot
     project, create subnet `claude-runner-pilot` with secondary ranges
     (`REPLACE_ME_*`, chosen with IT), grant the pilot's GKE and Cloud Services

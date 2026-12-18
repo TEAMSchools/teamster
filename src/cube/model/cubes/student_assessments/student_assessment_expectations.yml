@@ -603,6 +603,45 @@ cubes:
             standard; a query without that filter counts a student once per
             level, so the shares can add past 100%.
 
+      # Aimline category shares (#6817), built like
+      # pct_students_by_growth_since_first_period: count_aimline_students per
+      # category over its total across the categories.
+      - name: _count_aimline_students_all_categories
+        description: >-
+          count_aimline_students over every progress_goal_category of the
+          query's other dimensions. Denominator of
+          pct_students_by_aimline_category.
+        multi_stage: true
+        sql: "{count_aimline_students}"
+        type: sum
+        grain:
+          exclude:
+            - progress_goal_category
+        public: false
+        meta:
+          contains_pii: false
+
+      - name: pct_students_by_aimline_category
+        description: >-
+          Grain: DIBELS Progress Monitoring, aimline method only. Of the
+          students the aimline method expects, the percent in each
+          progress_goal_category. Read it grouped by progress_goal_category.
+        multi_stage: true
+        sql:
+          "1.0 * {count_aimline_students} /
+          NULLIF({_count_aimline_students_all_categories}, 0)"
+        type: number
+        format: percent
+        public: true
+        meta:
+          contains_pii: false
+          ai_context: >-
+            Group by progress_goal_category and filter response_type_code to
+            null for round results or to 1 measure standard: a query without
+            that filter counts a student once per level, so the shares can add
+            past 100%. Group by the category rather than filtering on it: a
+            filter can reach the denominator and read 100%.
+
       - name: pct_aimline_two_rounds_below
         description: >-
           Grain: DIBELS Progress Monitoring, aimline method only.

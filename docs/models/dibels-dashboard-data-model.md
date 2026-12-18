@@ -921,6 +921,13 @@ total, so Cube's shares read higher. `dibels_benchmark_expectation` reads a
 level as the workbook's Composite Expectations: Exceeded (Above), Met (At) or
 Not Met (Below and Well Below). A composite level in one window is
 `proficiency_level` on the `overall` row, grouped by `administration_period`.
+`pct_students_by_dibels_level` gives each level's share of the students with a
+Benchmark level in a slice; the workbook's LP - Board Report also counts
+rostered students with no score (level NA) in its total.
+`first_period_proficiency_level` and `second_period_proficiency_level` carry the
+student's BOY or MOY level onto every later row of the year, for the workbook's
+PM Student filter. Cube derives them from `proficiency_level` and the change
+columns, so no mart holds them.
 
 ### PM rounds in the marts
 
@@ -955,7 +962,9 @@ does not expect, because only the internal method sets PM goals. Only measures
 the internal method expects carry a goal key on the bridge. Aimline-only
 measures and round rows carry none, because the aimline target is set per
 student, not per group. `assessment_goal_key` hashes `response_type_code`, so 2
-measures in 1 round have 2 goals.
+measures in 1 round have 2 goals. In Cube, `avg_starting_score_goal` and
+`avg_cumulative_growth_goal` on `student_assessment_scores_view` read them as
+measures; each returns the goal at 1 region, round, grade and measure.
 
 Internal PM rows with `assessment_include` set on the PM expectations sheet are
 not expected, on the dashboard or in the marts, as the participation roster and
@@ -969,9 +978,11 @@ In Cube, `count_expected`, `count_tested` and `pct_tested` on
 are the `count_aimline_` and `pct_aimline_` measures, which count distinct
 students over `progress_goal_category`: the round's bucket on a round row, the
 measure standard's bucket on a measure row. Filter `response_type_code` to pick
-the level. `count_aimline_round_incomplete` counts round rows only, so at
-measure-standard level the dashboard's Round Incomplete tile, which counts
-tested measures in an unfinished round, has no Cube twin.
+the level. `pct_students_by_aimline_category` gives each category's share of the
+method's students at that level, adding to 100%.
+`count_aimline_round_incomplete` counts round rows only, so at measure-standard
+level the dashboard's Round Incomplete tile, which counts tested measures in an
+unfinished round, has no Cube twin.
 
 ### PM scores in the marts
 
