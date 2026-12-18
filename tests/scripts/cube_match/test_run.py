@@ -931,3 +931,15 @@ def test_matching_cells_are_drilled_only_on_sheets_with_student_sql():
         seed=1,
     )
     assert r.matching_checked == 0
+
+
+def test_result_file_names_the_asana_dashboard_and_the_members_checked():
+    r = run.run(
+        _dashboard(), FakeCube(), FakeWarehouse(), PUBLISHED, "production", seed=1
+    )
+    out = report.result_json(r)
+    assert out["asana_dashboard"] == _dashboard().asana_task
+    sheet = _dashboard().sheets[0]
+    expected = {*sheet.cube_query["measures"], *sheet.cube_query["dimensions"]}
+    expected |= {f.member for f in sheet.filters if f.member}
+    assert out["members"] == sorted(expected)

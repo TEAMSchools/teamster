@@ -41,6 +41,8 @@ class RunResult:
     dashboard: str
     target: str
     started: str
+    asana_task: str = ""
+    members: list[str] = field(default_factory=list)
     seconds: float = 0.0
     bytes_billed: int = 0
     to_reconfirm: list[Formula] = field(default_factory=list)
@@ -342,6 +344,18 @@ def run(
     if published_filters is not None:
         r.not_checked += freshness.filter_drift(d, published_filters)
 
+    r.asana_task = d.asana_task
+    r.members = sorted(
+        {
+            m
+            for s in _live(d)
+            for m in [
+                *s.cube_query.get("measures", []),
+                *s.cube_query.get("dimensions", []),
+                *[f.member for f in s.filters if f.member],
+            ]
+        }
+    )
     r.skipped = [(s.name, s.skip) for s in d.sheets if s.skip]
     r.no_formulas = [s.name for s in _live(d) if not s.formulas]
 

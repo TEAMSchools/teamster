@@ -216,9 +216,9 @@ class Cube:
     def members(self) -> dict[str, dict]:
         """Return every member on Cube's views, keyed by full member name.
 
-        Each value holds `type`, `kind` (`measure` or `dimension`) and
+        Each value holds `type`, `kind` (`measure` or `dimension`),
         `sql_text`, the member's definition text as `/meta` gives it (empty
-        when `/meta` omits it).
+        when `/meta` omits it), and `view`, whether it sits on a view.
         """
         out: dict[str, dict] = {}
         for cube in self._call("GET", "/meta").get("cubes", []):
@@ -228,6 +228,7 @@ class Cube:
                         "type": m.get("type"),
                         "kind": kind,
                         "sql_text": m.get("sql") or "",
+                        "view": cube.get("type") == "view",
                     }
         return out
 

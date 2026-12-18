@@ -197,3 +197,19 @@ def test_load_asks_for_more_rows_than_cubes_default_and_flags_a_capped_answer():
     assert loaded.capped is False
     fetch = FakeFetch([{"data": [{"v.m": 1}] * cube.LOAD_LIMIT}])
     assert _client(fetch).load({"measures": ["v.m"]}).capped is True
+
+
+def test_members_mark_which_sit_on_a_view():
+    fetch = FakeFetch(
+        [
+            {
+                "cubes": [
+                    {"name": "v", "type": "view", "measures": [{"name": "v.m"}]},
+                    {"name": "c", "type": "cube", "measures": [{"name": "c.m"}]},
+                ]
+            }
+        ]
+    )
+    members = _client(fetch).members()
+    assert members["v.m"]["view"] is True
+    assert members["c.m"]["view"] is False

@@ -242,3 +242,28 @@ def test_check_hands_sheet_fingerprints_to_the_run(monkeypatch, tmp_path):
     monkeypatch.setattr(cli.run_mod, "run", fake)
     assert cli.main(["check", str(path), "--target", "b"]) == 0
     assert seen["fps"] == {"BAN 1": "abc"}
+
+
+def test_members_file_records_the_cube_host_and_view_members(monkeypatch, tmp_path):
+    class FakeMembersCube:
+        def members(self):
+            return {
+                "v.m": {
+                    "type": "number",
+                    "kind": "measure",
+                    "sql_text": "",
+                    "view": True,
+                }
+            }
+
+    monkeypatch.setattr(cli, "make_cube", lambda args: FakeMembersCube())
+    monkeypatch.setenv(
+        "CUBE_REST_URL", "https://example.cubecloudapp.dev/cubejs-api/v1"
+    )
+    out = tmp_path / "members.json"
+    assert cli.main(["members", "--out", str(out)]) == 0
+    data = json.loads(out.read_text())
+    assert data["cube_host"] == "example.cubecloudapp.dev"
+    assert data["members"] == [
+        {"name": "v.m", "view": True, "kind": "measure", "type": "number"}
+    ]

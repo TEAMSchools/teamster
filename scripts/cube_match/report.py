@@ -190,6 +190,8 @@ def result_json(r: RunResult) -> dict:
     """Return the result file's content: counts only, masked, no keys or students."""
     return {
         "dashboard": r.dashboard,
+        "asana_dashboard": r.asana_task,
+        "members": r.members,
         "target": r.target,
         "checked_at": r.started,
         "validated": validated(r),
