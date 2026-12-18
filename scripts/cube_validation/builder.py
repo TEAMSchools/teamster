@@ -192,15 +192,11 @@ def _sheet_uses(ws: ET.Element, groups: set[str]) -> dict[tuple[str, str], str]:
     shelf_fields = set(uses)
     for filter_el in ws.iter("filter"):
         column = filter_el.get("column") or ""
-        if column.endswith("].[:Measure Names]"):
+        if finder.is_measure_names(filter_el):
             # A measure shown only through Measure Values is named only as a
-            # member of this filter, quoted like a ref. An `except` filter
-            # names the measures it hides instead.
-            top = filter_el.find("groupfilter")
-            if top is not None and top.get("function") == "except":
-                continue
-            for member in filter_el.iter("groupfilter"):
-                if found := field_of(unquote(member.get("member"))):
+            # member of this filter, quoted like a ref.
+            for member in finder.shown_measures(filter_el):
+                if found := field_of(unquote(member)):
                     add(found[0], "measure")
             continue
         found = field_of(column)

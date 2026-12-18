@@ -1529,6 +1529,17 @@ def test_match_export_skips_export_only_blanks_and_query_only_nulls():
     )
 
 
+def test_match_export_reads_an_exported_null_dim_member_as_null():
+    # Tableau's export writes a null dimension member as `%null%` after a
+    # reshape; the sheet query has NULL there, so both name one cell.
+    exports = [{"region": "%null%", "value": "0.5"}]
+    query = [{"region": None, "value": 0.5}]
+
+    rebuild_check = match_export(_comparison(), exports, query, twb_xml=_twb(), now=NOW)
+
+    assert rebuild_check.matched and rebuild_check.cells == 1
+
+
 def test_match_export_still_fails_a_blank_against_a_value():
     exports = [{"region": "A", "value": ""}]
     query = [{"region": "A", "value": 0.5}]

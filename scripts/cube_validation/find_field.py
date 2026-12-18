@@ -340,7 +340,12 @@ def null_mode(filter_el: ET.Element) -> str | None:
 
 
 def restricts(filter_el: ET.Element) -> bool:
-    """True when a filter is set to chosen values, a range or a null mode, not All."""
+    """True when a filter is set to chosen values, a range or a null mode, not All.
+
+    The Measure Names filter picks which values a Measure Values card shows
+    (`measure_values_refs`), so it narrows no rows."""
+    if is_measure_names(filter_el):
+        return False
     if filter_el.get("class") == "quantitative":
         return null_mode(filter_el) is not None or any(
             c.tag in ("min", "max") for c in filter_el
@@ -570,6 +575,32 @@ def sheet_shape(twb_xml: str | ET.Element, sheet: str) -> SheetShape:
     )
 
 
+def is_measure_names(filter_el: ET.Element) -> bool:
+    """Whether a filter is the sheet's Measure Names filter."""
+    return (filter_el.get("column") or "").endswith("].[:Measure Names]")
+
+
+def shown_measures(filter_el: ET.Element) -> list[str]:
+    """The members a Measure Names filter shows, quoted like refs; none for an
+    `except` filter, which names the measures it hides instead."""
+    top = filter_el.find("groupfilter")
+    if top is not None and top.get("function") == "except":
+        return []
+    return [
+        gf.get("member") or ""
+        for gf in filter_el.iter("groupfilter")
+        if gf.get("member")
+    ]
+
+
+def measure_values_refs(ws: ET.Element) -> list[str]:
+    """The field references the sheet's Measure Names filter shows: the values
+    a Measure Values card shows, which no shelf or mark names."""
+    return [
+        m for f in ws.iter("filter") if is_measure_names(f) for m in shown_measures(f)
+    ]
+
+
 def text_values(twb_xml: str, sheet: str) -> set[str]:
     """Export names (lowercase) of the sheet's value fields that are text.
 
@@ -592,6 +623,7 @@ def text_values(twb_xml: str, sheet: str) -> set[str]:
         datatype[name] = col.get("datatype") or datatype.get(name, "")
     refs = [el.text or "" for tag in ("rows", "cols") for el in ws.iter(tag)]
     refs += [el.get("column") or "" for enc in ws.iter("encodings") for el in enc]
+    refs += measure_values_refs(ws)
     return {
         (caption.get(m["name"]) or m["name"]).lower()
         for text in refs

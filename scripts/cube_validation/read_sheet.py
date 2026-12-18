@@ -139,6 +139,8 @@ def read_sheet(twb_xml: str, sheet: str) -> Sheet:
         for enc in ws.iter("encodings")
         for el in enc
     ]
+    # A Measure Values card shows the values its Measure Names filter lists.
+    refs += [("values", text) for text in finder.measure_values_refs(ws)]
     fields: dict[tuple[str, str], ShelfField] = {}
     values: dict[str, set[str]] = {}
     for shelf, text in refs:
