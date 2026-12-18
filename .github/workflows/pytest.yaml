@@ -70,10 +70,10 @@ jobs:
           # default (warn) would print a confusing warning on every PR.
           if-no-files-found: ignore
 
-  cube-match:
-    name: cube-match
+  cube-tools:
+    name: cube-tools
     # Same dependabot reasoning as `launch` above: a uv.lock bump (defusedxml,
-    # the BigQuery client) is what most often breaks the validator.
+    # the BigQuery client) is what most often breaks these tools.
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
