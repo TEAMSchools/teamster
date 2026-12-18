@@ -15,6 +15,7 @@ A sheet's SQL is a template with 2 slots:
 from __future__ import annotations
 
 import copy
+import re
 from collections.abc import Sequence
 from dataclasses import dataclass
 from decimal import ROUND_HALF_UP, Decimal
@@ -102,6 +103,35 @@ def display(value, sheet: Sheet) -> float | None:
     scaled = Decimal(str(value)) * (100 if sheet.percent else 1)
     quantum = Decimal(1).scaleb(-sheet.decimals)
     return float(scaled.quantize(quantum, rounding=ROUND_HALF_UP))
+
+
+def year_in_effect(values: dict[str, list], caption: str) -> int | None:
+    """Return the single academic year a check is pinned to, if it is pinned."""
+    chosen = values.get(caption) or []
+    return int(chosen[0]) if len(chosen) == 1 and chosen[0] is not None else None
+
+
+def prune(sql: str, tables: list[dict], year: int) -> str:
+    """Limit each named fact in Cube's SQL to one academic year's partitions.
+
+    Cube filters the academic year through the dates table, which BigQuery
+    cannot use to skip a fact's partitions, so every query reads every year. A
+    run swaps each reference for a subquery on the fact's own date column,
+    July 1 to June 30, only after the sheet's default cells show the swap gives
+    identical cells.
+    """
+    for spec in tables:
+        dataset, table = spec["table"].split(".", 1)
+        pattern = re.compile(
+            rf"(?:`?teamster-332318`?\.)?`?{re.escape(dataset)}`?\.`?{re.escape(table)}`?(?!\w)"
+        )
+        source = (
+            f"(SELECT * FROM `teamster-332318.{dataset}.{table}` "
+            f"WHERE {spec['column']} BETWEEN DATE '{year}-07-01' "
+            f"AND DATE '{year + 1}-06-30')"
+        )
+        sql = pattern.sub(lambda _: source, sql)
+    return sql
 
 
 def extra_groupings(sheet: Sheet, group_by: Sequence[FilterMap]) -> list[FilterMap]:

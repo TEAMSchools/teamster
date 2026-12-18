@@ -110,6 +110,7 @@ class FakeWarehouse:
                 {
                     "region": k,
                     "grade_level": "3",
+                    "academic_year": "2026",
                     "in_dash": True,
                     "in_cube": True,
                     "dash_value": 50.0,
@@ -509,3 +510,52 @@ def test_served_numbers_use_the_sheets_default_filters():
         "operator": "equals",
         "values": ["3"],
     } in seen[0]["filters"]
+
+
+class PruneAwareWarehouse(FakeWarehouse):
+    """Answers a pruned query like the real one, or differently when told."""
+
+    def __init__(self, pruned_differs=False, **kw):
+        super().__init__(**kw)
+        self.pruned_differs = pruned_differs
+        self.pruned_queries = 0
+
+    def run(self, sql):
+        out = super().run(sql)
+        if "BETWEEN DATE" in sql and "WITH dash AS" in sql:
+            self.pruned_queries += 1
+            if self.pruned_differs:
+                for row in out.rows:
+                    row["cube_value"] = 99.0
+        return out
+
+
+def _pruned_dashboard():
+    sheet = _sheet()
+    sheet.filters[0] = dashfile.FilterMap(
+        "Grade Level", "grade_level", f"{V}.grade_level", None
+    )
+    sheet.filters.append(
+        dashfile.FilterMap(
+            "Academic Year", "academic_year", f"{V}.academic_year", ["2026"]
+        )
+    )
+    d = _dashboard(sheets=[sheet])
+    d.prune = [{"table": "kipptaf_marts.fct", "column": "assessment_date_key"}]
+    return d
+
+
+def test_pruning_is_used_once_the_default_proves_it_equal():
+    wh = PruneAwareWarehouse()
+    r = run.run(_pruned_dashboard(), FakeCube(), wh, PUBLISHED, "production", seed=1)
+    assert r.pruned == {"BAN 1": True}
+    assert wh.pruned_queries > 1
+    assert report.validated(r) is True
+
+
+def test_pruning_is_dropped_when_the_default_disagrees():
+    wh = PruneAwareWarehouse(pruned_differs=True)
+    r = run.run(_pruned_dashboard(), FakeCube(), wh, PUBLISHED, "production", seed=1)
+    assert r.pruned == {"BAN 1": False}
+    assert wh.pruned_queries == 1
+    assert "BAN 1: pruned to one year gave different cells" in report.render(r)

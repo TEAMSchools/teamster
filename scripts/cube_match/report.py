@@ -95,6 +95,15 @@ def render(r: RunResult) -> str:
             )
         for caption in r.cube_gaps.get(sheet, []):
             lines.append(f"- {sheet}: Cube can't filter by {caption}")
+    if r.pruned:
+        lines += ["", "## One-year pruning"]
+        for sheet, used in sorted(r.pruned.items()):
+            lines.append(
+                f"- {sheet}: pruned to one year, proven equal at the default"
+                if used
+                else f"- {sheet}: pruned to one year gave different cells at the "
+                "default, so this sheet ran unpruned"
+            )
     lines += ["", "## Served numbers"]
     for s in r.served:
         note = ""

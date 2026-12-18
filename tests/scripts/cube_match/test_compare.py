@@ -223,3 +223,35 @@ def test_a_blank_filter_value_is_null_on_both_sides():
     } in query["filters"]
     only_null = compare.cube_query(sheet, values={"Grade Level": [None]})
     assert {"member": f"{V}.grade_level", "operator": "notSet"} in only_null["filters"]
+
+
+PRUNE = [{"table": "kipptaf_marts.fct_x", "column": "assessment_date_key"}]
+
+
+def test_prune_limits_the_fact_to_one_academic_year():
+    sql = (
+        "SELECT a FROM `teamster-332318`.`kipptaf_marts`.`fct_x` AS f "
+        "JOIN kipptaf_marts.fct_x g ON 1=1"
+    )
+    out = compare.prune(sql, PRUNE, 2026)
+    assert (
+        out.count(
+            "WHERE assessment_date_key BETWEEN DATE '2026-07-01' AND DATE '2027-06-30'"
+        )
+        == 2
+    )
+    assert "`kipptaf_marts`.`fct_x` AS f" not in out
+
+
+def test_prune_leaves_other_tables_alone():
+    sql = "SELECT a FROM kipptaf_marts.fct_x_other"
+    assert compare.prune(sql, PRUNE, 2026) == sql
+
+
+def test_year_in_effect_needs_exactly_one_year():
+    assert compare.year_in_effect({"Academic Year": ["2026"]}, "Academic Year") == 2026
+    assert (
+        compare.year_in_effect({"Academic Year": ["2025", "2026"]}, "Academic Year")
+        is None
+    )
+    assert compare.year_in_effect({}, "Academic Year") is None

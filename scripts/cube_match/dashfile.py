@@ -166,6 +166,10 @@ class Dashboard:
             check off rollups.
         sheets: The published sheets.
         rules: The judgment calls.
+        prune: Facts a run may limit to one academic year, each
+            `{table: dataset.table, column: <its date column>}`, once a sheet's
+            default cells show the limit changes nothing.
+        year_filter: The filter caption holding the academic year.
     """
 
     key: str
@@ -176,6 +180,8 @@ class Dashboard:
     raw_members: dict[str, str] = field(default_factory=dict)
     sheets: list[Sheet] = field(default_factory=list)
     rules: list[Rule] = field(default_factory=list)
+    prune: list[dict] = field(default_factory=list)
+    year_filter: str = "Academic Year"
 
 
 def _drop_empty(d: dict) -> dict:
@@ -213,6 +219,8 @@ def from_dict(data: dict) -> Dashboard:
         raw_members=dict(data.get("raw_members") or {}),
         sheets=sheets,
         rules=rules,
+        prune=list(data.get("prune") or []),
+        year_filter=data.get("year_filter") or "Academic Year",
     )
 
 

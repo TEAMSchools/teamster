@@ -62,6 +62,7 @@ class RunResult:
     not_checked: list[tuple[str, str]] = field(default_factory=list)
     skipped: list[tuple[str, str]] = field(default_factory=list)
     no_formulas: list[str] = field(default_factory=list)
+    pruned: dict[str, bool] = field(default_factory=dict)
     confidence_line: str = ""
     steps_reached: int = 0
 
@@ -103,8 +104,15 @@ class _Ctx:
             raise CubeError("not checked: Cube used a rollup the check cannot avoid")
         return compiled.sql
 
+    def pruned_sql(self, sheet: Sheet, cube_sql: str, values: dict, force=None) -> str:
+        use = self.r.pruned.get(sheet.name) if force is None else force
+        year = compare.year_in_effect(values, self.d.year_filter)
+        if use and year and self.d.prune:
+            return compare.prune(cube_sql, self.d.prune, year)
+        return cube_sql
+
     def compare(
-        self, sheet: Sheet, values=None, group_by=(), testing=None
+        self, sheet: Sheet, values=None, group_by=(), testing=None, force_prune=None
     ) -> list[Cell]:
         chosen = values
         values = compare.effective_values(sheet, chosen, testing)
@@ -113,6 +121,7 @@ class _Ctx:
         cube_sql = self.compile(
             compare.cube_query(sheet, values=values, group_by=group_by, exclude=exclude)
         )
+        cube_sql = self.pruned_sql(sheet, cube_sql, values, force_prune)
         where = compare.dash_where(sheet, values, exclude)
         sql = compare.cell_sql(sheet, cube_sql, cols, where=where, group_by=group_by)
         return compare.cells(self.query(sql), [k for k in cols if k != "value"])
@@ -131,7 +140,7 @@ class _Ctx:
             exclude=exclude,
         )
         query.pop("measures", None)
-        cube_sql = self.compile(query)
+        cube_sql = self.pruned_sql(sheet, self.compile(query), values)
         where = compare.dash_where(sheet, values, exclude)
         rows = self.query(rules.rows_diff_sql(sheet, cube_sql, where=where)).rows
         return rules.diffs_from(rows, sheet.keys)
@@ -244,8 +253,18 @@ def run(
     # 1. Default cells, and what Cube serves.
     def step_1(sheet):
         def default():
-            found = ctx.compare(sheet)
+            found = ctx.compare(sheet, force_prune=False)
             ctx.cells[sheet.name] = found
+            year = compare.year_in_effect(
+                compare.effective_values(sheet), d.year_filter
+            )
+            if d.prune and year:
+                pruned = ctx.compare(sheet, force_prune=True)
+                same = [(c.key, c.dashboard, c.cube, c.status) for c in found] == [
+                    (c.key, c.dashboard, c.cube, c.status) for c in pruned
+                ]
+                with ctx.lock:
+                    r.pruned[sheet.name] = same
             r.default[sheet.name] = compare.summary(found)
             served_query = compare.cube_query(
                 sheet,
