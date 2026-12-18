@@ -188,3 +188,22 @@ def test_check_one_sheet_runs_only_it_and_writes_no_result(
     assert seen["live"] == ["BAN 1"]
     assert not (tmp_path / "results").exists()
     assert "only the named sheets" in capsys.readouterr().out
+
+
+def test_setup_one_sheet_publishes_and_exports_only_it(monkeypatch, tmp_path, capsys):
+    path = _wire(monkeypatch, tmp_path, validated=True)
+    d = _dashboard()
+    d.sheets.append(dataclasses.replace(d.sheets[0], name="Other Sheet"))
+    dashfile.save(d, path)
+    seen = {}
+
+    def fake_setup(dash, tbl, wh, **_):
+        seen["live"] = [s.name for s in dash.sheets if not s.skip]
+        return []
+
+    import cube_match.setup_sheets as setup_mod
+
+    monkeypatch.setattr(setup_mod, "setup", fake_setup)
+    monkeypatch.setattr(cli, "make_tableau", lambda: object())
+    assert cli.main(["setup", str(path), "--sheet", "Other Sheet"]) == 0
+    assert seen["live"] == ["Other Sheet"]

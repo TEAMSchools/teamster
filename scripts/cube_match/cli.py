@@ -85,13 +85,25 @@ def _workbook(args) -> int:
     return 0
 
 
+def _only(d: dashfile.Dashboard, names: list[str]) -> bool:
+    """Keep only the named sheets; False when a name matches none."""
+    if not names:
+        return True
+    missing = set(names) - {s.name for s in d.sheets}
+    if missing:
+        print(f"No sheet named {', '.join(sorted(missing))}", file=sys.stderr)
+        return False
+    d.sheets = [s for s in d.sheets if s.name in set(names) and not s.skip]
+    return True
+
+
 def _setup(args) -> int:
-    from .setup_sheets import setup
+    from . import setup_sheets
 
     d = _load(args.file)
-    if d is None:
+    if d is None or not _only(d, args.sheet):
         return 2
-    for s in setup(d, make_tableau(), make_warehouse()):
+    for s in setup_sheets.setup(d, make_tableau(), make_warehouse()):
         state = "reproduces its exports" if s.matched else "does NOT reproduce"
         print(f"- {s.sheet}: {state} ({s.exports} exports)")
         for m in s.mismatches:
@@ -180,6 +192,12 @@ def main(argv: list[str] | None = None) -> int:
 
     p = sub.add_parser("setup", help="check each sheet's SQL against Tableau exports")
     p.add_argument("file")
+    p.add_argument(
+        "--sheet",
+        action="append",
+        default=[],
+        help="set up only this sheet; repeat it; for a new or changed sheet",
+    )
     p.set_defaults(fn=_setup)
 
     p = sub.add_parser("check", help="run the check and print the report")
