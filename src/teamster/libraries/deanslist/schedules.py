@@ -31,7 +31,8 @@ def build_deanslist_job_schedule(
     # One pod per run instead of one per asset: GKE preempts pods on nodes it
     # adds during the midnight burst (#6225). Multi-asset runs keep their steps
     # parallel inside the run pod. Each step's child process re-imports the code
-    # location, so runs wider than 2 assets outgrow the default run pod memory.
+    # location, so every multiprocess run (more than 1 asset) outgrows the
+    # default run pod memory.
     job = define_asset_job(
         name=job_name or schedule_name.removesuffix("_schedule"),
         selection=asset_selection,
@@ -46,7 +47,7 @@ def build_deanslist_job_schedule(
                     }
                 }
             }
-            if len(asset_selection) > 2
+            if len(asset_selection) > 1
             else None
         ),
         executor_def=(
