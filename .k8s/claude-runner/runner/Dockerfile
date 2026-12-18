@@ -28,11 +28,14 @@ ENV DBT_ENGINE_SEND_ANONYMOUS_USAGE_STATS=false \
 
 USER root
 
-# sessions get no root: no sudo, and no op, gcloud, or gh in this image
+# sessions get no root: no sudo, and no op, gcloud, or gh in this image. sudo's
+# pre-removal script refuses when root has no password unless SUDO_FORCE_REMOVE
+# is set, so the build would otherwise fail here.
 RUN rm -f /etc/sudoers.d/* \
-    && apt-get purge -y sudo \
+    && SUDO_FORCE_REMOVE=yes apt-get purge -y sudo \
     && apt-get autoremove -y \
-    && rm -rf /var/lib/apt/lists/*
+    && rm -rf /var/lib/apt/lists/* \
+    && ! command -v sudo
 
 # trunk-ignore(hadolint/DL4006): the pipe ends in sha256sum, whose status is the check
 RUN curl -fsSL "https://downloads.claude.ai/claude-code-releases/${CLAUDE_CODE_VERSION}/linux-x64/claude" \
