@@ -3403,11 +3403,11 @@ sheets:
     sql: |-
       WITH v AS (
         -- A FIXED average: Tableau computes it before the sheet's filters, over every row of its grain.
-        -- A school sits in one region, so the join leaves region out.
-        SELECT academic_year, region, school, IFNULL(advisory, '') AS advisory, expected_test, expected_round_number, expected_grade_level, expected_measure_standard,
+        -- A school sits in one region, so the grain leaves region out.
+        SELECT academic_year, school, IFNULL(advisory, '') AS advisory, expected_test, expected_round_number, expected_grade_level, expected_measure_standard,
           AVG(measure_standard_score) AS value
         FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
-        GROUP BY academic_year, region, school, IFNULL(advisory, ''), expected_test, expected_round_number, expected_grade_level, expected_measure_standard
+        GROUP BY academic_year, school, IFNULL(advisory, ''), expected_test, expected_round_number, expected_grade_level, expected_measure_standard
       ),
       shown AS (
         SELECT DISTINCT academic_year, school, IFNULL(advisory, '') AS advisory, expected_test, grade_level, expected_measure_standard, expected_round_number, expected_grade_level{dims}
