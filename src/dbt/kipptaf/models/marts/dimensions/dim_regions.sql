@@ -1,19 +1,20 @@
 with
-    /* business_unit_code and legal_entity are sourced from ADP; the */
-    /* remaining region / state / timezone columns are hardcoded by */
-    /* business_unit_code in the final SELECT. */
+    -- ADP business units, legal names as ADP spells them
     bu_xref as (
-        select distinct
-            organizational_unit__assigned__business_unit__code_value
-            as business_unit_code,
-            organizational_unit__assigned__business_unit__name as business_unit_name,
+        select business_unit_code, business_unit_name,
         from
-            {{
-                ref(
-                    "int_adp_workforce_now__workers__work_assignments__organizational_units__pivot"
-                )
-            }}
-        where organizational_unit__assigned__business_unit__code_value is not null
+            unnest(
+                [
+                    struct(
+                        'TEAM' as business_unit_code,
+                        'TEAM Academy Charter School' as business_unit_name
+                    ),
+                    struct('KCNA', 'KIPP Cooper Norcross Academy'),
+                    struct('KIPP_MIAMI', 'KIPP Miami'),
+                    struct('KPAT', 'KIPP Paterson'),
+                    struct('KIPP_TAF', 'KIPP TEAM and Family Schools Inc.')
+                ]
+            )
     )
 
 select

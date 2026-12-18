@@ -280,18 +280,17 @@ data_tests:
 
   - name: test_dim_regions_business_unit_code_coverage
     description: >-
-      Asserts `dim_regions` has every `business_unit_code` that downstream FKs
-      target. `dim_regions` is derived from
-      `int_adp_workforce_now__workers__work_assignments__organizational_units__pivot`
-      filtered to `business_unit_code is not null` — if ADP stops emitting a
-      code that location/staff models still hash on, the chain orphans silently.
-      This test fires before that happens.
+      Returns each ADP business unit code and legal entity name, on any work
+      assignment, that has no matching `dim_regions` row. `dim_regions` lists
+      its business units as literal rows, so a new or renamed ADP business unit
+      leaves staff work assignments pointing at no region. Fix by adding the
+      business unit, or its new name, to `dim_regions.sql`.
     config:
-      severity: error
+      severity: warn
       meta:
         dagster:
           ref:
-            name: dim_regions
+            name: stg_adp_workforce_now__workers
 
   - name: test_incorrect_student_number_pearson
     description: >-

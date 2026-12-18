@@ -1,7 +1,7 @@
 models:
   - name: dim_regions
     config:
-      materialized: table
+      materialized: view
     description: >-
       Region reference dimension. One row per KIPP region. Conformed dimension
       joinable from any fact or dimension that carries a region context.
@@ -26,7 +26,6 @@ models:
         constraints:
           - type: primary_key
             warn_unsupported: false
-            warn_unenforced: false
         data_tests:
           - unique
         config:
