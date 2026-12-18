@@ -6,6 +6,7 @@ import re
 import threading
 import time
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -86,8 +87,9 @@ class Warehouse:
         return list(seen)
 
     def modified(self, tables: list[str]) -> dict[str, datetime]:
-        """Return each table's last data change, in one regional query.
+        """Return each table's last change, read from table metadata.
 
+        Metadata calls bill nothing, unlike a query over INFORMATION_SCHEMA.
         Times read within the last minute are reused; a table with no recorded
         change is left out.
         """
@@ -98,19 +100,18 @@ class Warehouse:
                 for t in tables
                 if t not in self._read_at or now - self._read_at[t] > CACHE
             ]
+
+        def look(table: str) -> tuple[str, datetime | None]:
+            try:
+                return table, self._client.get_table(
+                    f"{self._project}.{table}"
+                ).modified
+            except Exception:  # noqa: BLE001 - an unreadable table counts as quiet
+                return table, None
+
         if stale:
-            listed = ", ".join(f"'{t}'" for t in stale)
-            rows = self.run(
-                "SELECT table_schema, table_name, storage_last_modified_time "
-                f"FROM `{self._project}`.`region-us`.INFORMATION_SCHEMA.TABLE_STORAGE "
-                f"WHERE CONCAT(table_schema, '.', table_name) IN ({listed})"
-            ).rows
-            found = {
-                f"{r['table_schema']}.{r['table_name']}": r[
-                    "storage_last_modified_time"
-                ]
-                for r in rows
-            }
+            with ThreadPoolExecutor(max_workers=16) as pool:
+                found = dict(pool.map(look, stale))
             with self._lock:
                 for t in stale:
                     self._stamps[t] = found.get(t)

@@ -60,10 +60,10 @@ def test_tables_in_finds_both_sides():
 
 
 def _queries_run(minutes_ago):
-    client = FakeClient(modified_minutes_ago=minutes_ago)
+    client = MetadataClient(minutes=minutes_ago)
     wh = warehouse.Warehouse(client=client, clock=lambda: NOW)
     warehouse.run_settled(wh, "SELECT * FROM kipptaf_marts.t", now=lambda: NOW)
-    return [q for q in client.queries if "TABLE_STORAGE" not in q]
+    return client.queries
 
 
 def test_run_settled_reruns_once_after_recent_write():
@@ -82,54 +82,42 @@ def test_run_reports_the_base_tables_bigquery_read():
 
 
 def test_run_settled_checks_base_tables_behind_a_view():
-    client = FakeClient(modified_minutes_ago=2)
-    wh = warehouse.Warehouse(client=client)
+    client = MetadataClient(minutes=2)
+    wh = warehouse.Warehouse(client=client, clock=lambda: NOW)
     warehouse.run_settled(
         wh, "SELECT * FROM kipptaf_tableau.some_view", now=lambda: NOW
     )
-    tables_queries = [q for q in client.queries if "TABLE_STORAGE" in q]
-    assert any("base_table" in q for q in tables_queries)
+    assert any("base_table" in ref for ref in client.lookups)
 
 
-class RegionalClient(FakeClient):
-    def query(self, sql):
-        self.queries.append(sql)
-        if "TABLE_STORAGE" in sql:
-            stamp = NOW - timedelta(minutes=self.minutes)
-            rows = [
-                {
-                    "table_schema": "kipptaf_marts",
-                    "table_name": "a",
-                    "storage_last_modified_time": stamp,
-                },
-                {
-                    "table_schema": "kipptaf_students",
-                    "table_name": "b",
-                    "storage_last_modified_time": None,
-                },
-            ]
-            return SimpleNamespace(
-                result=lambda: rows, total_bytes_billed=0, referenced_tables=[]
-            )
-        return super().query(sql)
+class MetadataClient(FakeClient):
+    """Answers table metadata through the API, which bills nothing."""
+
+    def __init__(self, minutes=60):
+        super().__init__(modified_minutes_ago=minutes)
+        self.lookups = []
+
+    def get_table(self, ref):
+        self.lookups.append(ref)
+        stamp = None if ref.endswith(".b") else NOW - timedelta(minutes=self.minutes)
+        return SimpleNamespace(modified=stamp)
 
 
-def test_modified_reads_every_dataset_in_one_regional_query():
-    client = RegionalClient()
+def test_modified_reads_table_metadata_and_runs_no_query():
+    client = MetadataClient()
     wh = warehouse.Warehouse(client=client, clock=lambda: NOW)
     out = wh.modified(["kipptaf_marts.a", "kipptaf_students.b"])
-    assert len(client.queries) == 1
-    assert out["kipptaf_marts.a"] == NOW - timedelta(minutes=60)
-    assert "kipptaf_students.b" not in out
+    assert client.queries == []
+    assert out == {"kipptaf_marts.a": NOW - timedelta(minutes=60)}
 
 
 def test_modified_is_cached_for_a_minute():
-    client = RegionalClient()
+    client = MetadataClient()
     now = [NOW]
     wh = warehouse.Warehouse(client=client, clock=lambda: now[0])
     wh.modified(["kipptaf_marts.a"])
     wh.modified(["kipptaf_marts.a"])
-    assert len(client.queries) == 1
+    assert len(client.lookups) == 1
     now[0] = NOW + timedelta(seconds=61)
     wh.modified(["kipptaf_marts.a"])
-    assert len(client.queries) == 2
+    assert len(client.lookups) == 2
