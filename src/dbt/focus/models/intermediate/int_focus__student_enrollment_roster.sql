@@ -37,6 +37,10 @@ with
 
             fd.first_day_of_school,
 
+            adv.advisory_section_number,
+            adv.advisory_name,
+            adv.advisor_lastfirst,
+
             concat(s.last_name, ', ', s.first_name) as student_name,
 
             cast(e.syear as string)
@@ -83,6 +87,11 @@ with
         -- school as well.
         left join
             {{ ref("int_focus__school_year_first_day") }} as fd on e.syear = fd.syear
+        left join
+            {{ ref("int_focus__advisory") }} as adv
+            on s.student_id = adv.student_number
+            and e.syear = adv.academic_year
+            and e.school_id = adv.schoolid
         -- custom_9 "Second School": not a stint; kept, it would trim the
         -- primary stint like a transfer (#6094).
         where e.second_school is null
