@@ -101,7 +101,7 @@ def test_inventory_without_a_members_file_says_to_run_members(tmp_path, capsys):
     argv = [*_inventory_inputs(tmp_path), "--members", str(tmp_path / "missing.json")]
 
     assert cli.main(argv) == 2
-    assert "run `members`" in capsys.readouterr().err
+    assert "run `python -m scripts.cube_builder members`" in capsys.readouterr().err
 
 
 def test_inventory_with_an_unreadable_members_file_says_to_run_members(
@@ -111,4 +111,46 @@ def test_inventory_with_an_unreadable_members_file_says_to_run_members(
     members.write_text("{not json", encoding="utf-8")
 
     assert cli.main([*_inventory_inputs(tmp_path), "--members", str(members)]) == 2
-    assert "run `members`" in capsys.readouterr().err
+    assert "run `python -m scripts.cube_builder members`" in capsys.readouterr().err
+
+
+def test_members_creates_the_out_folder_and_expands_home(monkeypatch, tmp_path):
+    cube = MetaCube([_cube("a", ["m"])], {"a.m": ("fct_a", "sum(`t`.x)")})
+    cube.host = "cube.test"
+    monkeypatch.setattr(cli, "make_cube", lambda args: cube)
+    monkeypatch.setenv("HOME", str(tmp_path))
+
+    assert cli.main(["members", "--out", "~/.cache/cube-builder/members.json"]) == 0
+
+    assert (tmp_path / ".cache" / "cube-builder" / "members.json").is_file()
+
+
+def test_members_names_a_cube_error_in_one_line(monkeypatch, capsys):
+    class Down:
+        def meta(self):
+            from cube_match.cube import CubeError
+
+            raise CubeError("Cube GET /meta: unauthorized")
+
+    monkeypatch.setattr(cli, "make_cube", lambda args: Down())
+
+    assert cli.main(["members", "--out", "/tmp/never.json"]) == 2
+    assert "unauthorized" in capsys.readouterr().err
+
+
+def test_inventory_refuses_a_catalog_with_no_section_for_the_slug(tmp_path, capsys):
+    members = tmp_path / "members.json"
+    members.write_text(json.dumps({"members": [], "skipped": []}), encoding="utf-8")
+    argv = _inventory_inputs(tmp_path)
+    argv[2] = "lit_dashboard"
+
+    assert cli.main([*argv, "--members", str(members)]) == 2
+    assert "no section for lit_dashboard" in capsys.readouterr().err
+
+
+def test_inventory_workbook_refuses_a_file_that_is_not_text(tmp_path, capsys):
+    path = tmp_path / "w.twbx"
+    path.write_bytes(b"PK\x03\x04\xff\xfe\x00binary")
+
+    assert cli.main(["inventory-workbook", str(path)]) == 2
+    assert ".twbx must be unzipped" in capsys.readouterr().err

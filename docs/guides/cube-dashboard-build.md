@@ -30,9 +30,9 @@ the validator in depth.
 
 - GitHub: each dashboard has 2 issues. The build issue holds the inventory, the
   sheet map, your decisions and the plan, which lists the planned pull requests
-  (PRs). The validate issue holds the validation, and the owner's questions go
-  in a comment on it. A planned PR is a row in the build issue's plan until it
-  opens. Then it is a PR, and nothing else opens as an issue.
+  (PRs). The validate issue holds the validation; the owner's questions are
+  Asana approval subtasks. A planned PR is a row in the build issue's plan until
+  it opens. Then it is a PR, and nothing else opens as an issue.
 - Asana: the dashboard's task in "Data Marts + Semantic Layer" holds a build
   task, a validate task, and 1 row per measure or dimension. The build task
   holds the synced task of each PR. The owner's questions are approval subtasks
@@ -165,7 +165,7 @@ Asana rows are listed, not planned.
 
 | Tier | What it needs                                           |
 | ---- | ------------------------------------------------------- |
-| 1    | Nothing new: a comparison and its rebuild check         |
+| 1    | Nothing new: a cube-match entry, `setup` and `check`    |
 | 2    | New Cube members over columns a mart already has        |
 | 3    | New columns on an existing fact or dimension, then 2    |
 | 4    | A new cube over an existing mart                        |
@@ -429,14 +429,12 @@ There are no sub-issues. A PR is linked to its issue by a line in its body:
 
 - A PR that builds a planned piece, or any other PR or issue for the build:
   `Refs #<build issue>`.
-- The domain's Cube-fix issue from validation, and the `describe` PR:
-  `Refs #<validate>`.
+- The domain's Cube-fix issue from validation, and the `ai_context` PR that
+  cube-match's `publish` drafts: `Refs #<validate>`.
 - The results PR: `Closes #<validate>`.
 
-The validate issue body names the build issue. The owner's questions are 1
-comment on the validate issue, opening `## <domain> owner review <YYYY-MM-DD>`.
-A later round for the same domain edits that comment, and a new domain gets a
-new comment.
+The validate issue body names the build issue. The owner's questions are Asana
+approval subtasks under the decisions task, 1 per question.
 
 See [Items shared across dashboards](#items-shared-across-dashboards) for a PR
 that several dashboards need.

@@ -21,11 +21,43 @@ opens as an issue for the build: a planned PR is a row in the build issue's plan
 until it opens, then its own PR and synced Asana task.
 
 The inventory commands live in `scripts/cube_builder/`:
-`uv run python -m scripts.cube_builder <command>`. `members` needs Cube
-credentials: run it through the `cube-match` skill's runner.
-`inventory-workbook` and `inventory` read local files only. The build check uses
-cube-match's own commands (`setup`, `check`), run through the same runner. Keep
-the builder's working files in `~/.cache/cube-builder/<slug>/`, never in git.
+`uv run python -m scripts.cube_builder <command>`. `inventory-workbook` and
+`inventory` read local files only. `members` needs Cube credentials, which load
+only through the pytest secrets fixture: use the `cube-match` skill's runner
+(same file, same run command), registering `cube_match` before `cube_builder`,
+since `cube_builder` reaches Cube through cube-match's client:
+
+```python
+import importlib.util
+import sys
+
+SCRIPTS = "<worktree>/scripts"
+
+
+def _load(name):
+    spec = importlib.util.spec_from_file_location(
+        name, f"{SCRIPTS}/{name}/__init__.py", submodule_search_locations=[f"{SCRIPTS}/{name}"]
+    )
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[name] = module
+    spec.loader.exec_module(module)
+
+
+def test_cube_builder(monkeypatch):
+    monkeypatch.setenv("CUBE_REST_URL", "<Cube Cloud REST base ending /cubejs-api/v1>")
+    monkeypatch.setenv("CUBE_MATCH_EMAIL", "<a viewer with network-wide access>")
+    _load("cube_match")
+    _load("cube_builder")
+    from cube_builder import cli
+
+    assert cli.main(["members", "--out", "<absolute path>/members.json"]) == 0
+```
+
+Give `--out` an absolute path: the runner passes it as is, with no shell to
+expand `~`. The build check uses cube-match's own commands (`setup`, `check`)
+through cube-match's runner. Keep the builder's working files in
+`~/.cache/cube-builder/<slug>/`, never in git; the member list is not per
+dashboard, so it sits one level up, in `~/.cache/cube-builder/members.json`.
 
 ## Who owns what
 
@@ -127,7 +159,7 @@ Run when a build starts, before _Inventory_.
 
 1. Read the dashboard's domain skill when one exists (DDI Suite: `ddi-stack`,
    which covers buckets and DDI tiers).
-2. `members --out ~/.cache/cube-builder/members.json` (through the runner)
+2. `members --out <home>/.cache/cube-builder/members.json` (through the runner)
    writes each member's name, cube, view, title, description, compiled SQL and
    fact, and prints `same SQL: <a>, <b>` for measures that share SQL under 2
    names.
@@ -224,7 +256,7 @@ _Build_ step 4.
 
    | Tier | What it needs                                           |
    | ---- | ------------------------------------------------------- |
-   | 1    | Nothing new: a comparison and its rebuild check         |
+   | 1    | Nothing new: a cube-match entry, `setup` and `check`    |
    | 2    | New Cube members over columns a mart already has        |
    | 3    | New columns on an existing fact or dimension, then 2    |
    | 4    | A new cube over an existing mart                        |
@@ -336,8 +368,8 @@ says how to write an entry and run its commands.
    then reads the dev build while the dashboard side reads production, in one
    query.
 4. Before relying on the local Cube, run `members` against it to a separate file
-   (`--out ~/.cache/cube-builder/members-local.json`): the new members must be
-   listed before any query bills. For a new measure, a
+   (`--out <home>/.cache/cube-builder/members-local.json`): the new members must
+   be listed before any query bills. For a new measure, a
    `same SQL: <new>, <other>` line means it is `<other>` under another name:
    drop the new one and reuse `<other>`. Keep the production `members.json` for
    any later `inventory`.
@@ -345,16 +377,19 @@ says how to write an entry and run its commands.
    the piece serves (the `cube-match` skill's setup steps). A new dimension is
    checked by slicing an existing measure by it. Then `setup --sheet <name>`:
    the entry's SQL must reproduce Tableau's export before anything is compared.
-6. `check --sheet <name> --cube-url http://localhost:4000/cubejs-api/v1`. A
-   difference that slicing an existing measure brings back may be a known one:
-   read the dashboard file's rules before calling it a bug in the new piece.
+6. `check <dashboard file> --sheet <name> --target <branch> --cube-url http://localhost:4000/cubejs-api/v1`,
+   where the dashboard file is the one in the cube-match branch's worktree and
+   `--target` names the PR's branch (cube-match refuses a local Cube under
+   `production`). A difference that slicing an existing measure brings back may
+   be a known one: read the dashboard file's rules before calling it a bug in
+   the new piece.
 7. The PR description says what was checked, the moment, the branch, and the
    sheet's line from the report.
 8. After the PR merges and production has built it (the dbt production build, or
-   the Cube Cloud deploy), run `check --sheet <name>` against production Cube
-   and update the PR description. A partial run never validates and writes no
-   result file: the Asana `validated` tag comes only from cube-match's result
-   file, written when _Finish_ runs a full `check`.
+   the Cube Cloud deploy), run `check <dashboard file> --sheet <name>` against
+   production Cube and update the PR description. A partial run never validates
+   and writes no result file: the Asana `validated` tag comes only from
+   cube-match's result file, written when _Finish_ runs a full `check`.
 
 ## Sweep
 

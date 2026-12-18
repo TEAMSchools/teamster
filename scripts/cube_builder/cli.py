@@ -14,11 +14,13 @@ import os
 import sys
 from pathlib import Path
 
+from defusedxml import DefusedXmlException
 from defusedxml.ElementTree import ParseError
 
 from . import inventory as inventory_mod
 from . import members as members_mod
 from . import workbook_fields
+from ._cube import CubeError
 
 
 class _Refusal(Exception):
@@ -46,12 +48,17 @@ def make_cube(args: argparse.Namespace) -> members_mod.BuilderCube:
 
 def _members(args: argparse.Namespace) -> int:
     """Write every Cube member to `--out` and print measures that share SQL."""
+    out = Path(args.out).expanduser()
+    out.parent.mkdir(parents=True, exist_ok=True)
     cube = make_cube(args)
     skipped: list[dict] = []
-    found = members_mod.members(cube, skipped)
+    try:
+        found = members_mod.members(cube, skipped)
+    except CubeError as exc:
+        raise _Refusal(str(exc)) from exc
     for item in skipped:
         print(f"skipped {item['name']}: {item['reason']}", file=sys.stderr)
-    Path(args.out).write_text(
+    out.write_text(
         json.dumps(
             {
                 "members": [dataclasses.asdict(m) for m in found],
@@ -62,7 +69,7 @@ def _members(args: argparse.Namespace) -> int:
         ),
         encoding="utf-8",
     )
-    print(f"{len(found)} members written to {args.out}")
+    print(f"{len(found)} members written to {out}")
     for group in members_mod.same_sql(found):
         print(f"same SQL: {', '.join(m.name for m in group)}")
     return 0
@@ -89,7 +96,9 @@ def _saved_members(path: Path) -> list[members_mod.Member]:
         data = _read_json(path, "members")
         return [members_mod.Member(**m) for m in data["members"]]
     except (_Refusal, TypeError, KeyError) as exc:
-        raise _Refusal(f"{path}: unusable ({exc}); run `members` first") from exc
+        raise _Refusal(
+            f"{path}: unusable ({exc}); run `python -m scripts.cube_builder members` first"
+        ) from exc
 
 
 def _inventory_workbook(args: argparse.Namespace) -> int:
@@ -99,8 +108,10 @@ def _inventory_workbook(args: argparse.Namespace) -> int:
         raise _Refusal(f"{path}: no such workbook file")
     try:
         uses = workbook_fields.workbook_inventory(path.read_text(encoding="utf-8"))
-    except ParseError as exc:
-        raise _Refusal(f"{path}: not a workbook ({exc})") from exc
+    except (ParseError, UnicodeDecodeError, DefusedXmlException) as exc:
+        raise _Refusal(
+            f"{path}: not a workbook; a .twbx must be unzipped to its .twb ({exc})"
+        ) from exc
     print(json.dumps([dataclasses.asdict(u) for u in uses], indent=2))
     return 0
 
@@ -122,8 +133,14 @@ def _inventory(args: argparse.Namespace) -> int:
         ]
     except (TypeError, KeyError) as exc:
         raise _Refusal(f"unreadable input ({exc!r})") from exc
+    catalog_found = inventory_mod.catalog_rows(
+        catalog.read_text(encoding="utf-8"), args.slug
+    )
+    if not catalog_found:
+        # Without its section every field would read as a disagreement.
+        raise _Refusal(f"{catalog}: no section for {args.slug}; check the slug")
     rows = inventory_mod.inventory(
-        inventory_mod.catalog_rows(catalog.read_text(encoding="utf-8"), args.slug),
+        catalog_found,
         uses,
         items,
         found,
