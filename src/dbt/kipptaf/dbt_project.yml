@@ -125,6 +125,7 @@ models:
         'teamster-332318', 'dataset': 'kipptaf_google_appsheet'}, {'project':
         'teamster-332318', 'dataset': 'kipptaf_google_sheets'}, {'project':
         'teamster-332318', 'dataset': 'kipptaf_illuminate'}, {'project':
+        'teamster-332318', 'dataset': 'kipptaf_iready'}, {'project':
         'teamster-332318', 'dataset': 'kipptaf_kippadb'}, {'project':
         'teamster-332318', 'dataset': 'kipptaf_renlearn'}, {'project':
         'teamster-332318', 'dataset': 'kipptaf_students'}, ] if target.name ==
