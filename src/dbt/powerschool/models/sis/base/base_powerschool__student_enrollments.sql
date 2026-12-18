@@ -127,11 +127,19 @@ select
 
     coalesce(ood.is_out_of_district, false) as is_out_of_district,
 
+    coalesce(njr.pid_504_tf, njs.is_504, false) as is_504,
+
     if(ood.dcid is not null, ood.programid, enr.schoolid) as reporting_schoolid,
 
     if(ood.dcid is not null, ood.specprog_name, sch.name) as reporting_school_name,
 
     if(ood.dcid is not null, 'OD', sch.school_level) as school_level,
+
+    if(
+        enr.reenrollments_dcid is not null,
+        njr.districtcoderesident,
+        njs.districtcoderesident
+    ) as districtcoderesident_stint,
 
     case
         when enr.grade_level = 99
@@ -167,6 +175,12 @@ left join
     and enr.academic_year = ood.academic_year
     and ood.is_out_of_district
     and ood.rn_student_program_year_desc = 1
+left join
+    {{ ref("stg_powerschool__s_nj_stu_x") }} as njs
+    on enr.students_dcid = njs.studentsdcid
+left join
+    {{ ref("stg_powerschool__s_nj_ren_x") }} as njr
+    on enr.reenrollments_dcid = njr.reenrollmentsdcid
 {% if project_name != "kipppaterson" %}
     left join
         {{ ref("stg_powerschool__u_clg_et_stu") }} as x1

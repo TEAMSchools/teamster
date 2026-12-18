@@ -155,3 +155,21 @@ models:
         data_type: string
       - name: is_enrolled_fdos
         data_type: boolean
+      - name: is_504
+        data_type: boolean
+        description: >-
+          Whether the student has a Section 504 plan, from the stint's
+          re-enrollment record (pid_504_tf) when it sets the flag, else from the
+          student record (is_504), and false when neither sets it.
+        config:
+          meta:
+            contains_pii: true
+      - name: districtcoderesident_stint
+        data_type: string
+        description: >-
+          The New Jersey district of residence recorded for this stint, from the
+          re-enrollment record for an earlier stint and from the student record
+          for the current one. Null when that record has no code.
+        config:
+          meta:
+            contains_pii: true
