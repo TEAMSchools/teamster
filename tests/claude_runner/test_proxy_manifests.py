@@ -518,7 +518,8 @@ def _env_keys(spec, secret):
 
 
 def test_proxies_read_prod_field_names(deployments):
-    # prod's keys: dagster-cloud.yaml secretKeyRefs.
+    # prod's keys: dagster-cloud.yaml secretKeyRefs, plus the pilot-only extras
+    # host_key and bind_dn (.k8s/claude-runner/CLAUDE.md, 1Password items).
     # Overgrad and DeansList mount their whole Secret, as prod does.
     by_secret = {}
     for d in deployments.values():
