@@ -3738,6 +3738,556 @@ sheets:
             - Currently Enrolled
     student_member: student_assessment_scores_view.lea_student_identifier
 
+  - name:
+      Region Overview BM - Admin Benchmark Student Mobility Report - Region
+      (students tested)
+    measure: count_students
+    cube_query:
+      measures:
+        - student_assessment_scores_view.count_students
+      dimensions:
+        - student_assessment_scores_view.region_name
+        - student_assessment_scores_view.administration_period
+        - student_assessment_scores_view.grade_level
+      filters:
+        - member: student_assessment_scores_view.assessment_type
+          operator: equals
+          values:
+            - dibels
+        - member: student_assessment_scores_view.test_type
+          operator: equals
+          values:
+            - Benchmark
+        - member: student_assessment_scores_view.response_type
+          operator: equals
+          values:
+            - overall
+    sql: |-
+      SELECT region, expected_test, grade_level{dims},
+        AVG(n_admin_season_region_gl_all) AS value
+      FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
+      WHERE assessment_type = 'Benchmark' AND model_type = 'BM'
+        AND expected_test IS NOT NULL AND admin_goal_season IS NOT NULL
+        AND {where}
+      GROUP BY region, expected_test, grade_level{dims}
+    keys:
+      - region
+      - expected_test
+      - grade_level
+    decimals: 0
+    percent: false
+    export_names:
+      region: Region
+      expected_test: Admin Window
+      grade_level: "Grade Level "
+      value: N Admin Season Region GL All
+    export_aliases:
+      region:
+        CAM: Camden
+        NEW: Newark
+        MIA: Miami
+        PAT: Paterson
+      grade_level:
+        K: "0"
+    filters:
+      - caption: Academic Year
+        column: academic_year
+        member: student_assessment_scores_view.academic_year
+        values:
+          - "2026"
+      - caption: Region
+        column: region
+        member: student_assessment_scores_view.region_name
+        values:
+          - Camden
+      - caption: Assessment Type
+        column: assessment_type
+        member: null
+      - caption: Model Type
+        column: model_type
+        member: null
+      - caption: Benchmark Season
+        column: null
+        member: null
+    formulas:
+      - number: N Admin Season Region GL All
+        dashboard:
+          The region's students tested in this grade and window, as counted for
+          the Benchmark goals sheet (rpt_gsheets__dibels_bm_goals_calculations,
+          read back through stg_google_sheets__dibels_bm_goals).
+        cube:
+          count_students on DIBELS Benchmark overall rows, per region_name,
+          administration_period and grade_level.
+        confirmed_on: draft
+        workbook_published: "2026-12-18T10:13:16+00:00"
+        member_fingerprints:
+          student_assessment_scores_view.count_students: ""
+    worksheet:
+      Region Overview BM - Admin Benchmark Student Mobility Report - Region
+
+  - name:
+      Region Overview BM - Admin Benchmark Student Mobility Report - Region
+      (students At or Above Benchmark)
+    measure: count_students
+    cube_query:
+      measures:
+        - student_assessment_scores_view.count_students
+      dimensions:
+        - student_assessment_scores_view.region_name
+        - student_assessment_scores_view.administration_period
+        - student_assessment_scores_view.grade_level
+      filters:
+        - member: student_assessment_scores_view.assessment_type
+          operator: equals
+          values:
+            - dibels
+        - member: student_assessment_scores_view.test_type
+          operator: equals
+          values:
+            - Benchmark
+        - member: student_assessment_scores_view.response_type
+          operator: equals
+          values:
+            - overall
+        - member: student_assessment_scores_view.proficiency_level
+          operator: in
+          values:
+            - At Benchmark
+            - Above Benchmark
+    sql: |-
+      SELECT region, expected_test, grade_level{dims},
+        AVG(n_admin_season_region_gl_at_above) AS value
+      FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
+      WHERE assessment_type = 'Benchmark' AND model_type = 'BM'
+        AND expected_test IS NOT NULL AND admin_goal_season IS NOT NULL
+        AND {where}
+      GROUP BY region, expected_test, grade_level{dims}
+    keys:
+      - region
+      - expected_test
+      - grade_level
+    decimals: 0
+    percent: false
+    export_names:
+      region: Region
+      expected_test: Admin Window
+      grade_level: "Grade Level "
+      value: N Admin Season Region GL At Above
+    export_aliases:
+      region:
+        CAM: Camden
+        NEW: Newark
+        MIA: Miami
+        PAT: Paterson
+      grade_level:
+        K: "0"
+    filters:
+      - caption: Academic Year
+        column: academic_year
+        member: student_assessment_scores_view.academic_year
+        values:
+          - "2026"
+      - caption: Region
+        column: region
+        member: student_assessment_scores_view.region_name
+        values:
+          - Camden
+      - caption: Assessment Type
+        column: assessment_type
+        member: null
+      - caption: Model Type
+        column: model_type
+        member: null
+      - caption: Benchmark Season
+        column: null
+        member: null
+    formulas:
+      - number: N Admin Season Region GL At Above
+        dashboard:
+          The region's students At or Above Benchmark in this grade and window,
+          as counted for the Benchmark goals sheet
+          (rpt_gsheets__dibels_bm_goals_calculations, read back through
+          stg_google_sheets__dibels_bm_goals).
+        cube:
+          count_students on DIBELS Benchmark overall rows at At Benchmark or
+          Above Benchmark, per region_name, administration_period and
+          grade_level.
+        confirmed_on: draft
+        workbook_published: "2026-12-18T10:13:16+00:00"
+        member_fingerprints:
+          student_assessment_scores_view.count_students: ""
+    worksheet:
+      Region Overview BM - Admin Benchmark Student Mobility Report - Region
+
+  - name:
+      Region Overview BM - Admin Benchmark Student Mobility Report - Region
+      (students Below or Well Below Benchmark)
+    measure: count_students
+    cube_query:
+      measures:
+        - student_assessment_scores_view.count_students
+      dimensions:
+        - student_assessment_scores_view.region_name
+        - student_assessment_scores_view.administration_period
+        - student_assessment_scores_view.grade_level
+      filters:
+        - member: student_assessment_scores_view.assessment_type
+          operator: equals
+          values:
+            - dibels
+        - member: student_assessment_scores_view.test_type
+          operator: equals
+          values:
+            - Benchmark
+        - member: student_assessment_scores_view.response_type
+          operator: equals
+          values:
+            - overall
+        - member: student_assessment_scores_view.proficiency_level
+          operator: in
+          values:
+            - Below Benchmark
+            - Well Below Benchmark
+    sql: |-
+      SELECT region, expected_test, grade_level{dims},
+        AVG(n_admin_season_region_gl_bl_wb) AS value
+      FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
+      WHERE assessment_type = 'Benchmark' AND model_type = 'BM'
+        AND expected_test IS NOT NULL AND admin_goal_season IS NOT NULL
+        AND {where}
+      GROUP BY region, expected_test, grade_level{dims}
+    keys:
+      - region
+      - expected_test
+      - grade_level
+    decimals: 0
+    percent: false
+    export_names:
+      region: Region
+      expected_test: Admin Window
+      grade_level: "Grade Level "
+      value: N Admin Season Region GL BL WB
+    export_aliases:
+      region:
+        CAM: Camden
+        NEW: Newark
+        MIA: Miami
+        PAT: Paterson
+      grade_level:
+        K: "0"
+    filters:
+      - caption: Academic Year
+        column: academic_year
+        member: student_assessment_scores_view.academic_year
+        values:
+          - "2026"
+      - caption: Region
+        column: region
+        member: student_assessment_scores_view.region_name
+        values:
+          - Camden
+      - caption: Assessment Type
+        column: assessment_type
+        member: null
+      - caption: Model Type
+        column: model_type
+        member: null
+      - caption: Benchmark Season
+        column: null
+        member: null
+    formulas:
+      - number: N Admin Season Region GL BL WB
+        dashboard:
+          The region's students Below or Well Below Benchmark in this grade and
+          window, as counted for the Benchmark goals sheet
+          (rpt_gsheets__dibels_bm_goals_calculations, read back through
+          stg_google_sheets__dibels_bm_goals).
+        cube:
+          count_students on DIBELS Benchmark overall rows at Below Benchmark or
+          Well Below Benchmark, per region_name, administration_period and
+          grade_level.
+        confirmed_on: draft
+        workbook_published: "2026-12-18T10:13:16+00:00"
+        member_fingerprints:
+          student_assessment_scores_view.count_students: ""
+    worksheet:
+      Region Overview BM - Admin Benchmark Student Mobility Report - Region
+
+  - name:
+      Region Overview BM - Admin Benchmark Student Mobility Report - School
+      (students tested)
+    measure: count_students
+    cube_query:
+      measures:
+        - student_assessment_scores_view.count_students
+      dimensions:
+        - student_assessment_scores_view.abbreviation
+        - student_assessment_scores_view.administration_period
+        - student_assessment_scores_view.grade_level
+      filters:
+        - member: student_assessment_scores_view.assessment_type
+          operator: equals
+          values:
+            - dibels
+        - member: student_assessment_scores_view.test_type
+          operator: equals
+          values:
+            - Benchmark
+        - member: student_assessment_scores_view.response_type
+          operator: equals
+          values:
+            - overall
+    sql: |-
+      SELECT school, expected_test, grade_level{dims},
+        AVG(n_admin_season_school_gl_all) AS value
+      FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
+      WHERE assessment_type = 'Benchmark' AND model_type = 'BM'
+        AND expected_test IS NOT NULL AND admin_goal_season IS NOT NULL
+        AND {where}
+      GROUP BY school, expected_test, grade_level{dims}
+    keys:
+      - school
+      - expected_test
+      - grade_level
+    decimals: 0
+    percent: false
+    export_names:
+      school: "School  "
+      expected_test: Admin Window
+      grade_level: "Grade Level "
+      value: N Admin Season School GL All
+    export_aliases:
+      grade_level:
+        K: "0"
+    filters:
+      - caption: Academic Year
+        column: academic_year
+        member: student_assessment_scores_view.academic_year
+        values:
+          - "2026"
+      - caption: Region
+        column: region
+        member: student_assessment_scores_view.region_name
+        values:
+          - Camden
+      - caption: "School  "
+        column: school
+        member: student_assessment_scores_view.abbreviation
+      - caption: Assessment Type
+        column: assessment_type
+        member: null
+      - caption: Model Type
+        column: model_type
+        member: null
+      - caption: Benchmark Season
+        column: null
+        member: null
+    formulas:
+      - number: N Admin Season School GL All
+        dashboard:
+          The school's students tested in this grade and window, as counted for
+          the Benchmark goals sheet (rpt_gsheets__dibels_bm_goals_calculations,
+          read back through stg_google_sheets__dibels_bm_goals).
+        cube:
+          count_students on DIBELS Benchmark overall rows, per abbreviation,
+          administration_period and grade_level.
+        confirmed_on: draft
+        workbook_published: "2026-12-18T10:13:16+00:00"
+        member_fingerprints:
+          student_assessment_scores_view.count_students: ""
+    parameters:
+      Admin Benchmark Tracker Selector Parameter: School
+    worksheet:
+      Region Overview BM - Admin Benchmark Student Mobility Report - School
+
+  - name:
+      Region Overview BM - Admin Benchmark Student Mobility Report - School
+      (students At or Above Benchmark)
+    measure: count_students
+    cube_query:
+      measures:
+        - student_assessment_scores_view.count_students
+      dimensions:
+        - student_assessment_scores_view.abbreviation
+        - student_assessment_scores_view.administration_period
+        - student_assessment_scores_view.grade_level
+      filters:
+        - member: student_assessment_scores_view.assessment_type
+          operator: equals
+          values:
+            - dibels
+        - member: student_assessment_scores_view.test_type
+          operator: equals
+          values:
+            - Benchmark
+        - member: student_assessment_scores_view.response_type
+          operator: equals
+          values:
+            - overall
+        - member: student_assessment_scores_view.proficiency_level
+          operator: in
+          values:
+            - At Benchmark
+            - Above Benchmark
+    sql: |-
+      SELECT school, expected_test, grade_level{dims},
+        AVG(n_admin_season_school_gl_at_above) AS value
+      FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
+      WHERE assessment_type = 'Benchmark' AND model_type = 'BM'
+        AND expected_test IS NOT NULL AND admin_goal_season IS NOT NULL
+        AND {where}
+      GROUP BY school, expected_test, grade_level{dims}
+    keys:
+      - school
+      - expected_test
+      - grade_level
+    decimals: 0
+    percent: false
+    export_names:
+      school: "School  "
+      expected_test: Admin Window
+      grade_level: "Grade Level "
+      value: N Admin Season School GL At Above
+    export_aliases:
+      grade_level:
+        K: "0"
+    filters:
+      - caption: Academic Year
+        column: academic_year
+        member: student_assessment_scores_view.academic_year
+        values:
+          - "2026"
+      - caption: Region
+        column: region
+        member: student_assessment_scores_view.region_name
+        values:
+          - Camden
+      - caption: "School  "
+        column: school
+        member: student_assessment_scores_view.abbreviation
+      - caption: Assessment Type
+        column: assessment_type
+        member: null
+      - caption: Model Type
+        column: model_type
+        member: null
+      - caption: Benchmark Season
+        column: null
+        member: null
+    formulas:
+      - number: N Admin Season School GL At Above
+        dashboard:
+          The school's students At or Above Benchmark in this grade and window,
+          as counted for the Benchmark goals sheet
+          (rpt_gsheets__dibels_bm_goals_calculations, read back through
+          stg_google_sheets__dibels_bm_goals).
+        cube:
+          count_students on DIBELS Benchmark overall rows at At Benchmark or
+          Above Benchmark, per abbreviation, administration_period and
+          grade_level.
+        confirmed_on: draft
+        workbook_published: "2026-12-18T10:13:16+00:00"
+        member_fingerprints:
+          student_assessment_scores_view.count_students: ""
+    parameters:
+      Admin Benchmark Tracker Selector Parameter: School
+    worksheet:
+      Region Overview BM - Admin Benchmark Student Mobility Report - School
+
+  - name:
+      Region Overview BM - Admin Benchmark Student Mobility Report - School
+      (students Below or Well Below Benchmark)
+    measure: count_students
+    cube_query:
+      measures:
+        - student_assessment_scores_view.count_students
+      dimensions:
+        - student_assessment_scores_view.abbreviation
+        - student_assessment_scores_view.administration_period
+        - student_assessment_scores_view.grade_level
+      filters:
+        - member: student_assessment_scores_view.assessment_type
+          operator: equals
+          values:
+            - dibels
+        - member: student_assessment_scores_view.test_type
+          operator: equals
+          values:
+            - Benchmark
+        - member: student_assessment_scores_view.response_type
+          operator: equals
+          values:
+            - overall
+        - member: student_assessment_scores_view.proficiency_level
+          operator: in
+          values:
+            - Below Benchmark
+            - Well Below Benchmark
+    sql: |-
+      SELECT school, expected_test, grade_level{dims},
+        AVG(n_admin_season_school_gl_bl_wb) AS value
+      FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
+      WHERE assessment_type = 'Benchmark' AND model_type = 'BM'
+        AND expected_test IS NOT NULL AND admin_goal_season IS NOT NULL
+        AND {where}
+      GROUP BY school, expected_test, grade_level{dims}
+    keys:
+      - school
+      - expected_test
+      - grade_level
+    decimals: 0
+    percent: false
+    export_names:
+      school: "School  "
+      expected_test: Admin Window
+      grade_level: "Grade Level "
+      value: N Admin Season School GL BL WB
+    export_aliases:
+      grade_level:
+        K: "0"
+    filters:
+      - caption: Academic Year
+        column: academic_year
+        member: student_assessment_scores_view.academic_year
+        values:
+          - "2026"
+      - caption: Region
+        column: region
+        member: student_assessment_scores_view.region_name
+        values:
+          - Camden
+      - caption: "School  "
+        column: school
+        member: student_assessment_scores_view.abbreviation
+      - caption: Assessment Type
+        column: assessment_type
+        member: null
+      - caption: Model Type
+        column: model_type
+        member: null
+      - caption: Benchmark Season
+        column: null
+        member: null
+    formulas:
+      - number: N Admin Season School GL BL WB
+        dashboard:
+          The school's students Below or Well Below Benchmark in this grade and
+          window, as counted for the Benchmark goals sheet
+          (rpt_gsheets__dibels_bm_goals_calculations, read back through
+          stg_google_sheets__dibels_bm_goals).
+        cube:
+          count_students on DIBELS Benchmark overall rows at Below Benchmark or
+          Well Below Benchmark, per abbreviation, administration_period and
+          grade_level.
+        confirmed_on: draft
+        workbook_published: "2026-12-18T10:13:16+00:00"
+        member_fingerprints:
+          student_assessment_scores_view.count_students: ""
+    parameters:
+      Admin Benchmark Tracker Selector Parameter: School
+    worksheet:
+      Region Overview BM - Admin Benchmark Student Mobility Report - School
+
   - name: "Region Overview BM - Title"
     skip: Title, video and text sheets show no number
   - name: "Region Overview PM - Title"
