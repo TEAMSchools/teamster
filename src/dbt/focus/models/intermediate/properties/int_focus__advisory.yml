@@ -1,0 +1,50 @@
+models:
+  - name: int_focus__advisory
+    description: >-
+      One homeroom assignment per student per school year and school, conformed
+      to the PowerSchool advisory column names. Focus identifies the homeroom by
+      course title because its homeroom flag is unpopulated. When a student has
+      more than one homeroom course period at a school in a year, the highest
+      course period id wins. Coverage follows what Focus schedules — homeroom
+      course periods exist mostly for elementary students, and
+      int_focus__schedule holds only the years Focus schedules. Internal-only —
+      a rpt_ view must sit between this model and any external consumer.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns:
+              - student_number
+              - academic_year
+              - schoolid
+          config:
+            severity: error
+    columns:
+      - name: student_number
+        description: >-
+          Focus student id (10-digit, FLDOE-district-prefixed) — the student in
+          the homeroom.
+        config:
+          meta:
+            contains_pii: true
+      - name: academic_year
+        description: Academic year of the homeroom enrollment.
+      - name: schoolid
+        description: Focus school id where the homeroom is scheduled.
+      - name: advisory_section_number
+        description:
+          Short name of the homeroom course period, the Focus analogue of the
+          PowerSchool section number.
+      - name: advisory_name
+        description:
+          Display name for the homeroom — the course period short name, falling
+          back to the teacher name when the short name is absent.
+        config:
+          meta:
+            contains_pii: true
+      - name: advisor_lastfirst
+        description:
+          Homeroom teacher name in last-comma-first form. Null when the course
+          period carries no teacher.
+        config:
+          meta:
+            contains_pii: true
