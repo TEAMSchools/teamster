@@ -9,6 +9,8 @@ with
             sch.schoolid,
             sch.course_period_id,
             sch.course_period_short_name,
+            sch.is_dropped,
+            sch.effective_end_date,
 
             usr.last_name || ', ' || usr.first_name as advisor_lastfirst,
         from {{ ref("int_focus__schedule") }} as sch
@@ -21,7 +23,7 @@ with
             dbt_utils.deduplicate(
                 relation="homeroom_enrollments",
                 partition_by="student_id, academic_year, schoolid",
-                order_by="course_period_id desc",
+                order_by="is_dropped asc, effective_end_date desc, course_period_id desc",
             )
         }}
     )
