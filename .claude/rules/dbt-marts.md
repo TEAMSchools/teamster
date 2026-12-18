@@ -88,11 +88,13 @@ whether its grain already exists, its name, its keys, then its columns.
   score KTAF holds every student in a grade to) is a row in 1 goals dimension
   (`dim_assessment_goals`) at the grain the goal is set at. An event row carries
   a key to it only when the fact-or-dimension test holds: each event falls under
-  at most 1 goals row. A goal level above that grain (a region's goal) is a
-  column holding the same value on every row it covers; consumers aggregate it
-  with `max`, or with a nested aggregate where it must be summed. Rollups of
-  verdicts (a share met, expected students with no event) are Cube measures over
-  the expectation bridge.
+  at most 1 goals row. A goal level above that grain (a region's version of the
+  same goal) is a column holding the same value on every row it covers; a
+  different goal (a share goal beside a per-student threshold) is its own goals
+  row at its own grain. Consumers aggregate a level column with `max`, or with a
+  nested aggregate where it must be summed. Rollups of verdicts (a share met,
+  expected students with no event) are Cube measures over the expectation
+  bridge.
 - Goal or decode. A threshold the vendor's own data or documentation names (a
   placement level such as i-Ready's "Early On Grade Level", a cut in its score
   guide) is a decode of the score. Any other threshold every student in a group

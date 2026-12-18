@@ -79,8 +79,11 @@ the missing mart in the PR.
 
 A build model keeps a grain and assembles columns (joins, decodes, cleanup); its
 name has no suffix. A reshape model changes the grain; its name ends in
-`_pivot`, `_unpivot`, `_rollup`, `_scaffold`, or `_union`. A crosswalk is a
-build model whose entity is a mapping. Existing names stay.
+`_pivot`, `_unpivot`, `_rollup`, `_scaffold`, or `_union`. A model that makes
+more rows takes `_unpivot` when the new rows come from the source's columns, and
+`_scaffold` when they come from a cross join with another list (subjects,
+weeks). A crosswalk is a build model whose entity is a mapping. Existing names
+stay.
 
 - Why: the name tells a reader what happens to the grain before they open the
   file.
@@ -240,10 +243,12 @@ deletes, a vendor's test records) is source cleanup, not that rule. Any other
 filter, decode, or reshape that reads 1 source system's columns only goes in
 that source's `stg_` or source `int_`; picking an export's own row type
 (i-Ready's `date_range = 'Weekly'`) is one. A domain `int_` joins sources,
-resolves identity, and conforms values to a shared set; mapping 1 source's
-values onto a set other sources also map to (i-Ready's `Reading` to discipline
-`ELA`) is conforming and may stay there. Turning a source's own code into its
-meaning (a placement label into its level) is a decode and goes upstream.
+resolves identity, and conforms values to a shared set. Tell a decode from
+conforming by whose mapping it is. When the source's own codebook says what a
+code means (Focus `KG` is grade 0, a race code's federal category, a placement
+label's level), it is a decode and goes upstream. When KTAF chooses how sources
+line up (i-Ready's `Reading` to KTAF's discipline `ELA`), it is conforming and
+may stay in the domain `int_`.
 
 - Why: logic about 1 source belongs where every reader of that source gets it;
   inside a domain `int_` it is hidden from the next model that reads the source.
