@@ -54,6 +54,17 @@ with
             homeless_code,
             is_homeless,
 
+            tutoring_enter_date,
+            tutoring_exit_date,
+            counseling_services_enter_date,
+            counseling_services_exit_date,
+            student_athlete_enter_date,
+            student_athlete_exit_date,
+            home_instruction_enter_date,
+            home_instruction_exit_date,
+            home_instruction_sp_comment,
+            is_hs_honors_enrolled,
+
             regexp_extract(_dbt_source_relation, r'(kipp\w+)_') as _dbt_source_project,
 
             /* Focus only */
@@ -77,6 +88,18 @@ with
             stu.lep_status,
             stu.homeless_code,
             stu.is_homeless,
+            /* PowerSchool only */
+            cast(null as date) as tutoring_enter_date,
+            cast(null as date) as tutoring_exit_date,
+            cast(null as date) as counseling_services_enter_date,
+            cast(null as date) as counseling_services_exit_date,
+            cast(null as date) as student_athlete_enter_date,
+            cast(null as date) as student_athlete_exit_date,
+            cast(null as date) as home_instruction_enter_date,
+            cast(null as date) as home_instruction_exit_date,
+            cast(null as string) as home_instruction_sp_comment,
+            cast(null as bool) as is_hs_honors_enrolled,
+
             enr._dbt_source_project,
 
             /* Focus only */
@@ -88,126 +111,6 @@ with
             focus_students as stu
             on enr.network_student_number = stu.student_number
             and enr._dbt_source_project = stu._dbt_source_project
-    ),
-
-    program_enrollments as (
-        select
-            studentid,
-            academic_year,
-            _dbt_source_project,
-            specprog_name,
-            enter_date,
-            exit_date,
-            sp_comment,
-            rn_student_program_year_desc,
-
-            -- exit before entry is a blank exit date (stored as 1900-01-01) or a
-            -- typo; treat it as still open
-            if(exit_date < enter_date, null, exit_date) as exit_date_or_open,
-
-            least(
-                current_date('{{ var("local_timezone") }}'),
-                date(academic_year + 1, 6, 30)
-            ) as as_of_date,
-        from {{ ref("int_students__program_enrollments") }}
-        where
-            specprog_name in (
-                'Tutoring',
-                'Counseling Services',
-                'Student Athlete',
-                'Home Instruction',
-                'High School Honors Program'
-            )
-    ),
-
-    -- 1 row per student-year: each program's latest enrollment of the year, so
-    -- the extract reads the program view once instead of once per program
-    programs as (
-        select
-            studentid,
-            academic_year,
-            _dbt_source_project,
-
-            max(
-                if(
-                    specprog_name = 'Tutoring' and rn_student_program_year_desc = 1,
-                    enter_date,
-                    null
-                )
-            ) as tutoring_enter_date,
-            max(
-                if(
-                    specprog_name = 'Tutoring' and rn_student_program_year_desc = 1,
-                    exit_date,
-                    null
-                )
-            ) as tutoring_exit_date,
-            max(
-                if(
-                    specprog_name = 'Counseling Services'
-                    and rn_student_program_year_desc = 1,
-                    enter_date,
-                    null
-                )
-            ) as counseling_services_enter_date,
-            max(
-                if(
-                    specprog_name = 'Counseling Services'
-                    and rn_student_program_year_desc = 1,
-                    exit_date,
-                    null
-                )
-            ) as counseling_services_exit_date,
-            max(
-                if(
-                    specprog_name = 'Student Athlete'
-                    and rn_student_program_year_desc = 1,
-                    enter_date,
-                    null
-                )
-            ) as student_athlete_enter_date,
-            max(
-                if(
-                    specprog_name = 'Student Athlete'
-                    and rn_student_program_year_desc = 1,
-                    exit_date,
-                    null
-                )
-            ) as student_athlete_exit_date,
-            max(
-                if(
-                    specprog_name = 'Home Instruction'
-                    and rn_student_program_year_desc = 1,
-                    enter_date,
-                    null
-                )
-            ) as home_instruction_enter_date,
-            max(
-                if(
-                    specprog_name = 'Home Instruction'
-                    and rn_student_program_year_desc = 1,
-                    exit_date,
-                    null
-                )
-            ) as home_instruction_exit_date,
-            max(
-                if(
-                    specprog_name = 'Home Instruction'
-                    and rn_student_program_year_desc = 1,
-                    sp_comment,
-                    null
-                )
-            ) as home_instruction_sp_comment,
-
-            -- enrolled in the honors program as of today, or as of June 30 for
-            -- a past year
-            logical_or(
-                specprog_name = 'High School Honors Program'
-                and enter_date <= as_of_date
-                and (exit_date_or_open is null or exit_date_or_open >= as_of_date)
-            ) as is_hs_honors_enrolled,
-        from program_enrollments
-        group by studentid, academic_year, _dbt_source_project
     ),
 
     stints as (
@@ -241,14 +144,14 @@ with
 
             syr.school_last_in_session_date,
 
-            pgm.counseling_services_enter_date,
-            pgm.counseling_services_exit_date,
-            pgm.student_athlete_enter_date,
-            pgm.student_athlete_exit_date,
-            pgm.home_instruction_enter_date,
-            pgm.home_instruction_exit_date,
-            pgm.home_instruction_sp_comment,
-            pgm.is_hs_honors_enrolled,
+            sa.counseling_services_enter_date,
+            sa.counseling_services_exit_date,
+            sa.student_athlete_enter_date,
+            sa.student_athlete_exit_date,
+            sa.home_instruction_enter_date,
+            sa.home_instruction_exit_date,
+            sa.home_instruction_sp_comment,
+            sa.is_hs_honors_enrolled,
 
             -- the address state: Focus's for Miami, the student spine's elsewhere
             if(es.region = 'Miami', sa.state, ss.state) as address_state,
@@ -287,7 +190,7 @@ with
                 )
             }} as has_enrolled_day,
 
-            {{ is_tutoring("pgm.tutoring_enter_date", "pgm.tutoring_exit_date") }}
+            {{ is_tutoring("sa.tutoring_enter_date", "sa.tutoring_exit_date") }}
             as is_tutoring,
         from {{ ref("int_students__enrollment_stints") }} as es
         left join
@@ -311,11 +214,6 @@ with
             on es.schoolid = syr.schoolid
             and es._dbt_source_project = syr._dbt_source_project
             and es.academic_year = syr.academic_year
-        left join
-            programs as pgm
-            on es.studentid = pgm.studentid
-            and es.academic_year = pgm.academic_year
-            and es._dbt_source_project = pgm._dbt_source_project
     ),
 
     student_enrollments as (
