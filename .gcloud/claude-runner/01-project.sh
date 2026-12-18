@@ -1,6 +1,6 @@
 #!/bin/bash
 # Run by Charlie. IT reviews: the new project's folder and billing link, and
-# the 4 APIs enabled.
+# the APIs enabled below (admin.googleapis.com reaches Workspace directory data).
 # --billing-project avoids the shared-default-project 429 (gcloud-project-ops).
 
 set -euo pipefail
@@ -23,5 +23,6 @@ gcloud services enable \
 	artifactregistry.googleapis.com \
 	cloudbuild.googleapis.com \
 	iamcredentials.googleapis.com \
+	admin.googleapis.com \
 	--project="${pilot_project}" \
 	--billing-project="${quota_project}"
