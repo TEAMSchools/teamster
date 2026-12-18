@@ -109,13 +109,18 @@ spec:
                 secretKeyRef:
                   name: claude-runner-powerschool-oracle
                   key: database
-          # first guesses: size in Part B from a real session. 10Gi is the
-          # Autopilot maximum for ephemeral storage; Warden rejects more.
+          # first guesses: size in Part B from a real session. CPU and memory
+          # burst to the limits only where the cluster runs efficiency-daemon
+          # and the node has room. 10Gi is the Autopilot maximum for ephemeral
+          # storage, which cannot burst; Warden rejects more.
           resources:
             requests:
+              cpu: "1"
+              memory: 4Gi
+              ephemeral-storage: 10Gi
+            limits:
               cpu: "2"
               memory: 8Gi
-              ephemeral-storage: 10Gi
           securityContext:
             allowPrivilegeEscalation: false
             capabilities:
