@@ -1,11 +1,9 @@
-import importlib.util
 import json
 import os
 import shutil
 import signal
 import socket
 import subprocess
-import sys
 import threading
 import time
 from pathlib import Path
@@ -133,23 +131,6 @@ def test_a_file_the_server_may_read_moves_the_fingerprint(repo, path):
     before = local_main.main_source(repo)
     _pushed(repo, path, "changed")
     assert local_main.main_source(repo).tree != before.tree
-
-
-def test_the_fingerprint_is_the_asana_syncs(repo, monkeypatch):
-    script = Path(__file__).resolve().parents[3] / "scripts" / "asana_sync.py"
-    spec = importlib.util.spec_from_file_location("asana_sync_fingerprint", script)
-    assert spec is not None and spec.loader is not None
-    asana = importlib.util.module_from_spec(spec)
-    sys.modules["asana_sync_fingerprint"] = asana
-    spec.loader.exec_module(asana)
-    assert asana.UNSERVED_DIRS == local_main.UNSERVED_DIRS
-    assert asana.UNSERVED_NAMES == local_main.UNSERVED_NAMES
-    assert asana.MODEL_DIR == local_main.MODEL_DIR
-    _pushed(repo, "src/cube/validation/v.yml", "not served")
-    _pushed(repo, "src/cube/mcp/README.md", "not served")
-    _pushed(repo, "src/cube/model/x.test.js", "served")
-    monkeypatch.setattr(asana, "REPO", str(repo))
-    assert asana.main_cube_tree() == local_main.main_source(repo).tree
 
 
 def test_main_source_refuses_when_fetch_fails(repo):

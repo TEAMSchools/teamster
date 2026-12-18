@@ -360,10 +360,9 @@ is the `scripts/cube_validation` of that branch's checkout.
    would call everything current and rewrite verdicts from the pre-merge run.
    The run reads the production marts through `main`'s model; read the
    `Cube Cloud` line at the end, which says whether Cube Cloud serves that
-   model, before writing the production result into the PR description. Commit
-   the updated `src/cube/validation/verdicts/<key>.json` on the dashboard's
-   validation branch and update the PR description. That run writes verdicts for
-   the piece's members right away; _Finish_ still validates whole sheets.
+   model, before writing the production result into the PR description, and
+   update the PR description. The Asana `validated` tag comes only from
+   cube-match's result file, written when _Finish_ validates whole sheets.
 
 ## Sweep
 
@@ -476,24 +475,22 @@ validation; take it to the analyst first.
 
 ## Close-out
 
-1. Run `members` through the runner against production Cube, never a local one:
-   it refreshes `~/.cache/cube-validation/members.json` from production
-   `/v1/meta`.
+1. Run cube-match's `members` (the `cube-match` skill's runner) against
+   production Cube: it writes the member list, with the Cube host it came from,
+   to the file `--out` names.
 2. Ask the analyst to preview
-   `uv run --with requests python scripts/asana_sync.py --only <dashboard gid> --members ~/.cache/cube-validation/members.json`,
+   `uv run --with requests python scripts/asana_sync.py --only <dashboard gid> --members <that file>`,
    show them its report, then run it again with `--apply`. It ticks a row done
    when every member its notes name is on a view in that list, and unticks a
    done row that is not. It stops on a `members.json` that `members` wrote
    against any other Cube, or before it recorded the host: rerun step 1. Never
    tick a row through the Asana MCP: the tick rule lives only in
    `asana_sync.py`. After the validation's `sort`, or after its recorded
-   answers, run this step again once the validation work has merged to `main`:
-   the sync reads the committed verdicts from `origin/main` and tags each row
-   `validated` or removes the tag (`docs/guides/cube-validation.md`, section
-   "The steps", says how verdicts are written). A PR's verdicts come from
-   _Build_ step 8's production `validate` after it merges, never from the local
-   check before it. A shared row stays untagged while any of its dashboards'
-   comparisons on it fail (`want_validated` in `scripts/asana_sync.py`).
+   answers, run this step again once cube-match's result file has merged to
+   `main`: the sync reads `src/cube/match/results/*.json` from `origin/main` and
+   tags each row `validated` or removes the tag. A shared row stays untagged
+   while any of its dashboards' results is not validated (`want_validated` in
+   `scripts/asana_sync.py`).
 3. The dashboard is recreated when every Cube-bound row (every row neither
    deferred nor staying in Tableau) is ticked done and `validated`: report it
    then. Relay the report's "Not live yet under a PR task" section, each row

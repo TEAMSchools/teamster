@@ -1512,33 +1512,3 @@ def test_write_carries_the_saved_sheet_check(tmp_path):
 
     written = json.loads(_verdicts_file(tmp_path).read_text())
     assert written["sheets"] == {"checked": NOW, "not_covered": ["Only"]}
-
-
-def test_the_asana_sync_reads_what_build_writes():
-    cfg = dataclasses.replace(
-        _cfg(
-            _comparison("a", measure="m", dims=("d",)),
-            _comparison("b", measure="n", dims=("d",)),
-        ),
-        asana_dashboard=GID,
-    )
-    run = _run(Applied(open=[_group("b")]))
-    written = verdicts.build(cfg, run, {"items": [_item(_group("b"))]})
-    name = f"src/cube/validation/verdicts/{written['key']}.json"
-    sync = _asana_sync()
-
-    by_dash, unlinked, malformed, stale, named, uncovered = sync.read_verdicts(
-        [(name, verdicts.dumps(written))]
-    )
-
-    assert (unlinked, malformed, stale, named) == ([], [], [], [("v", GID)])
-    # `d` passes through `a`; `b`'s failure lands on its measure only.
-    assert sync.want_validated({"v.m", "d"}, [GID], by_dash) == (True, [])
-    assert sync.want_validated({"v.n"}, [GID], by_dash) == (False, [(GID, ["v.n"])])
-
-    # Compared since the sort: every member fails.
-    by_dash, _, _, stale, _, _ = sync.read_verdicts(
-        [(name, verdicts.dumps({**written, "stale": True}))]
-    )
-    assert stale == ["v"]
-    assert sync.want_validated({"v.m"}, [GID], by_dash) == (False, [(GID, ["v.m"])])
