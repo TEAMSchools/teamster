@@ -32,7 +32,7 @@ EXPECTED_ARGS = [
     "--min-idle",
     "0",
     "--expected-spawn-seconds",
-    "600",
+    "180",
 ]
 ALLOWED_PLACEHOLDERS = {
     "REPLACE_ME_ORCHESTRATOR_IMAGE",

@@ -165,6 +165,88 @@ models:
         config:
           meta:
             contains_pii: true
+      - name: tutoring_enter_date
+        data_type: date
+        description: >-
+          Entry date of the student's latest Tutoring program enrollment in this
+          academic year.
+        config:
+          meta:
+            contains_pii: true
+      - name: tutoring_exit_date
+        data_type: date
+        description: >-
+          Exit date of the student's latest Tutoring program enrollment in this
+          academic year.
+        config:
+          meta:
+            contains_pii: true
+      - name: counseling_services_enter_date
+        data_type: date
+        description: >-
+          Entry date of the student's latest Counseling Services program
+          enrollment in this academic year.
+        config:
+          meta:
+            contains_pii: true
+      - name: counseling_services_exit_date
+        data_type: date
+        description: >-
+          Exit date of the student's latest Counseling Services program
+          enrollment in this academic year.
+        config:
+          meta:
+            contains_pii: true
+      - name: student_athlete_enter_date
+        data_type: date
+        description: >-
+          Entry date of the student's latest Student Athlete program enrollment
+          in this academic year.
+        config:
+          meta:
+            contains_pii: true
+      - name: student_athlete_exit_date
+        data_type: date
+        description: >-
+          Exit date of the student's latest Student Athlete program enrollment
+          in this academic year.
+        config:
+          meta:
+            contains_pii: true
+      - name: home_instruction_enter_date
+        data_type: date
+        description: >-
+          Entry date of the student's latest Home Instruction program enrollment
+          in this academic year.
+        config:
+          meta:
+            contains_pii: true
+      - name: home_instruction_exit_date
+        data_type: date
+        description: >-
+          Exit date of the student's latest Home Instruction program enrollment
+          in this academic year.
+        config:
+          meta:
+            contains_pii: true
+      - name: home_instruction_sp_comment
+        data_type: string
+        description: >-
+          Free-text comment on the student's latest Home Instruction program
+          enrollment in this academic year.
+        config:
+          meta:
+            contains_pii: true
+      - name: is_hs_honors_enrolled
+        data_type: boolean
+        description: >-
+          Whether the student is enrolled in the High School Honors Program as
+          of today, or as of June 30 for a past academic year. An exit date
+          before the entry date counts as no exit. Refreshes when the table
+          rebuilds, so it reads the build date, not the query date.
+        config:
+          meta:
+            contains_pii: true
       - name: districtcoderesident_stint
         data_type: string
         description: >-

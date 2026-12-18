@@ -1,8 +1,4 @@
 {
-  "env": {
-    "CLAUDE_CODE_ENABLE_TODO_TOOLS": "1",
-    "MCP_TIMEOUT": "90000"
-  },
   "permissions": {
     "allow": [
       "Bash(cat)",
