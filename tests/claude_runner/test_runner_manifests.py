@@ -325,8 +325,11 @@ def test_pod_lockdown(all_docs):
 def test_runner_requests_cpu_memory_and_ephemeral_storage(all_docs):
     # Autopilot sets limits equal to requests, and its defaults (1 GiB of
     # ephemeral storage) are too small for a venv sync and dbt.
+    # GKE Warden rejects a pod asking for more than 10Gi of ephemeral storage.
     requests = container(all_docs)["resources"]["requests"]
     assert {"cpu", "memory", "ephemeral-storage"} <= set(requests)
+    size = requests["ephemeral-storage"]
+    assert size.endswith("Gi") and int(size[:-2]) <= 10
 
 
 def test_service_account_uses_workload_identity(all_docs):
