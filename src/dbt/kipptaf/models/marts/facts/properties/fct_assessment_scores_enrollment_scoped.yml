@@ -47,11 +47,16 @@ models:
           # so it is never fresher either; a view bought no freshness Cube
           # consumed.
           #
-          # The 5:30 tick follows the 4:45 build of
+          # The second hour follows the daily build of
           # int_assessments__dibels_pm_expected and
           # int_assessments__benchmark_expected_tests; without it Cube carries
-          # the day before's DIBELS expectations until 10:30, behind the
-          # Literacy Dashboard. Every model on this tick shares it.
+          # the day before's DIBELS expectations until the next tick, behind
+          # the Literacy Dashboard. Every model on this tick shares it.
+          # ponytail: fixed offset, not a dependency gate.
+          # bridge_assessment_expectations_enrollment_scoped reads those 2
+          # tables through the int_assessments__expected_tests_union view, so
+          # ~any_deps_in_progress can't hold it. If their build runs past this
+          # tick, gate on their newly_updated.
           # Refs #4821
           automation_condition:
             cron_schedule: 30 0,5,10,13,15,17 * * *
