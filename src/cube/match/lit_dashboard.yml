@@ -2862,6 +2862,632 @@ sheets:
           operator: set
     student_member: student_assessment_scores_view.lea_student_identifier
 
+  - name: LP - Average Scores (Grade)
+    worksheet: LP - Average Scores
+    measure: avg_scale_score
+    cube_query:
+      measures:
+        - student_assessment_scores_view.avg_scale_score
+      dimensions:
+        - student_assessment_scores_view.academic_year
+        - student_assessment_scores_view.state
+        - student_assessment_scores_view.administration_period
+        - student_assessment_scores_view.grade_level
+        - student_assessment_scores_view.response_type_code
+      filters:
+        - member: student_assessment_scores_view.assessment_type
+          operator: equals
+          values:
+            - dibels
+        - member: student_assessment_scores_view.test_type
+          operator: equals
+          values:
+            - Benchmark
+        - member: student_assessment_scores_view.response_type
+          operator: equals
+          values:
+            - standard
+        - member: student_assessment_scores_view.grade_level
+          operator: in
+          values:
+            - "0"
+            - "1"
+            - "2"
+    sql: |-
+      SELECT academic_year, state, expected_test, grade_level, expected_measure_standard{dims},
+        AVG(measure_standard_score) AS value
+      FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
+      WHERE model_type = 'BM' AND grade_level IN (0, 1, 2) AND region IS NOT NULL
+        AND expected_measure_standard != 'Composite' AND {where}
+      GROUP BY academic_year, state, expected_test, grade_level, expected_measure_standard{dims}
+    keys:
+      - academic_year
+      - state
+      - expected_test
+      - grade_level
+      - expected_measure_standard
+    decimals: 0
+    percent: false
+    export_names:
+      academic_year: Academic Year
+      state: State
+      expected_test: Expected Test
+      grade_level: Expected Grade Level
+      expected_measure_standard: Expected Measure Standard
+      value: Measure Values
+    export_aliases:
+      academic_year:
+        2020-2021: "2020"
+        2021-2022: "2021"
+        2022-2023: "2022"
+        2023-2024: "2023"
+        2024-2025: "2024"
+        2025-2026: "2025"
+        2026-2027: "2026"
+        2027-2028: "2027"
+        2028-2029: "2028"
+        2029-2030: "2029"
+      grade_level:
+        K: "0"
+    export_rows:
+      Measure Names: Avg Scores by Standard - Grade
+    filters:
+      - caption: Region
+        column: region
+        member: student_assessment_scores_view.region_name
+        values:
+          - null
+        exclude: true
+      - caption: School
+        column: school
+        member: student_assessment_scores_view.abbreviation
+      - caption: Expected Grade Level
+        column: grade_level
+        member: student_assessment_scores_view.grade_level
+      - caption: Expected Test
+        column: expected_test
+        member: student_assessment_scores_view.administration_period
+      - caption: Expected Measure Standard
+        column: expected_measure_standard
+        member: student_assessment_scores_view.response_type_code
+        values:
+          - Composite
+        exclude: true
+      - caption: Is SIPPS
+        column: is_sipps
+        member: student_assessment_scores_view.is_sipps
+      - caption: Grade Level (group)
+        column: null
+        member: null
+      - caption: Expected Round
+        column: null
+        member: null
+      - caption: Model Type
+        column: model_type
+        member: null
+      - caption: Measure Names
+        column: null
+        member: null
+    formulas:
+      - number: Avg Scores by Standard - Grade
+        dashboard:
+          Average DIBELS Benchmark measure score for the state (all of a state's
+          schools together), per academic year, window, grade and measure (a
+          FIXED average over the expected-test rows), grades K-2, Composite left
+          out.
+        cube:
+          avg_scale_score on DIBELS Benchmark standard rows (scale_score is the
+          measure score), per academic_year, state, administration_period,
+          grade_level and response_type_code.
+        confirmed_on: draft
+        workbook_published: "2026-12-18T10:13:16+00:00"
+        member_fingerprints:
+          student_assessment_scores_view.avg_scale_score: ""
+    rows_sql: |-
+      SELECT academic_year, state, expected_test, grade_level, expected_measure_standard, schedule_student_number{dims}
+      FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
+      WHERE model_type = 'BM' AND grade_level IN (0, 1, 2) AND region IS NOT NULL
+        AND expected_measure_standard != 'Composite' AND {where} AND measure_standard_score IS NOT NULL
+    student_column: schedule_student_number
+    cube_rows_query:
+      dimensions:
+        - student_assessment_scores_view.academic_year
+        - student_assessment_scores_view.state
+        - student_assessment_scores_view.administration_period
+        - student_assessment_scores_view.grade_level
+        - student_assessment_scores_view.response_type_code
+        - student_assessment_scores_view.lea_student_identifier
+      filters:
+        - member: student_assessment_scores_view.assessment_type
+          operator: equals
+          values:
+            - dibels
+        - member: student_assessment_scores_view.test_type
+          operator: equals
+          values:
+            - Benchmark
+        - member: student_assessment_scores_view.response_type
+          operator: equals
+          values:
+            - standard
+        - member: student_assessment_scores_view.grade_level
+          operator: in
+          values:
+            - "0"
+            - "1"
+            - "2"
+    student_member: student_assessment_scores_view.lea_student_identifier
+
+  - name: LP - Average Scores (Region-Level)
+    worksheet: LP - Average Scores
+    measure: avg_scale_score
+    cube_query:
+      measures:
+        - student_assessment_scores_view.avg_scale_score
+      dimensions:
+        - student_assessment_scores_view.academic_year
+        - student_assessment_scores_view.region_name
+        - student_assessment_scores_view.administration_period
+        - student_assessment_scores_view.grade_level
+        - student_assessment_scores_view.response_type_code
+      filters:
+        - member: student_assessment_scores_view.assessment_type
+          operator: equals
+          values:
+            - dibels
+        - member: student_assessment_scores_view.test_type
+          operator: equals
+          values:
+            - Benchmark
+        - member: student_assessment_scores_view.response_type
+          operator: equals
+          values:
+            - standard
+        - member: student_assessment_scores_view.grade_level
+          operator: in
+          values:
+            - "0"
+            - "1"
+            - "2"
+    sql: |-
+      SELECT academic_year, region, expected_test, grade_level, expected_measure_standard{dims},
+        AVG(measure_standard_score) AS value
+      FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
+      WHERE model_type = 'BM' AND grade_level IN (0, 1, 2) AND region IS NOT NULL
+        AND expected_measure_standard != 'Composite' AND {where}
+      GROUP BY academic_year, region, expected_test, grade_level, expected_measure_standard{dims}
+    keys:
+      - academic_year
+      - region
+      - expected_test
+      - grade_level
+      - expected_measure_standard
+    decimals: 0
+    percent: false
+    export_names:
+      academic_year: Academic Year
+      region: Region
+      expected_test: Expected Test
+      grade_level: Expected Grade Level
+      expected_measure_standard: Expected Measure Standard
+      value: Measure Values
+    export_aliases:
+      academic_year:
+        2020-2021: "2020"
+        2021-2022: "2021"
+        2022-2023: "2022"
+        2023-2024: "2023"
+        2024-2025: "2024"
+        2025-2026: "2025"
+        2026-2027: "2026"
+        2027-2028: "2027"
+        2028-2029: "2028"
+        2029-2030: "2029"
+      grade_level:
+        K: "0"
+      region:
+        CAM: Camden
+        NEW: Newark
+        MIA: Miami
+        PAT: Paterson
+    export_rows:
+      Measure Names: Avg Scores by Standard - Region-Level
+    filters:
+      - caption: Region
+        column: region
+        member: student_assessment_scores_view.region_name
+        values:
+          - null
+        exclude: true
+      - caption: School
+        column: school
+        member: student_assessment_scores_view.abbreviation
+      - caption: Expected Grade Level
+        column: grade_level
+        member: student_assessment_scores_view.grade_level
+      - caption: Expected Test
+        column: expected_test
+        member: student_assessment_scores_view.administration_period
+      - caption: Expected Measure Standard
+        column: expected_measure_standard
+        member: student_assessment_scores_view.response_type_code
+        values:
+          - Composite
+        exclude: true
+      - caption: Is SIPPS
+        column: is_sipps
+        member: student_assessment_scores_view.is_sipps
+      - caption: Grade Level (group)
+        column: null
+        member: null
+      - caption: Expected Round
+        column: null
+        member: null
+      - caption: Model Type
+        column: model_type
+        member: null
+      - caption: Measure Names
+        column: null
+        member: null
+    formulas:
+      - number: Avg Scores by Standard - Region-Level
+        dashboard:
+          Average DIBELS Benchmark measure score for the region, per academic
+          year, window, grade and measure (a FIXED average over the
+          expected-test rows), grades K-2, Composite left out.
+        cube:
+          avg_scale_score on DIBELS Benchmark standard rows (scale_score is the
+          measure score), per academic_year, region_name, administration_period,
+          grade_level and response_type_code.
+        confirmed_on: draft
+        workbook_published: "2026-12-18T10:13:16+00:00"
+        member_fingerprints:
+          student_assessment_scores_view.avg_scale_score: ""
+    rows_sql: |-
+      SELECT academic_year, region, expected_test, grade_level, expected_measure_standard, schedule_student_number{dims}
+      FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
+      WHERE model_type = 'BM' AND grade_level IN (0, 1, 2) AND region IS NOT NULL
+        AND expected_measure_standard != 'Composite' AND {where} AND measure_standard_score IS NOT NULL
+    student_column: schedule_student_number
+    cube_rows_query:
+      dimensions:
+        - student_assessment_scores_view.academic_year
+        - student_assessment_scores_view.region_name
+        - student_assessment_scores_view.administration_period
+        - student_assessment_scores_view.grade_level
+        - student_assessment_scores_view.response_type_code
+        - student_assessment_scores_view.lea_student_identifier
+      filters:
+        - member: student_assessment_scores_view.assessment_type
+          operator: equals
+          values:
+            - dibels
+        - member: student_assessment_scores_view.test_type
+          operator: equals
+          values:
+            - Benchmark
+        - member: student_assessment_scores_view.response_type
+          operator: equals
+          values:
+            - standard
+        - member: student_assessment_scores_view.grade_level
+          operator: in
+          values:
+            - "0"
+            - "1"
+            - "2"
+    student_member: student_assessment_scores_view.lea_student_identifier
+
+  - name: LP - Average Scores (School-Level)
+    worksheet: LP - Average Scores
+    measure: avg_scale_score
+    cube_query:
+      measures:
+        - student_assessment_scores_view.avg_scale_score
+      dimensions:
+        - student_assessment_scores_view.academic_year
+        - student_assessment_scores_view.abbreviation
+        - student_assessment_scores_view.administration_period
+        - student_assessment_scores_view.grade_level
+        - student_assessment_scores_view.response_type_code
+      filters:
+        - member: student_assessment_scores_view.assessment_type
+          operator: equals
+          values:
+            - dibels
+        - member: student_assessment_scores_view.test_type
+          operator: equals
+          values:
+            - Benchmark
+        - member: student_assessment_scores_view.response_type
+          operator: equals
+          values:
+            - standard
+        - member: student_assessment_scores_view.grade_level
+          operator: in
+          values:
+            - "0"
+            - "1"
+            - "2"
+    sql: |-
+      SELECT academic_year, school, expected_test, grade_level, expected_measure_standard{dims},
+        AVG(measure_standard_score) AS value
+      FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
+      WHERE model_type = 'BM' AND grade_level IN (0, 1, 2) AND region IS NOT NULL
+        AND expected_measure_standard != 'Composite' AND {where}
+      GROUP BY academic_year, school, expected_test, grade_level, expected_measure_standard{dims}
+    keys:
+      - academic_year
+      - school
+      - expected_test
+      - grade_level
+      - expected_measure_standard
+    decimals: 0
+    percent: false
+    export_names:
+      academic_year: Academic Year
+      school: School
+      expected_test: Expected Test
+      grade_level: Expected Grade Level
+      expected_measure_standard: Expected Measure Standard
+      value: Measure Values
+    export_aliases:
+      academic_year:
+        2020-2021: "2020"
+        2021-2022: "2021"
+        2022-2023: "2022"
+        2023-2024: "2023"
+        2024-2025: "2024"
+        2025-2026: "2025"
+        2026-2027: "2026"
+        2027-2028: "2027"
+        2028-2029: "2028"
+        2029-2030: "2029"
+      grade_level:
+        K: "0"
+    export_rows:
+      Measure Names: Avg Scores by Standard - School-Level
+    filters:
+      - caption: Region
+        column: region
+        member: student_assessment_scores_view.region_name
+        values:
+          - null
+        exclude: true
+      - caption: School
+        column: school
+        member: student_assessment_scores_view.abbreviation
+      - caption: Expected Grade Level
+        column: grade_level
+        member: student_assessment_scores_view.grade_level
+      - caption: Expected Test
+        column: expected_test
+        member: student_assessment_scores_view.administration_period
+      - caption: Expected Measure Standard
+        column: expected_measure_standard
+        member: student_assessment_scores_view.response_type_code
+        values:
+          - Composite
+        exclude: true
+      - caption: Is SIPPS
+        column: is_sipps
+        member: student_assessment_scores_view.is_sipps
+      - caption: Grade Level (group)
+        column: null
+        member: null
+      - caption: Expected Round
+        column: null
+        member: null
+      - caption: Model Type
+        column: model_type
+        member: null
+      - caption: Measure Names
+        column: null
+        member: null
+    formulas:
+      - number: Avg Scores by Standard - School-Level
+        dashboard:
+          Average DIBELS Benchmark measure score for the school, per academic
+          year, window, grade and measure (a FIXED average over the
+          expected-test rows), grades K-2, Composite left out.
+        cube:
+          avg_scale_score on DIBELS Benchmark standard rows (scale_score is the
+          measure score), per academic_year, abbreviation,
+          administration_period, grade_level and response_type_code.
+        confirmed_on: draft
+        workbook_published: "2026-12-18T10:13:16+00:00"
+        member_fingerprints:
+          student_assessment_scores_view.avg_scale_score: ""
+    rows_sql: |-
+      SELECT academic_year, school, expected_test, grade_level, expected_measure_standard, schedule_student_number{dims}
+      FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
+      WHERE model_type = 'BM' AND grade_level IN (0, 1, 2) AND region IS NOT NULL
+        AND expected_measure_standard != 'Composite' AND {where} AND measure_standard_score IS NOT NULL
+    student_column: schedule_student_number
+    cube_rows_query:
+      dimensions:
+        - student_assessment_scores_view.academic_year
+        - student_assessment_scores_view.abbreviation
+        - student_assessment_scores_view.administration_period
+        - student_assessment_scores_view.grade_level
+        - student_assessment_scores_view.response_type_code
+        - student_assessment_scores_view.lea_student_identifier
+      filters:
+        - member: student_assessment_scores_view.assessment_type
+          operator: equals
+          values:
+            - dibels
+        - member: student_assessment_scores_view.test_type
+          operator: equals
+          values:
+            - Benchmark
+        - member: student_assessment_scores_view.response_type
+          operator: equals
+          values:
+            - standard
+        - member: student_assessment_scores_view.grade_level
+          operator: in
+          values:
+            - "0"
+            - "1"
+            - "2"
+    student_member: student_assessment_scores_view.lea_student_identifier
+
+  - name: LP - Average Scores (Classroom-Level)
+    worksheet: LP - Average Scores
+    measure: avg_scale_score
+    cube_query:
+      measures:
+        - student_assessment_scores_view.avg_scale_score
+      dimensions:
+        - student_assessment_scores_view.academic_year
+        - student_assessment_scores_view.homeroom_name
+        - student_assessment_scores_view.administration_period
+        - student_assessment_scores_view.grade_level
+        - student_assessment_scores_view.response_type_code
+      filters:
+        - member: student_assessment_scores_view.assessment_type
+          operator: equals
+          values:
+            - dibels
+        - member: student_assessment_scores_view.test_type
+          operator: equals
+          values:
+            - Benchmark
+        - member: student_assessment_scores_view.response_type
+          operator: equals
+          values:
+            - standard
+        - member: student_assessment_scores_view.grade_level
+          operator: in
+          values:
+            - "0"
+            - "1"
+            - "2"
+    sql: |-
+      SELECT academic_year, advisory, expected_test, grade_level, expected_measure_standard{dims},
+        AVG(measure_standard_score) AS value
+      FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
+      WHERE model_type = 'BM' AND grade_level IN (0, 1, 2) AND region IS NOT NULL
+        AND expected_measure_standard != 'Composite' AND {where}
+      GROUP BY academic_year, advisory, expected_test, grade_level, expected_measure_standard{dims}
+    keys:
+      - academic_year
+      - advisory
+      - expected_test
+      - grade_level
+      - expected_measure_standard
+    decimals: 0
+    percent: false
+    export_names:
+      academic_year: Academic Year
+      advisory: Advisory
+      expected_test: Expected Test
+      grade_level: Expected Grade Level
+      expected_measure_standard: Expected Measure Standard
+      value: Measure Values
+    export_aliases:
+      academic_year:
+        2020-2021: "2020"
+        2021-2022: "2021"
+        2022-2023: "2022"
+        2023-2024: "2023"
+        2024-2025: "2024"
+        2025-2026: "2025"
+        2026-2027: "2026"
+        2027-2028: "2027"
+        2028-2029: "2028"
+        2029-2030: "2029"
+      grade_level:
+        K: "0"
+    export_rows:
+      Measure Names: Avg Scores by Standard - Classroom-Level
+    filters:
+      - caption: Region
+        column: region
+        member: student_assessment_scores_view.region_name
+        values:
+          - null
+        exclude: true
+      - caption: School
+        column: school
+        member: student_assessment_scores_view.abbreviation
+      - caption: Expected Grade Level
+        column: grade_level
+        member: student_assessment_scores_view.grade_level
+      - caption: Expected Test
+        column: expected_test
+        member: student_assessment_scores_view.administration_period
+      - caption: Expected Measure Standard
+        column: expected_measure_standard
+        member: student_assessment_scores_view.response_type_code
+        values:
+          - Composite
+        exclude: true
+      - caption: Is SIPPS
+        column: is_sipps
+        member: student_assessment_scores_view.is_sipps
+      - caption: Grade Level (group)
+        column: null
+        member: null
+      - caption: Expected Round
+        column: null
+        member: null
+      - caption: Model Type
+        column: model_type
+        member: null
+      - caption: Measure Names
+        column: null
+        member: null
+    formulas:
+      - number: Avg Scores by Standard - Classroom-Level
+        dashboard:
+          Average DIBELS Benchmark measure score for the homeroom (advisory),
+          per academic year, window, grade and measure (a FIXED average over the
+          expected-test rows), grades K-2, Composite left out.
+        cube:
+          avg_scale_score on DIBELS Benchmark standard rows (scale_score is the
+          measure score), per academic_year, homeroom_name,
+          administration_period, grade_level and response_type_code.
+        confirmed_on: draft
+        workbook_published: "2026-12-18T10:13:16+00:00"
+        member_fingerprints:
+          student_assessment_scores_view.avg_scale_score: ""
+    rows_sql: |-
+      SELECT academic_year, advisory, expected_test, grade_level, expected_measure_standard, schedule_student_number{dims}
+      FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
+      WHERE model_type = 'BM' AND grade_level IN (0, 1, 2) AND region IS NOT NULL
+        AND expected_measure_standard != 'Composite' AND {where} AND measure_standard_score IS NOT NULL
+    student_column: schedule_student_number
+    cube_rows_query:
+      dimensions:
+        - student_assessment_scores_view.academic_year
+        - student_assessment_scores_view.homeroom_name
+        - student_assessment_scores_view.administration_period
+        - student_assessment_scores_view.grade_level
+        - student_assessment_scores_view.response_type_code
+        - student_assessment_scores_view.lea_student_identifier
+      filters:
+        - member: student_assessment_scores_view.assessment_type
+          operator: equals
+          values:
+            - dibels
+        - member: student_assessment_scores_view.test_type
+          operator: equals
+          values:
+            - Benchmark
+        - member: student_assessment_scores_view.response_type
+          operator: equals
+          values:
+            - standard
+        - member: student_assessment_scores_view.grade_level
+          operator: in
+          values:
+            - "0"
+            - "1"
+            - "2"
+    student_member: student_assessment_scores_view.lea_student_identifier
+
   - name: "Region Overview BM - Title"
     skip: Title, video and text sheets show no number
   - name: "Region Overview PM - Title"
@@ -2939,4 +3565,25 @@ sheets:
     skip:
       "Same calculations as the Region Aimline sheet; the Region sheet's School
       filter check covers every school"
-rules: []
+rules:
+  - id: growth-missing-assessment
+    text: >-
+      The dashboard puts a student with no Benchmark composite in the start or
+      end window in a Missing Assessment growth group; Cube's growth groups
+      cover only students with both scores, so it has no such group. Recorded on
+      purpose; the share's denominator differs the same way.
+    higher: dashboard
+    students: |-
+      SELECT DISTINCT CAST(schedule_student_number AS STRING) AS student
+      FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
+      WHERE model_type = 'BM' AND schedule_student_number IS NOT NULL
+      GROUP BY academic_year, schedule_student_number
+      HAVING COUNTIF(measure_standard = 'Composite' AND period = 'BOY') = 0
+        OR COUNTIF(measure_standard = 'Composite' AND period = 'MOY') = 0
+    expected: [8500, 11500]
+    kind: deliberate
+    task: null
+    sheets:
+      - Region Overview BM - Composite Performance Growth by School (BOY to MOY)
+      - School Overview BM - Composite Performance Growth by Teacher (BOY to
+        MOY)
