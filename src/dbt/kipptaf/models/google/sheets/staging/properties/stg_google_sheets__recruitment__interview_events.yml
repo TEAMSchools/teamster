@@ -1,0 +1,121 @@
+models:
+  - name: stg_google_sheets__recruitment__interview_events
+    description: >-
+      Recruiting meetings from recruiter calendars, 1 row per meeting. A Claude
+      skill run by the recruitment team writes the interview_events tab of the
+      recruitment_projections sheet every day; no one edits it by hand. Times
+      are Eastern wall-clock times with no time zone conversion.
+    columns:
+      - name: event_id
+        data_type: string
+        description:
+          Meeting id from the recruitment skill, built from the organizer's
+          email and the meeting's start time.
+        config:
+          meta:
+            contains_pii: true
+        data_tests:
+          - unique:
+              config:
+                severity: error
+      - name: start_time
+        data_type: datetime
+        description: Meeting start, Eastern time.
+        data_tests:
+          - not_null:
+              config:
+                severity: warn
+              description:
+                The recruitment skill wrote a start_time that does not match
+                YYYY-MM-DD H:MM, so the meeting falls out of every weekly count.
+                Fix the skill's output format.
+      - name: school
+        data_type: string
+        description: School short name; null when the skill could not match one.
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref("stg_google_sheets__recruitment__weekly_goals")
+                field: school
+              config:
+                severity: warn
+                where: counts_as_demo
+              description:
+                A demo's school short name does not match any school on the
+                weekly_goals tab, so the demo counts toward no goal. Fix the
+                school_aliases tab or the weekly_goals tab.
+      - name: source
+        data_type: string
+        description: Calendar system the meeting came from (outlook, calendly).
+      - name: event_type
+        data_type: string
+        description:
+          Demo, Interview, Performance Task, Final Interview, or Phone
+          Interview.
+      - name: end_time
+        data_type: datetime
+        description: Meeting end, Eastern time.
+      - name: region
+        data_type: string
+        description: Region of the matched school.
+      - name: school_match
+        data_type: string
+        description: How the skill matched the school (title, none).
+      - name: candidate_name
+        data_type: string
+        description: Applicant name.
+        config:
+          meta:
+            contains_pii: true
+      - name: role
+        data_type: string
+        description: Role or subject the applicant is interviewing for.
+      - name: organizer
+        data_type: string
+        description: Name of the staff member who owns the meeting.
+        config:
+          meta:
+            contains_pii: true
+      - name: subject
+        data_type: string
+        description: Calendar meeting title, which names the applicant.
+        config:
+          meta:
+            contains_pii: true
+      - name: is_canceled
+        data_type: boolean
+        description: Whether the meeting was canceled.
+      - name: canceled_at
+        data_type: datetime
+        description: When the meeting was canceled, Eastern time.
+      - name: created_at
+        data_type: datetime
+        description: When the meeting was created, Eastern time.
+      - name: last_modified_at
+        data_type: datetime
+        description: When the meeting was last changed, Eastern time.
+      - name: logged_at
+        data_type: datetime
+        description: When the skill wrote this row, Eastern time.
+      - name: candidate_key
+        data_type: string
+        description:
+          Applicant name and school, used by the skill to find duplicates.
+        config:
+          meta:
+            contains_pii: true
+      - name: counts_as_demo
+        data_type: boolean
+        description:
+          Whether the meeting counts as a completed demo. The skill already
+          excludes cancellations, phone interviews, duplicates, and future
+          meetings, so consumers apply no other filter.
+      - name: logged_by
+        data_type: string
+        description: Email of the staff member whose skill run wrote the row.
+        config:
+          meta:
+            contains_pii: true
+      - name: week_start
+        data_type: date
+        description: Monday on or before the meeting's start date.

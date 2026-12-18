@@ -641,6 +641,8 @@ exposures:
     depends_on:
       - ref("rpt_tableau__smartrecruiters")
       - ref("rpt_tableau__seat_tracker_snapshot")
+      - ref("rpt_tableau__recruitment_demo_goals")
+      - ref("rpt_tableau__recruitment_interview_events")
     config:
       meta:
         dagster:
