@@ -177,7 +177,8 @@ jobs:
 
             Population line: every filter that decides which rows the mart
             holds, for the domain owner ("Data model owner decisions" in
-            dbt-architecture.md).
+            dbt-architecture.md). Each one not yet confirmed blocks the merge,
+            so the verdict is "Ready to merge: No" until the owner confirms.
 
             Every ledger, int_, rpt_, and mart alike, also has these 3 lines.
 
