@@ -1857,6 +1857,166 @@ sheets:
           values: [Currently Enrolled]
     student_member: student_assessment_expectations_view.lea_student_identifier
 
+  - name:
+      Region Overview BM - Composite Performance Growth by School (BOY to MOY)
+    worksheet: Region Overview BM - Composite Performance Growth by School
+    measure: pct_students_by_growth_since_first_period
+    cube_query:
+      measures:
+        [
+          student_assessment_scores_view.pct_students_by_growth_since_first_period,
+        ]
+      dimensions:
+        - student_assessment_scores_view.region_name
+        - student_assessment_scores_view.abbreviation
+        - student_assessment_scores_view.proficiency_level_growth_since_first_period
+      filters:
+        - member: student_assessment_scores_view.assessment_type
+          operator: equals
+          values: [dibels]
+        - member: student_assessment_scores_view.response_type
+          operator: equals
+          values: [overall]
+        - member: student_assessment_scores_view.administration_period
+          operator: equals
+          values: [MOY]
+    sql: |-
+      WITH s AS (
+        SELECT region, school{dims}, schedule_student_number,
+          AVG(IF(period = 'MOY', measure_standard_level_int, NULL)) OVER (PARTITION BY academic_year, schedule_student_number)
+          - AVG(IF(period = 'BOY', measure_standard_level_int, NULL)) OVER (PARTITION BY academic_year, schedule_student_number) AS d
+        FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
+        WHERE model_type = 'BM' AND measure_standard = 'Composite' AND {where}
+      ),
+      c AS (
+        SELECT region, school{dims}, schedule_student_number,
+          CASE WHEN d IS NULL THEN 'Missing Assessment' WHEN d >= 2 THEN '2+ Level Growth'
+            WHEN d = 1 THEN '1 Level Growth' WHEN d = 0 THEN 'No Change' ELSE '1+ Negative Growth' END AS growth
+        FROM s
+      )
+      SELECT region, school, growth{dims},
+        COUNT(DISTINCT schedule_student_number) / ANY_VALUE(n) AS value
+      FROM (
+        SELECT *, COUNT(DISTINCT schedule_student_number) OVER (PARTITION BY region, school{dims}) AS n
+        FROM c
+      )
+      GROUP BY region, school, growth{dims}
+    keys: [region, school, growth]
+    decimals: 0
+    percent: true
+    export_names:
+      region: Region
+      school: School Name
+      growth: Composite Measure Level Growth at End vs Start Category
+      value: "% of Total Distinct count of Schedule Student Number"
+    export_aliases:
+      region: { CAM: Camden, NEW: Newark, MIA: Miami, PAT: Paterson }
+    parameters:
+      Select Start Window Parameter: BOY
+      Select End Window Parameter: MOY
+    filters:
+      - {
+          caption: Academic Year,
+          column: academic_year,
+          member: student_assessment_scores_view.academic_year,
+          values: ["2026"],
+        }
+      - {
+          caption: Region,
+          column: region,
+          member: student_assessment_scores_view.region_name,
+        }
+      - {
+          caption: School Name,
+          column: school,
+          member: student_assessment_scores_view.abbreviation,
+        }
+      - {
+          caption: "Grade Level ",
+          column: grade_level,
+          member: student_assessment_scores_view.grade_level,
+        }
+      - {
+          caption: "504",
+          column: is_504,
+          member: student_assessment_scores_view.is_504,
+        }
+      - {
+          caption: Is SIPPS,
+          column: is_sipps,
+          member: student_assessment_scores_view.is_sipps,
+        }
+      - {
+          caption: NJ Student Tier,
+          column: nj_student_tier,
+          member: student_assessment_scores_view.bucket,
+        }
+      - {
+          caption: Tutoring NJ,
+          column: tutoring_nj,
+          member: student_assessment_scores_view.is_tutoring,
+        }
+      - {
+          caption: HOS,
+          column: hos,
+          member: student_assessment_scores_view.staff_head_of_school_full_name,
+        }
+      - { caption: PM Student, column: null, member: null }
+      - { caption: LEP, column: lep_status, member: null }
+      - { caption: Measure Standard, column: measure_standard, member: null }
+      - { caption: Model Type, column: model_type, member: null }
+      - { caption: Enroll Status, column: enroll_status, member: null }
+      - { caption: GT, column: gifted_and_talented, member: null }
+      - { caption: Has IEP, column: iep_status, member: null }
+      - { caption: MTSS Enrollment, column: mtss_enrollment, member: null }
+      - { caption: School Level, column: school_level, member: null }
+      - { caption: SIPPS, column: null, member: null }
+    formulas:
+      - number: "% of Total Distinct count of Schedule Student Number"
+        dashboard: >-
+          Students per growth group (MOY minus BOY composite level), over every
+          scheduled student in the school, Missing Assessment included.
+        cube: >-
+          pct_students_by_growth_since_first_period: students per growth group
+          over students with both a BOY and a MOY composite.
+        confirmed_on: draft
+        workbook_published: "2026-12-17T10:13:53+00:00"
+        member_fingerprints:
+          student_assessment_scores_view.pct_students_by_growth_since_first_period: ""
+    rows_sql: |-
+      WITH s AS (
+        SELECT region, school{dims}, schedule_student_number,
+          AVG(IF(period = 'MOY', measure_standard_level_int, NULL)) OVER (PARTITION BY academic_year, schedule_student_number)
+          - AVG(IF(period = 'BOY', measure_standard_level_int, NULL)) OVER (PARTITION BY academic_year, schedule_student_number) AS d
+        FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
+        WHERE model_type = 'BM' AND measure_standard = 'Composite' AND {where}
+      ),
+      c AS (
+        SELECT region, school{dims}, schedule_student_number,
+          CASE WHEN d IS NULL THEN 'Missing Assessment' WHEN d >= 2 THEN '2+ Level Growth'
+            WHEN d = 1 THEN '1 Level Growth' WHEN d = 0 THEN 'No Change' ELSE '1+ Negative Growth' END AS growth
+        FROM s
+      )
+      SELECT region, school, schedule_student_number{dims}, growth AS value_1 FROM c
+    student_column: schedule_student_number
+    cube_rows_query:
+      dimensions:
+        - student_assessment_scores_view.region_name
+        - student_assessment_scores_view.abbreviation
+        - student_assessment_scores_view.lea_student_identifier
+        - student_assessment_scores_view.proficiency_level_growth_since_first_period
+      filters:
+        - member: student_assessment_scores_view.assessment_type
+          operator: equals
+          values: [dibels]
+        - member: student_assessment_scores_view.response_type
+          operator: equals
+          values: [overall]
+        - member: student_assessment_scores_view.administration_period
+          operator: equals
+          values: [MOY]
+    student_member: student_assessment_scores_view.lea_student_identifier
+
   - name: Region Overview BM - Admin Benchmark Student Mobility Report - Region
     measure: sum_region_students_needed
     # Assessment Type and Model Type keep Benchmark rows, and Benchmark Season
