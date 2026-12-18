@@ -247,7 +247,12 @@ def run(
             found = ctx.compare(sheet)
             ctx.cells[sheet.name] = found
             r.default[sheet.name] = compare.summary(found)
-            loaded = cube.load(sheet.cube_query)
+            served_query = compare.cube_query(
+                sheet,
+                values=compare.effective_values(sheet),
+                exclude=compare.effective_exclusions(sheet),
+            )
+            loaded = cube.load(served_query)
             cube_sql = ctx.compile(sheet.cube_query)
             stamps = wh.modified(wh.tables_in(cube_sql)).values()
             fact_modified = max(stamps, default=None)

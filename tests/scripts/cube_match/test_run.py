@@ -372,8 +372,12 @@ def test_matching_cell_with_a_covered_student_still_validates():
 
 
 def test_too_few_combinations_checked_does_not_validate():
+    sheet = _sheet()
+    sheet.filters.append(
+        dashfile.FilterMap("Region", "region", f"{V}.region_name", None)
+    )
     r = run.run(
-        _dashboard(),
+        _dashboard(sheets=[sheet]),
         FakeCube(),
         FakeWarehouse(students_per_combo=4),
         PUBLISHED,
@@ -478,3 +482,30 @@ def test_parallel_run_finds_the_same_as_a_serial_run():
     assert report.result_json(serial) | {"checked_at": "", "seconds": 0} == (
         report.result_json(parallel) | {"checked_at": "", "seconds": 0}
     )
+
+
+def test_served_numbers_use_the_sheets_default_filters():
+    seen = []
+
+    class RecordingCube(FakeCube):
+        def load(self, query):
+            seen.append(query)
+            return super().load(query)
+
+    sheet = _sheet()
+    sheet.filters[0] = dashfile.FilterMap(
+        "Grade Level", "grade_level", f"{V}.grade_level", ["3"]
+    )
+    run.run(
+        _dashboard(sheets=[sheet]),
+        RecordingCube(),
+        FakeWarehouse(),
+        PUBLISHED,
+        "production",
+        seed=1,
+    )
+    assert {
+        "member": f"{V}.grade_level",
+        "operator": "equals",
+        "values": ["3"],
+    } in seen[0]["filters"]

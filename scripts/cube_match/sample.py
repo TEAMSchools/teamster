@@ -1,9 +1,10 @@
 """Draw filter combinations to check, and word the confidence they support.
 
-A combination is one sheet with a value chosen (or left at its default) for
-each of the sheet's mapped filters. Every value of every single filter is
-checked exhaustively elsewhere; sampling covers the combinations, which are too
-many to check them all.
+A combination is one sheet with a value chosen for exactly 2 of its mapped
+filters, the others left at their defaults. Every value of every single filter
+is checked exhaustively elsewhere, so pairs are the next layer; they also keep
+groups large enough to read, where setting every filter at once lands on a
+handful of students.
 
 With n random draws and no unexplained difference, the rule of three bounds the
 share of differing combinations below 3 / n at 95% confidence, whatever the
@@ -37,39 +38,52 @@ class Combo:
         return hash((self.sheet, tuple(sorted(self.values.items()))))
 
 
-def _options(sheet: Sheet, domains: dict[str, dict[str, list]]) -> dict[str, list]:
+def _domains(sheet: Sheet, domains: dict[str, dict[str, list]]) -> dict[str, list]:
     mapped = {f.caption for f in sheet.filters if f.member and f.column}
     return {
-        caption: [None, *values]
+        caption: list(values)
         for caption, values in domains.get(sheet.name, {}).items()
-        if caption in mapped
+        if caption in mapped and values
     }
 
 
+def _pairs(sheet: Sheet, domains: dict) -> list[tuple[str, str]]:
+    return list(itertools.combinations(sorted(_domains(sheet, domains)), 2))
+
+
 def possible(sheets: list[Sheet], domains: dict[str, dict[str, list]]) -> int:
-    """Count every combination across the sheets, defaults included."""
-    return sum(math.prod(len(v) for v in _options(s, domains).values()) for s in sheets)
+    """Count every two-filter combination across the sheets."""
+    total = 0
+    for s in sheets:
+        dom = _domains(s, domains)
+        total += sum(len(dom[a]) * len(dom[b]) for a, b in _pairs(s, domains))
+    return total
 
 
-def _random(sheet: Sheet, domains: dict, rng: random.Random, fixed=None) -> Combo:
-    chosen = {}
-    for caption, options in _options(sheet, domains).items():
-        value = rng.choice(options)
-        if value is not None:
-            chosen[caption] = str(value)
-    chosen.update(fixed or {})
+def _random(
+    sheet: Sheet, domains: dict, rng: random.Random, fixed=None
+) -> Combo | None:
+    dom = _domains(sheet, domains)
+    pairs = _pairs(sheet, domains)
+    if fixed:
+        pairs = [p for p in pairs if set(fixed) & set(p)] or pairs
+    if not pairs:
+        return None
+    a, b = rng.choice(pairs)
+    chosen = {a: str(rng.choice(dom[a])), b: str(rng.choice(dom[b]))}
+    for caption, value in (fixed or {}).items():
+        if caption in chosen:
+            chosen[caption] = value
     return Combo(sheet.name, chosen)
 
 
 def _every(sheets: list[Sheet], domains: dict) -> list[Combo]:
     out = []
     for s in sheets:
-        options = _options(s, domains)
-        for picks in itertools.product(*options.values()):
-            chosen = {
-                c: str(v) for c, v in zip(options, picks, strict=True) if v is not None
-            }
-            out.append(Combo(s.name, chosen))
+        dom = _domains(s, domains)
+        for a, b in _pairs(s, domains):
+            for va, vb in itertools.product(dom[a], dom[b]):
+                out.append(Combo(s.name, {a: str(va), b: str(vb)}))
     return out
 
 
@@ -80,9 +94,10 @@ def draw(
     seed: int | None = None,
     regions: tuple[str, ...] = REGIONS,
 ) -> list[Combo]:
-    """Draw `n` distinct combinations: at least one per sheet and per region.
+    """Draw `n` distinct two-filter combinations: at least one per sheet that has
+    a pair, and one per region on a sheet with a Region filter.
 
-    With fewer than `n` possible combinations, returns them all.
+    With `n` or fewer possible combinations, returns them all.
 
     Args:
         sheets: The sheets checked; skipped sheets are ignored.
@@ -92,21 +107,24 @@ def draw(
         regions: Each gets at least one combination on a sheet with a Region
             filter.
     """
-    live = [s for s in sheets if not s.skip]
+    live = [s for s in sheets if not s.skip and _pairs(s, domains)]
     if possible(live, domains) <= n:
         return _every(live, domains)
     rng = random.Random(seed)
     picked: dict[Combo, None] = {}
     for s in live:
-        picked[_random(s, domains, rng)] = None
-    with_region = [s for s in live if "Region" in _options(s, domains)]
+        if (c := _random(s, domains, rng)) is not None:
+            picked[c] = None
+    with_region = [s for s in live if "Region" in _domains(s, domains)]
     for region in regions:
         if with_region and not any(c.values.get("Region") == region for c in picked):
             s = rng.choice(with_region)
-            picked[_random(s, domains, rng, fixed={"Region": region})] = None
+            if (c := _random(s, domains, rng, fixed={"Region": region})) is not None:
+                picked[c] = None
     attempts = 0
     while len(picked) < n and attempts < n * 50:
-        picked[_random(rng.choice(live), domains, rng)] = None
+        if (c := _random(rng.choice(live), domains, rng)) is not None:
+            picked[c] = None
         attempts += 1
     return list(picked)[:n]
 
@@ -122,7 +140,7 @@ def redraw(
     if students >= MIN_STUDENTS:
         return None
     sheet = next(s for s in sheets if s.name == combo.sheet)
-    return _random(sheet, domains, rng)
+    return _random(sheet, domains, rng) or combo
 
 
 def confidence_line(n: int, unexplained: int, exhaustive: bool = False) -> str:
@@ -132,10 +150,12 @@ def confidence_line(n: int, unexplained: int, exhaustive: bool = False) -> str:
             f"Not validated: {unexplained} of {n} sampled combinations differ with "
             "no rule explaining them."
         )
+    if exhaustive and n == 0:
+        return "No two-filter combinations to check: no sheet has 2 mapped filters."
     if exhaustive:
-        return f"All {n} filter combinations checked; none differ."
+        return f"All {n} two-filter combinations checked; none differ."
     bound = math.ceil(300 / n) if n else 100
     return (
-        f"At 95% confidence, fewer than {bound}% of filter combinations of "
+        f"At 95% confidence, fewer than {bound}% of two-filter combinations of "
         f"{MIN_STUDENTS} or more students differ."
     )

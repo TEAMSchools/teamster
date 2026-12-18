@@ -18,12 +18,12 @@ def _sheet(name, captions):
 SHEETS = [
     _sheet("BAN 1", ["Region", "Grade Level"]),
     _sheet("Bars", ["Region", "School"]),
-    _sheet("Trend", ["Grade Level"]),
+    _sheet("Trend", ["Grade Level", "School"]),
 ]
 DOMAINS = {
     "BAN 1": {"Region": REGIONS, "Grade Level": ["3", "4", "5"]},
     "Bars": {"Region": REGIONS, "School": [f"S{i}" for i in range(20)]},
-    "Trend": {"Grade Level": ["3", "4", "5"]},
+    "Trend": {"Grade Level": ["3", "4", "5"], "School": ["A", "B"]},
 }
 
 
@@ -35,12 +35,22 @@ def test_draws_cover_every_sheet_and_region():
 
 
 def test_small_dashboards_check_everything():
-    small = [_sheet("Trend", ["Grade Level"])]
-    domains = {"Trend": {"Grade Level": ["3", "4", "5"]}}
-    assert sample.possible(small, domains) == 4
+    small = [_sheet("Trend", ["Grade Level", "School"])]
+    domains = {"Trend": {"Grade Level": ["3", "4", "5"], "School": ["A", "B"]}}
+    assert sample.possible(small, domains) == 6
     combos = sample.draw(small, domains, n=60, seed=1)
-    assert len(combos) == 4
-    assert len(set(combos)) == 4
+    assert len(combos) == 6
+    assert len(set(combos)) == 6
+
+
+def test_every_combination_sets_exactly_two_filters():
+    combos = sample.draw(SHEETS, DOMAINS, n=60, seed=4)
+    assert all(len(c.values) == 2 for c in combos)
+
+
+def test_a_sheet_with_one_mapped_filter_has_no_combinations():
+    one = [_sheet("Solo", ["Grade Level"])]
+    assert sample.possible(one, {"Solo": {"Grade Level": ["3", "4"]}}) == 0
 
 
 def test_unmapped_filters_are_never_sampled():
@@ -58,7 +68,7 @@ def test_redraw_only_tiny_combinations():
 
 def test_confidence_line_for_60():
     assert sample.confidence_line(60, 0) == (
-        "At 95% confidence, fewer than 5% of filter combinations of 10 or more "
+        "At 95% confidence, fewer than 5% of two-filter combinations of 10 or more "
         "students differ."
     )
 
@@ -72,5 +82,8 @@ def test_confidence_line_with_a_difference_says_not_validated():
 
 def test_confidence_line_when_every_combination_was_checked():
     assert sample.confidence_line(4, 0, exhaustive=True) == (
-        "All 4 filter combinations checked; none differ."
+        "All 4 two-filter combinations checked; none differ."
+    )
+    assert sample.confidence_line(0, 0, exhaustive=True) == (
+        "No two-filter combinations to check: no sheet has 2 mapped filters."
     )

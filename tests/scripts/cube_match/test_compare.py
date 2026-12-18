@@ -207,3 +207,19 @@ def test_a_chosen_value_replaces_an_exclusion():
     assert compare.effective_exclusions(sheet, {"Grade Level": ["3"]}) == {}
     assert compare.effective_exclusions(sheet, testing="Grade Level") == {}
     assert compare.effective_values(sheet) == {}
+
+
+def test_a_blank_filter_value_is_null_on_both_sides():
+    sheet = _sheet()
+    where = compare.dash_where(sheet, {"Grade Level": ["3", None]})
+    assert where == "(grade_level IS NULL OR CAST(grade_level AS STRING) IN ('3'))"
+    assert compare.dash_where(sheet, {"Grade Level": [None]}) == "(grade_level IS NULL)"
+    query = compare.cube_query(sheet, values={"Grade Level": ["3", None]})
+    assert {
+        "or": [
+            {"member": f"{V}.grade_level", "operator": "equals", "values": ["3"]},
+            {"member": f"{V}.grade_level", "operator": "notSet"},
+        ]
+    } in query["filters"]
+    only_null = compare.cube_query(sheet, values={"Grade Level": [None]})
+    assert {"member": f"{V}.grade_level", "operator": "notSet"} in only_null["filters"]

@@ -123,8 +123,13 @@ def dash_where(
         f = by_caption[caption]
         if not f.column or not f.member:
             continue
-        listed = ", ".join(_literal(v) for v in chosen)
-        parts.append(f"CAST({f.column} AS STRING) IN ({listed})")
+        keep = [v for v in chosen if v is not None]
+        tests = [f"{f.column} IS NULL"] if None in chosen else []
+        if keep:
+            listed = ", ".join(_literal(v) for v in keep)
+            tests.append(f"CAST({f.column} AS STRING) IN ({listed})")
+        part = " OR ".join(tests)
+        parts.append(f"({part})" if None in chosen else part)
     for caption, dropped in (exclude or {}).items():
         f = by_caption[caption]
         keep = [v for v in dropped if v is not None]
@@ -150,13 +155,14 @@ def cube_query(
     for caption, chosen in (values or {}).items():
         f = by_caption[caption]
         if f.member:
-            query.setdefault("filters", []).append(
-                {
-                    "member": f.member,
-                    "operator": "equals",
-                    "values": [str(v) for v in chosen],
-                }
-            )
+            keep = [str(v) for v in chosen if v is not None]
+            equals = {"member": f.member, "operator": "equals", "values": keep}
+            blank = {"member": f.member, "operator": "notSet"}
+            if None in chosen:
+                picked = {"or": [equals, blank]} if keep else blank
+            else:
+                picked = equals
+            query.setdefault("filters", []).append(picked)
     for caption, dropped in (exclude or {}).items():
         f = by_caption[caption]
         keep = [str(v) for v in dropped if v is not None]
