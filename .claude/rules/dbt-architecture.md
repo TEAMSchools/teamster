@@ -268,8 +268,8 @@ may stay in the domain `int_`.
   never adds one, so call any other A2 edge untracked.
 - A refactor that moves an existing domain `int_` read from one model to
   another, adding no new consumer of that data, is not a new A2 edge and needs
-  no mart-gap issue. A new A2 edge's issue is a deferral: ask the user before
-  filing it (root CLAUDE.md, _Pull requests and CI_).
+  no mart-gap issue. A new A2 edge's issue is part of the A2 fix: ask the user
+  before filing it (root CLAUDE.md, _Pull requests and CI_).
 - Key macros live in `src/dbt/kipptaf/macros/`; an entity with none yet uses
   `generate_surrogate_key`.
 - Mart column naming, strict-chain traversal, and PK/FK shapes:
@@ -316,7 +316,8 @@ a source's data starts or a system cutover happens is not one of these: its S20
 comment is enough. Any item listed for the domain owner to confirm (this filter,
 or a threshold the reviewer cannot classify as goal or decode) blocks the merge
 until the domain owner confirms it in the PR or its issue; the rest of the PR
-keeps building meanwhile.
+keeps building meanwhile. Quote an answer given on the issue in a PR comment,
+since the review bot reads only the PR.
 
 The label decides who approves a choice, not whether it is checked. Author and
 reviewer still test each owner-scoped choice against the A, S, and R rules and

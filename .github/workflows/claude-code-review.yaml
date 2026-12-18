@@ -213,15 +213,16 @@ jobs:
             Review what is checkable statically: SQL and Jinja logic,
             ref()/source() wiring, incremental and materialization config, join
             grain inferred from schema, test coverage, and PII exposure. A rule
-            written in a rule file or CLAUDE.md, with an ID or without, is the
-            authority even where existing models break it. For a convention no
-            file states, confirm it against existing models with the Grep tool
-            before reporting it; do not invent naming or style rules the
-            codebase does not already follow. Report every issue you find,
-            including ones you are uncertain about; do not withhold any. Include
-            a confidence level for each finding. A finding that breaks no
-            written rule (a likely bug, a risk) also gets a severity label
-            (Important or Minor); a rule violation does not.
+            written in a .claude/rules/ file, with an ID or without, is the
+            authority even where existing models break it; a CLAUDE.md
+            convention is a finding outside the rules. For a convention no file
+            states, confirm it against existing models with the Grep tool before
+            reporting it; do not invent naming or style rules the codebase does
+            not already follow. Report every issue you find, including ones you
+            are uncertain about; do not withhold any. Include a confidence level
+            for each finding. A finding that breaks no written rule (a likely
+            bug, a risk) also gets a severity label (Important or Minor); a rule
+            violation does not.
 
             Response format: lead the comment with a short, plain-language
             summary for human skimming — the overall verdict and only the
