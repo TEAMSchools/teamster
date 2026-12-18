@@ -135,8 +135,9 @@ accept a subagent's self-report without the checks there.
 - A finding you do not fix is declined or deferred. A finding that cites a
   written rule (an A, S, or R ID, _Grain_, or a section of a rule file) cannot
   be declined: fix it, or leave it open and name it in the verdict for the rule
-  file's owner in `.github/CODEOWNERS` to decide. Decline any other finding on
-  your own judgment: give the reason; nothing to record. A deferral is the
+  file's owner in `.github/CODEOWNERS` to decide; it is never deferred to an
+  issue, since an open rule finding blocks the merge. Decline any other finding
+  on your own judgment: give the reason; nothing to record. A deferral is the
   user's call. Before you file, reuse, or link an issue for the work, ask with
   `AskUserQuestion` (fix in this PR / defer to an issue / decline) and wait.
   Filing an issue a rule requires (A2's mart-gap link) is a deferral too, never

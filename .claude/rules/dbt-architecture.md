@@ -239,11 +239,9 @@ set (i-Ready's `Reading` to discipline `ELA`) is conforming and may stay there.
 
 - Why: logic about 1 source belongs where every reader of that source gets it;
   inside a domain `int_` it is hidden from the next model that reads the source.
-- Good: an `iready` source `int_` filters the summary to
-  `date_range = 'Weekly'`, and the domain `int_` joins its output to
-  enrollments.
-- Bad: the domain `int_` reads `stg_iready__personalized_instruction_summary`
-  and applies the `Weekly` filter in its join.
+- Good: `stg_iready__diagnostic_results` decodes the placement label to
+  `overall_relative_placement_int`, and the domain `int_` reads the integer.
+- Bad: the domain `int_` decodes i-Ready's placement label with its own `case`.
 - Enforced by: review.
 
 <!-- --8<-- [end:architecture] -->
