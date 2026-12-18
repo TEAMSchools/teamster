@@ -34,7 +34,7 @@ def test_pilot_project_enables_the_admin_sdk():
     # directory-proxy's Workspace calls bill to the pilot project, which
     # rejects them with 403 until the Admin SDK API is on there.
     enable = next(c for c in _commands("01-project.sh") if "services enable" in c)
-    assert "admin.googleapis.com" in enable.split()
+    assert enable.split().count("admin.googleapis.com") == 1
 
 
 def test_cluster_nodes_are_private():
