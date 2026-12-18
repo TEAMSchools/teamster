@@ -149,3 +149,10 @@ def test_setup_applies_the_sheets_default_filters():
     setup_sheets.setup(_dashboard([sheet]), FakeTableau(), wh, extra=0, seed=1)
     compared = [s for s in wh.sql if "SELECT DISTINCT" not in s]
     assert all("CAST(region AS STRING) IN ('Camden')" in s for s in compared)
+
+
+def test_export_aliases_map_display_names_back_to_values():
+    sheet = _sheet()
+    sheet.export_aliases = {"region": {"CAM": "Camden"}}
+    rows = [{"Region": "CAM", "Rate": "22.5%"}]
+    assert setup_sheets._from_export(sheet, rows) == {("Camden",): 22.5}

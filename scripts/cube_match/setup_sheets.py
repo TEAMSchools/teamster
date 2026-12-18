@@ -59,7 +59,11 @@ def _from_export(sheet: Sheet, rows: list[dict]) -> dict[tuple, float | None]:
     names = sheet.export_names
     out = {}
     for r in rows:
-        key = tuple(str(r.get(names.get(k, k)) or "").strip() for k in sheet.keys)
+        key = tuple(
+            sheet.export_aliases.get(k, {}).get(shown, shown)
+            for k in sheet.keys
+            for shown in [str(r.get(names.get(k, k)) or "").strip()]
+        )
         text = r.get(names.get("value", "value"))
         value = parse_number(text)
         if value is not None and sheet.percent and "%" not in str(text):

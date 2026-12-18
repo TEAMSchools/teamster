@@ -89,6 +89,8 @@ class Sheet:
         student_member: The Cube member holding the student.
         export_names: The Tableau export's column header for each key and for
             `value`, for setup's check of `sql` against the export.
+        export_aliases: Per key, the names the workbook displays mapped back to
+            the stored values (`{"region": {"CAM": "Camden"}}`).
         worksheet: The Tableau worksheet, when it differs from `name` (several
             parameter entries share one worksheet).
         parameters: Workbook parameter values this entry is checked at. A
@@ -112,6 +114,7 @@ class Sheet:
     cube_rows_query: dict = field(default_factory=dict)
     student_member: str = ""
     export_names: dict[str, str] = field(default_factory=dict)
+    export_aliases: dict[str, dict[str, str]] = field(default_factory=dict)
     worksheet: str = ""
     parameters: dict[str, str] = field(default_factory=dict)
     skip: str | None = None
