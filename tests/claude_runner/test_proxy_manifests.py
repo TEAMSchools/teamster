@@ -610,3 +610,11 @@ def test_sshpiper_cannot_tunnel_through_the_vendor_server(deployments):
         "--allowed-channel-types=session",
     ):
         assert args.index(flag) < plugin_at
+
+
+def test_slapd_loads_every_schema_msuser_needs():
+    # msuser.schema uses homeDirectory and nisMapName from nis.schema, and
+    # nis.schema needs core and cosine; slapd stops on the first unknown type.
+    tpl = (MANIFEST_DIR.parent / "ldap-proxy/slapd.conf.tpl").read_text()
+    includes = re.findall(r"^include /etc/ldap/schema/(\S+)\.schema$", tpl, re.M)
+    assert includes == ["core", "cosine", "inetorgperson", "nis", "msuser"]

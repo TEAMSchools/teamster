@@ -3,9 +3,12 @@
 
 # slapd answers the rootDSE and schema reads itself (the client connects with
 # get_info=ALL), so it needs the AD attribute types; msuser.schema has them.
+# msuser.schema uses homeDirectory and nisMapName, which only nis.schema
+# defines; slapd refuses to start on an unknown attribute type.
 include /etc/ldap/schema/core.schema
 include /etc/ldap/schema/cosine.schema
 include /etc/ldap/schema/inetorgperson.schema
+include /etc/ldap/schema/nis.schema
 include /etc/ldap/schema/msuser.schema
 
 modulepath /usr/lib/ldap
