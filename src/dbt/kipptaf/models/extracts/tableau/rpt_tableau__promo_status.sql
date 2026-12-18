@@ -38,6 +38,7 @@ select
     ps.exemption,
     ps.manual_retention,
     ps.overall_status as promo_status_overall,
+    ps.overall_status_detail as promo_status_overall_detail,
 from {{ ref("int_extracts__student_enrollments") }} as co
 inner join
     {{ ref("stg_google_sheets__reporting__terms") }} as rt

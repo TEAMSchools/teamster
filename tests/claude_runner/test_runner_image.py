@@ -72,7 +72,11 @@ def test_installs_managed_settings_as_root():
 
 
 def test_removes_sudo_and_never_installs_op_gcloud_gh():
-    assert re.search(r"apt-get purge[^\n]*\bsudo\b", re.sub(r"\\\n", " ", DOCKERFILE))
+    joined = re.sub(r"\\\n", " ", DOCKERFILE)
+    # sudo's pre-removal script refuses without this when root has no password
+    assert re.search(r"SUDO_FORCE_REMOVE=yes apt-get purge[^\n]*\bsudo\b", joined)
+    # and the build fails if sudo survives anyway
+    assert re.search(r"!\s*command -v sudo", joined)
     assert "/etc/sudoers.d" in DOCKERFILE
     for line in instructions():
         if line.startswith("RUN ") and re.search(r"(install|add)\b", line):
@@ -104,6 +108,45 @@ def test_dockerignore_is_an_allowlist():
                 or src.startswith(p + "/")
                 for p in includes
             ), f"{src} is not re-included"
+
+
+def test_dockerignore_reincludes_are_literal_paths():
+    # BuildKit does not re-include a wildcard path under a folder `*` excluded:
+    # `!src/dbt/*/packages.yml` sent an empty src/dbt, and fnmatch above (where
+    # `*` crosses `/`) passed it.
+    includes = [p[1:] for p in ignore_patterns() if p.startswith("!")]
+    assert not [p for p in includes if any(c in p for c in "*?[")]
+
+
+def test_dockerignore_keeps_local_dbt_files_out():
+    # COPY src/dbt is a layer of its own, so a later rm does not remove what a
+    # local build sent: dotfiles (dotenv files, virtualenvs) and build output.
+    patterns = ignore_patterns()
+    assert "src/dbt" in [p[1:] for p in patterns if p.startswith("!")]
+    for name in (".*", "*.log", "dbt_packages", "dbt_internal_packages", "target"):
+        assert f"src/dbt/**/{name}" in patterns, name
+
+
+def test_dbt_needs_no_network_beyond_bigquery():
+    # The session's egress allows no dbt host: dbt must not phone home, check
+    # for updates, or download its BigQuery driver at run time.
+    lines = instructions()
+    env = "\n".join(line for line in lines if line.startswith("ENV "))
+    # both names: the run showed the pair works, not which name dbt reads
+    assert "DBT_SEND_ANONYMOUS_USAGE_STATS=false" in env
+    assert "DBT_ENGINE_SEND_ANONYMOUS_USAGE_STATS=false" in env
+    assert "DBT_DISABLE_VERSION_CHECK=true" in env
+    (i,) = [n for n, line in enumerate(lines) if "dbt system install-drivers" in line]
+    assert "! -name 'libadbc_driver_bigquery-*' -delete" in lines[i]
+    # the driver cache is per-user: bake it as the session user
+    users = [line.split()[1] for line in lines[:i] if line.startswith("USER ")]
+    assert users[-1] == "vscode"
+
+
+def test_dbt_bake_fails_when_kipptaf_is_missing():
+    deps = next(line for line in instructions() if "dbt deps" in line)
+    assert "test -d /opt/dbt-packages/kipptaf" in deps
+    assert deps.index(" done") < deps.index("test -d /opt/dbt-packages/kipptaf")
 
 
 def test_rewrites_baked_package_links_to_absolute_before_moving():

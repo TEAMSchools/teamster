@@ -15,5 +15,8 @@ format) are converted to ISO strings.
 
 ## Resource: `LdapResource`
 
-NTLM-authenticated LDAP3 connection over SSL. `search()` paginates via LDAP
-paged results control and returns all entries as dicts.
+NTLM-authenticated LDAP3 connection over SSL. AD's certificate is publicly
+issued, so it is verified against certifi's bundle. ldap3 matches only DNS
+names, so when `host` is an IP, `server_name` must be a DNS name on the
+certificate. `search()` paginates via LDAP paged results control and returns all
+entries as dicts.

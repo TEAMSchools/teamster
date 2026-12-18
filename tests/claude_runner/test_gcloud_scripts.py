@@ -30,6 +30,13 @@ def test_every_script_is_strict_and_set_once():
         assert re.search(r"^pilot_project=REPLACE_ME_PILOT_PROJECT$", text, re.M)
 
 
+def test_pilot_project_enables_the_admin_sdk():
+    # directory-proxy's Workspace calls bill to the pilot project, which
+    # rejects them with 403 until the Admin SDK API is on there.
+    enable = next(c for c in _commands("01-project.sh") if "services enable" in c)
+    assert enable.split().count("admin.googleapis.com") == 1
+
+
 def test_cluster_nodes_are_private():
     create = [c for c in _commands("03-cluster.sh") if "create-auto" in c]
     assert len(create) == 1
@@ -75,13 +82,29 @@ def test_gsa_roles_match_the_spec():
     project_bindings = [
         c for c in _commands("04-identity.sh") if "projects add-iam-policy-binding" in c
     ]
-    assert len(project_bindings) == 1
-    assert "roles/bigquery.jobUser" in project_bindings[0]
-    assert "${host_project}" in project_bindings[0]
+    roles = sorted(r for c in project_bindings for r in re.findall(r"--role=(\S+)", c))
+    # readSessionUser: dbt's driver reads results through the Storage Read API
+    assert roles == ["roles/bigquery.jobUser", "roles/bigquery.readSessionUser"]
+    assert all("${host_project}" in c for c in project_bindings)
     assert f"host_project={HOST}" in text
     assert "storage." not in text
     assert "bigquery.dataEditor" in text and "bigquery.dataViewer" in text
-    assert "zz_*" in text
+
+
+def test_dev_datasets_include_test_failure_schemas():
+    # store_failures writes each test to <schema>_dbt_test__audit, a dataset
+    # the runner cannot create, so the script must pre-create it.
+    text = _text("04-identity.sh")
+    assert re.search(r'IN\([^)]*"test"', text)
+
+
+def test_prod_viewer_grants_are_an_allowlist():
+    # A denylist let CI schemas, personal datasets, and logs through.
+    loop = _text("04-identity.sh").split("bq ls", 1)[1]
+    assert "[[ ${dataset} == kipp* || ${dataset} == dagster_* ]] || continue" in loop
+    assert "zz_*" not in loop
+    # The project holds well over 1,000 datasets; a lower cap drops prod ones.
+    assert "--max_results=10000" in loop
 
 
 def test_identity_skips_powerschool():
@@ -166,12 +189,29 @@ def test_builds_use_the_dedicated_account():
 
 
 def test_vpc_sc_rule_is_bigquery_only():
-    rules = yaml.safe_load(_text("vpc-sc-ingress-rule.yaml"))
-    assert len(rules) == 1
-    rule = rules[0]
-    gsa = (
-        "serviceAccount:claude-runner@REPLACE_ME_PILOT_PROJECT.iam.gserviceaccount.com"
-    )
+    rules = yaml.safe_load((GCLOUD_DIR.parent / "vpc-sc/ingress.yaml").read_text())
+    [rule] = [r for r in rules if r["title"] == "claude-runner-bigquery"]
+    gsa = "serviceAccount:claude-runner@teamster-claude-runner.iam.gserviceaccount.com"
     assert rule["ingressFrom"]["identities"] == [gsa]
     ops = rule["ingressTo"]["operations"]
     assert [o["serviceName"] for o in ops] == ["bigquery.googleapis.com"]
+
+
+def test_vpc_sc_lets_pilot_nodes_pull_only_their_own_images():
+    # Pilot nodes sit on the Shared VPC inside the perimeter, so pulls from the
+    # pilot's registry are egress; without this rule, enforcing blocks them.
+    rules = yaml.safe_load((GCLOUD_DIR.parent / "vpc-sc/egress.yaml").read_text())
+    [rule] = [r for r in rules if r["title"] == "claude-runner-nodes-pull-own-images"]
+    pilot = "512433820385"
+    # A pull's first registry request carries no identity, which only
+    # ANY_IDENTITY matches; operations and resources keep the rule narrow.
+    assert rule["egressFrom"] == {"identityType": "ANY_IDENTITY"}
+    assert rule["egressTo"]["operations"] == [
+        {
+            "serviceName": "artifactregistry.googleapis.com",
+            "methodSelectors": [
+                {"method": "artifactregistry.googleapis.com/DockerRead"}
+            ],
+        }
+    ]
+    assert rule["egressTo"]["resources"] == [f"projects/{pilot}"]

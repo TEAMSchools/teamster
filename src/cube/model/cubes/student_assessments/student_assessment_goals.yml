@@ -65,7 +65,9 @@ cubes:
 
       - name: grade_band_goal
         description: >-
-          Target percent proficient for this grade band (ES, MS, HS).
+          Target percent proficient for the grade band the row's grade and test
+          fall in. On state test rows the bands are 3-8 and HS. On internal
+          assessment rows the band itself is not recorded.
         sql: grade_band_goal
         type: number
         format: percent

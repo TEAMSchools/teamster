@@ -18,10 +18,12 @@
   "postCreateCommand": "bash .devcontainer/scripts/postCreate.sh",
   "postStartCommand": "bash .devcontainer/scripts/postStart.sh",
   "containerEnv": {
+    "CLAUDE_CODE_ENABLE_TODO_TOOLS": "1",
     "DAGSTER_HOME": "/workspaces/teamster/.dagster/home",
     "DBT_ENGINE_SEND_ANONYMOUS_USAGE_STATS": "false",
     "DBT_PROFILES_DIR": "/workspaces/teamster/.dbt",
     "GOOGLE_CLOUD_PROJECT": "teamster-332318",
+    "MCP_TIMEOUT": "90000",
     "PYTHONDONTWRITEBYTECODE": "1",
     "TRUNK_TELEMETRY": "off",
     "UV_CACHE_DIR": "/workspaces/.uv-cache",

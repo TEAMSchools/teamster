@@ -472,7 +472,12 @@ select
     ) as job_function_code__name,
 
     loc.location_key,
-from work_assignments_parsed
+
+    row_number() over (
+        partition by wap.item_id, wap.assignment_status__effective_date
+        order by wap.effective_date_start desc
+    ) as rn_assignment_status_effective_date,
+from work_assignments_parsed as wap
 left join
     {{ ref("stg_google_sheets__people__locations") }} as loc
     on home_work_location__name_code__code_value = cast(loc.adp_location_code as string)

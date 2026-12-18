@@ -35,11 +35,6 @@ kipptaf.bridge_course_section_terms	A1	kipptaf.stg_google_sheets__reporting__ter
 kipptaf.bridge_survey_questions	A1	kipptaf.int_google_forms__form__items	#5806
 kipptaf.bridge_survey_questions	A1	kipptaf.stg_google_sheets__surveys__scd_question_crosswalk	#5806
 kipptaf.bridge_survey_questions	A1	source.alchemer.stg_alchemer__survey_question	#5809
-kipptaf.dim_assessment_administrations	A1	kipptaf.int_fldoe__all_assessments	#5809
-kipptaf.dim_assessment_administrations	A1	kipptaf.stg_renlearn__star	#5809
-kipptaf.dim_assessments	A1	kipptaf.int_fldoe__all_assessments	#5809
-kipptaf.dim_assessments	A1	kipptaf.int_iready__diagnostic_results	#5809
-kipptaf.dim_assessments	A1	kipptaf.stg_renlearn__star	#5809
 kipptaf.dim_college_enrollments	A1	kipptaf.stg_nsc__student_tracker	#5809
 kipptaf.dim_colleges	A1	kipptaf.stg_google_sheets__kippadb__nsc_crosswalk	#5806
 kipptaf.dim_colleges	A1	kipptaf.stg_kippadb__account	#5809
@@ -49,7 +44,6 @@ kipptaf.dim_job_candidates	A1	kipptaf.stg_smartrecruiters__applications	#5809
 kipptaf.dim_job_postings	A1	kipptaf.stg_smartrecruiters__applications	#5809
 kipptaf.dim_locations	A1	kipptaf.stg_google_sheets__people__campus_crosswalk	#5806
 kipptaf.dim_locations	A1	kipptaf.stg_google_sheets__people__locations	#5806
-kipptaf.dim_regions	A1	kipptaf.int_adp_workforce_now__workers__work_assignments__organizational_units__pivot	#5809
 kipptaf.dim_staff	A1	kipptaf.stg_people__employee_numbers	#5809
 kipptaf.dim_staff_cube_access	A1	kipptaf.stg_google_directory__users	#5806
 kipptaf.dim_staff_cube_access	A1	kipptaf.stg_google_sheets__people__cube_access_department_override	#5806
@@ -78,15 +72,6 @@ kipptaf.dim_survey_questions	A1	source.alchemer.stg_alchemer__survey_question	#5
 kipptaf.dim_surveys	A1	kipptaf.stg_google_forms__form	#5806
 kipptaf.dim_surveys	A1	source.alchemer.stg_alchemer__survey	#5809
 kipptaf.dim_terms	A1	kipptaf.stg_google_sheets__reporting__terms	#5806
-kipptaf.dim_work_assignment_jobs	A1	kipptaf.int_adp_workforce_now__workers__work_assignments	#5809
-kipptaf.dim_work_assignment_locations	A1	kipptaf.int_adp_workforce_now__workers__work_assignments	#5809
-kipptaf.dim_work_assignment_organizational_units	A1	kipptaf.int_adp_workforce_now__workers__work_assignments__organizational_units	#5809
-kipptaf.dim_work_assignment_primary	A1	kipptaf.int_adp_workforce_now__workers__work_assignments	#5809
-kipptaf.dim_work_assignment_reporting_relationships	A1	kipptaf.int_adp_workforce_now__workers__work_assignments__reports_to	#5809
-kipptaf.dim_work_assignment_reporting_relationships	A1	kipptaf.stg_adp_workforce_now__workers	#5809
-kipptaf.dim_work_assignment_reporting_relationships	A1	kipptaf.stg_people__employee_numbers	#5809
-kipptaf.dim_work_assignment_status	A1	kipptaf.int_adp_workforce_now__workers__work_assignments	#5809
-kipptaf.dim_work_assignment_types	A1	kipptaf.int_adp_workforce_now__workers__work_assignments	#5809
 kipptaf.fct_assessment_scores_enrollment_scoped	A1	kipptaf.stg_google_sheets__assessments__vendor_subject_crosswalk	#5806
 kipptaf.fct_assessment_scores_enrollment_scoped	A1	kipptaf.stg_google_sheets__reporting__terms	#5806
 kipptaf.fct_behavioral_consequences	A1	kipptaf.int_deanslist__incidents__penalties	#5809
@@ -133,7 +118,6 @@ kipptaf.int_overgrad__top_choices	A1	kipptaf.stg_kippadb__account	#5807
 kipptaf.int_powerschool__ada_term	A1	kipptaf.int_students__attendance_daily	#5807
 kipptaf.int_powerschool__u_expectations_qtd_unpivot	A1	kipptaf.int_students__calendar_week	#5807
 kipptaf.int_seat_tracker__snapshot	A1	kipptaf.int_people__location_crosswalk	#5807
-kipptaf.int_students__enrollment_daily	A1	kipptaf.dim_dates	#5807
 kipptaf.int_zendesk__tickets__custom_fields_pivot	A1	kipptaf.int_people__location_crosswalk	#5807
 kipptaf.rpt_adp_workforce_now__data_bridge	A1	kipptaf.stg_adp_workforce_now__time_and_attendance	#5810
 kipptaf.rpt_appsheet__kfwd_career_launch_survey	A1	kipptaf.int_kippadb__roster	#5811

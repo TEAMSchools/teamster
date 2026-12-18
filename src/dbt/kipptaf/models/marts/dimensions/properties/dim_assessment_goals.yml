@@ -14,16 +14,6 @@ models:
       repeats on every school row in the region, so take its max, never its sum,
       across schools. "Goal", not "target": Ed-Fi's AssessmentTarget is a
       sub-skill or standard being measured.
-    config:
-      materialized: table
-      meta:
-        dagster:
-          # Shares the scores fact's tick, so the fact and this dim pick up a
-          # sheet edit together; they disagree only if the sheet's staging
-          # table rebuilds mid-tick. Rationale in
-          # fct_assessment_scores_enrollment_scoped.
-          automation_condition:
-            cron_schedule: 30 0,10,13,15,17 * * *
     columns:
       - name: assessment_goal_key
         data_type: string
@@ -35,7 +25,6 @@ models:
         constraints:
           - type: primary_key
             warn_unsupported: false
-            warn_unenforced: false
         data_tests:
           - unique:
               config:
@@ -142,7 +131,9 @@ models:
       - name: grade_band_goal
         data_type: float64
         description: >-
-          Target percent proficient for this grade band (ES, MS, HS).
+          Target percent proficient for the grade band the row's grade and test
+          fall in. On state test rows the bands are 3-8 and HS. On internal
+          assessment rows the band itself is not recorded.
         config:
           meta:
             contains_pii: false

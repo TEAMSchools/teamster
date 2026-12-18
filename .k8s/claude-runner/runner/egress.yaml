@@ -116,6 +116,8 @@ spec:
         - name: pypi.org
         - name: files.pythonhosted.org
         - name: bigquery.googleapis.com
+        # dbt's BigQuery driver also calls the Storage API; a build hangs without it
+        - name: bigquerystorage.googleapis.com
         - name: oauth2.googleapis.com
         - name: sts.googleapis.com
       ports:
