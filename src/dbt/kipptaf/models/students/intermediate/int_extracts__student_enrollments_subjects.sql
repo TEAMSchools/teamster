@@ -186,9 +186,9 @@ select
         dr.measure_standard_level, 'No Composite Score Available'
     ) as dibels_most_recent_composite,
 
-    coalesce(ie.is_magoosh, false) as is_magoosh,
+    coalesce(fp.is_magoosh, false) as is_magoosh,
 
-    coalesce(ie.is_magoosh or ie.is_sipps, false) as is_exempt_iready,
+    coalesce(fp.is_magoosh or fp.is_sipps, false) as is_exempt_iready,
 
     if(am.student_number is not null, true, false) as is_algebra_i_ms,
 
@@ -268,12 +268,6 @@ left join
     and co.academic_year = dr.academic_year
     and sj.iready_subject = dr.iready_subject
     and dr.rn_benchmark = 1
-left join
-    {{ ref("int_students__iready_exemptions") }} as ie
-    on co.student_number = ie.student_number
-    and co.academic_year = ie.academic_year
-    and co._dbt_source_project = ie._dbt_source_project
-    and sj.discipline = ie.discipline
 left join
     algebra_i_ms as am
     on co.student_number = am.student_number

@@ -203,7 +203,10 @@ models:
           subject: active before dropped, a started term before a future one,
           the main class before an intervention section in ELA and math, then
           the latest enrollment. False on every other row and where the course
-          has no academic subject. Filled for every year.
+          has no academic subject. Filled for every year. When every section a
+          student held in a subject is dropped, the flag sits on a dropped
+          section, so a roster of active students also filters
+          is_dropped_section and is_dropped_course.
         config:
           meta:
             source_model: int_students__course_enrollments

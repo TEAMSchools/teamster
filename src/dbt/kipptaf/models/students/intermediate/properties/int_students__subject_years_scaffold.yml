@@ -16,7 +16,9 @@ models:
       again once survey data loads. FAST rows also carry the Florida sublevel of
       the prior-year score and two scale-score floors at the student's current
       grade, looked up in the i-Ready crosswalk sheet; those columns are null on
-      every other row.
+      every other row. Each row also says whether the student holds a Magoosh
+      section in the subject or the SIPPS course that year, the 2 courses that
+      exempt a student from i-Ready.
     config:
       meta:
         contains_pii: true
@@ -149,6 +151,22 @@ models:
         config:
           meta:
             contains_pii: true
+      - name: is_magoosh
+        data_type: boolean
+        description:
+          True when the student holds a Magoosh section in this subject that
+          year.
+        config:
+          meta:
+            contains_pii: true
+      - name: is_sipps
+        data_type: boolean
+        description:
+          True when the student holds the SIPPS reading intervention course that
+          year. The course counts for both subjects.
+        config:
+          meta:
+            contains_pii: true
 
 unit_tests:
   - name: test_int_students__subject_years_scaffold_spine_and_fast_ranks
@@ -201,6 +219,8 @@ unit_tests:
               scale_low: 330,
               scale_high: 349,
             }
+      - input: ref('int_students__course_enrollments')
+        rows: []
       - input: ref('int_fldoe__fte_pivot')
         rows:
           - { academic_year: 2025, survey_2: 1, survey_3: 1 }
@@ -353,6 +373,235 @@ unit_tests:
             fast_dynamic_percentile_rank: null,
           }
 
+  - name: test_int_students__subject_years_scaffold_exemption_flags
+    description: >-
+      A Magoosh section flags its one subject. A dropped Magoosh section, a
+      different section of the study hall course, a repeat course row and a
+      course row from another region flag nothing. The SIPPS course flags both
+      subjects, and a student with both carries both flags on the Magoosh
+      subject. A student with no such course reads FALSE on both.
+    model: int_students__subject_years_scaffold
+    given:
+      - input: ref('stg_google_sheets__iready__crosswalk')
+        rows: []
+      - input: ref('int_fldoe__fte_pivot')
+        rows: []
+      - input: ref('int_students__students')
+        rows: []
+      - input: ref('int_assessments__state_scores')
+        rows: []
+      - input: ref('int_students__enrollment_stints')
+        rows:
+          - {
+              academic_year: 2025,
+              student_number: 1,
+              grade_level: 7,
+              _dbt_source_project: kippnewark,
+              rn_year: 1,
+            }
+          - {
+              academic_year: 2025,
+              student_number: 2,
+              grade_level: 7,
+              _dbt_source_project: kippnewark,
+              rn_year: 1,
+            }
+          - {
+              academic_year: 2025,
+              student_number: 3,
+              grade_level: 7,
+              _dbt_source_project: kippnewark,
+              rn_year: 1,
+            }
+          - {
+              academic_year: 2025,
+              student_number: 4,
+              grade_level: 7,
+              _dbt_source_project: kippcamden,
+              rn_year: 1,
+            }
+          - {
+              academic_year: 2025,
+              student_number: 5,
+              grade_level: 7,
+              _dbt_source_project: kippcamden,
+              rn_year: 1,
+            }
+          - {
+              academic_year: 2025,
+              student_number: 6,
+              grade_level: 7,
+              _dbt_source_project: kippnewark,
+              rn_year: 1,
+            }
+          - {
+              academic_year: 2025,
+              student_number: 7,
+              grade_level: 7,
+              _dbt_source_project: kippnewark,
+              rn_year: 1,
+            }
+      - input: ref('int_students__course_enrollments')
+        rows:
+          - {
+              _dbt_source_project: kippnewark,
+              students_student_number: 1,
+              cc_academic_year: 2025,
+              courses_course_number: LOG300,
+              sections_section_number: mgmath,
+              rn_course_number_year: 1,
+              is_dropped_section: false,
+            }
+          - {
+              _dbt_source_project: kippnewark,
+              students_student_number: 2,
+              cc_academic_year: 2025,
+              courses_course_number: LOG300,
+              sections_section_number: mgela,
+              rn_course_number_year: 1,
+              is_dropped_section: true,
+            }
+          - {
+              _dbt_source_project: kippnewark,
+              students_student_number: 3,
+              cc_academic_year: 2025,
+              courses_course_number: LOG300,
+              sections_section_number: sh01,
+              rn_course_number_year: 1,
+              is_dropped_section: false,
+            }
+          - {
+              _dbt_source_project: kippcamden,
+              students_student_number: 4,
+              cc_academic_year: 2025,
+              courses_course_number: SEM01099G1,
+              sections_section_number: s1,
+              rn_course_number_year: 1,
+              is_dropped_section: false,
+            }
+          - {
+              _dbt_source_project: kippcamden,
+              students_student_number: 5,
+              cc_academic_year: 2025,
+              courses_course_number: SEM01099G1,
+              sections_section_number: s1,
+              rn_course_number_year: 1,
+              is_dropped_section: false,
+            }
+          - {
+              _dbt_source_project: kippcamden,
+              students_student_number: 5,
+              cc_academic_year: 2025,
+              courses_course_number: LOG300,
+              sections_section_number: mgmath,
+              rn_course_number_year: 1,
+              is_dropped_section: false,
+            }
+          - {
+              _dbt_source_project: kippnewark,
+              students_student_number: 6,
+              cc_academic_year: 2025,
+              courses_course_number: LOG300,
+              sections_section_number: mgmath,
+              rn_course_number_year: 2,
+              is_dropped_section: false,
+            }
+          - {
+              _dbt_source_project: kippcamden,
+              students_student_number: 7,
+              cc_academic_year: 2025,
+              courses_course_number: LOG300,
+              sections_section_number: mgmath,
+              rn_course_number_year: 1,
+              is_dropped_section: false,
+            }
+    expect:
+      rows:
+        - {
+            student_number: 1,
+            discipline: ELA,
+            is_magoosh: false,
+            is_sipps: false,
+          }
+        - {
+            student_number: 1,
+            discipline: Math,
+            is_magoosh: true,
+            is_sipps: false,
+          }
+        - {
+            student_number: 2,
+            discipline: ELA,
+            is_magoosh: false,
+            is_sipps: false,
+          }
+        - {
+            student_number: 2,
+            discipline: Math,
+            is_magoosh: false,
+            is_sipps: false,
+          }
+        - {
+            student_number: 3,
+            discipline: ELA,
+            is_magoosh: false,
+            is_sipps: false,
+          }
+        - {
+            student_number: 3,
+            discipline: Math,
+            is_magoosh: false,
+            is_sipps: false,
+          }
+        - {
+            student_number: 4,
+            discipline: ELA,
+            is_magoosh: false,
+            is_sipps: true,
+          }
+        - {
+            student_number: 4,
+            discipline: Math,
+            is_magoosh: false,
+            is_sipps: true,
+          }
+        - {
+            student_number: 5,
+            discipline: ELA,
+            is_magoosh: false,
+            is_sipps: true,
+          }
+        - {
+            student_number: 5,
+            discipline: Math,
+            is_magoosh: true,
+            is_sipps: true,
+          }
+        - {
+            student_number: 6,
+            discipline: ELA,
+            is_magoosh: false,
+            is_sipps: false,
+          }
+        - {
+            student_number: 6,
+            discipline: Math,
+            is_magoosh: false,
+            is_sipps: false,
+          }
+        - {
+            student_number: 7,
+            discipline: ELA,
+            is_magoosh: false,
+            is_sipps: false,
+          }
+        - {
+            student_number: 7,
+            discipline: Math,
+            is_magoosh: false,
+            is_sipps: false,
+          }
+
   - name: test_int_students__subject_years_scaffold_fte_survey_branches
     description: >-
       With survey 3 data loaded, only students counted in both surveys 2 and 3
@@ -362,6 +611,8 @@ unit_tests:
     model: int_students__subject_years_scaffold
     given:
       - input: ref('stg_google_sheets__iready__crosswalk')
+        rows: []
+      - input: ref('int_students__course_enrollments')
         rows: []
       - input: ref('int_fldoe__fte_pivot')
         rows:
