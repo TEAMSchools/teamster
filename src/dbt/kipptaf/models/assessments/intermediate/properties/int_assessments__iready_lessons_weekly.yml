@@ -1,0 +1,474 @@
+models:
+  - name: int_assessments__iready_lessons_weekly
+    description: >-
+      One row per enrolled student, subject (ELA and Math) and school week, for
+      kindergarten through grade 8, with the i-Ready personalized instruction
+      lessons the student worked that week. A week appears once the student is
+      enrolled for any of its in-session days and its Monday has arrived. A
+      student who changes enrollment inside one school week gets one row for
+      that week, owned by the enrollment that runs latest. A week with no
+      i-Ready activity has null in every lesson column; a week i-Ready reports
+      keeps its values, zeros included.
+    config:
+      meta:
+        standard_exempt:
+          A5:
+            rn_student_week:
+              reason: >-
+                The business rule for which stint owns a week when a student
+                holds 2 stints inside one school week (the stint enrolled latest
+                in the week wins), not dup-masking.
+              sha: 98c1a9a57783
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns:
+              - student_number
+              - _dbt_source_project
+              - discipline
+              - week_start_monday
+          config:
+            severity: error
+    columns:
+      - name: _dbt_source_project
+        data_type: string
+        description: District code location derived from _dbt_source_relation.
+        config:
+          meta:
+            contains_pii: false
+      - name: student_number
+        data_type: int64
+        description: Student Number assigned by the school.
+        config:
+          meta:
+            contains_pii: true
+      - name: academic_year
+        data_type: int64
+        description: Enrollment year, by fall year (2026 is 2026-27).
+        config:
+          meta:
+            contains_pii: false
+      - name: entrydate
+        data_type: date
+        description:
+          First day of the enrollment that owns the week. With student, district
+          and year it identifies that enrollment.
+        config:
+          meta:
+            contains_pii: true
+      - name: week_start_monday
+        data_type: date
+        description: Monday the school week starts on.
+        config:
+          meta:
+            contains_pii: false
+      - name: week_end_sunday
+        data_type: date
+        description: Sunday the school week ends on.
+        config:
+          meta:
+            contains_pii: false
+      - name: discipline
+        data_type: string
+        description: Subject, ELA (i-Ready Reading) or Math.
+        config:
+          meta:
+            contains_pii: false
+      - name: n_lessons_passed
+        data_type: int64
+        description:
+          Lessons the student passed in the week. Null when i-Ready reports no
+          activity for the week or no lesson counts for it.
+        config:
+          meta:
+            contains_pii: true
+      - name: n_lessons_completed
+        data_type: int64
+        description:
+          Lessons the student finished in the week, passed or not. Null when
+          i-Ready reports no activity for the week or no lesson counts for it.
+        config:
+          meta:
+            contains_pii: true
+      - name: percent_lessons_passed
+        data_type: numeric
+        description:
+          Share of the week's finished lessons the student passed, 0 to 100, as
+          i-Ready reports it. Null when no lesson was finished.
+        config:
+          meta:
+            contains_pii: true
+      - name: time_on_task_minutes
+        data_type: int64
+        description:
+          Minutes the student spent on lessons in the week. Null when i-Ready
+          reports no activity for the week.
+        config:
+          meta:
+            contains_pii: true
+      - name: is_passed_1_lesson
+        data_type: int64
+        description:
+          1 when the student passed at least 1 lesson in the week, else 0. Null
+          when lessons passed is null.
+        config:
+          meta:
+            contains_pii: true
+      - name: is_passed_2_lessons
+        data_type: int64
+        description:
+          1 when the student passed at least 2 lessons in the week, else 0. Null
+          when lessons passed is null.
+        config:
+          meta:
+            contains_pii: true
+      - name: is_passed_4_lessons
+        data_type: int64
+        description:
+          1 when the student passed at least 4 lessons in the week, else 0. Null
+          when lessons passed is null.
+        config:
+          meta:
+            contains_pii: true
+
+unit_tests:
+  - name: unit_int_assessments__iready_lessons_weekly_rows
+    description: >-
+      Each enrolled K-8 student gets 1 ELA and 1 Math row per school week. A
+      week with no i-Ready row has null measures and flags, a week with zero
+      lessons keeps its zeros, and a row with minutes but no lesson counts keeps
+      the minutes with null flags. A student who changes schools inside one
+      school week gets 1 row for it, owned by the later enrollment. A grade 9
+      student, a year before 2024 and a week that has not started return no
+      rows.
+    model: int_assessments__iready_lessons_weekly
+    given:
+      - input: ref('int_students__enrollment_stints')
+        rows:
+          - {
+              _dbt_source_project: kippnewark,
+              student_number: 1001,
+              academic_year: 2025,
+              grade_level: 3,
+              schoolid: 10,
+              entrydate: 2025-08-25,
+              last_enrolled_date: 2026-06-12,
+            }
+          - {
+              _dbt_source_project: kippnewark,
+              student_number: 1002,
+              academic_year: 2025,
+              grade_level: 3,
+              schoolid: 10,
+              entrydate: 2025-08-25,
+              last_enrolled_date: 2025-09-02,
+            }
+          - {
+              _dbt_source_project: kippnewark,
+              student_number: 1002,
+              academic_year: 2025,
+              grade_level: 3,
+              schoolid: 11,
+              entrydate: 2025-09-03,
+              last_enrolled_date: 2026-06-12,
+            }
+          - {
+              _dbt_source_project: kippnewark,
+              student_number: 1003,
+              academic_year: 2025,
+              grade_level: 9,
+              schoolid: 10,
+              entrydate: 2025-08-25,
+              last_enrolled_date: 2026-06-12,
+            }
+          - {
+              _dbt_source_project: kippnewark,
+              student_number: 1004,
+              academic_year: 2025,
+              grade_level: 3,
+              schoolid: 12,
+              entrydate: 2025-08-25,
+              last_enrolled_date: 2099-12-31,
+            }
+          - {
+              _dbt_source_project: kippnewark,
+              student_number: 1005,
+              academic_year: 2023,
+              grade_level: 3,
+              schoolid: 13,
+              entrydate: 2023-08-28,
+              last_enrolled_date: 2024-06-14,
+            }
+      - input: ref('int_students__calendar_week')
+        rows:
+          - {
+              _dbt_source_project: kippnewark,
+              schoolid: 10,
+              academic_year: 2025,
+              week_start_monday: 2025-09-01,
+              week_end_sunday: 2025-09-07,
+              school_week_start_date: 2025-09-01,
+              school_week_end_date: 2025-09-05,
+            }
+          - {
+              _dbt_source_project: kippnewark,
+              schoolid: 10,
+              academic_year: 2025,
+              week_start_monday: 2025-09-08,
+              week_end_sunday: 2025-09-14,
+              school_week_start_date: 2025-09-08,
+              school_week_end_date: 2025-09-12,
+            }
+          - {
+              _dbt_source_project: kippnewark,
+              schoolid: 10,
+              academic_year: 2025,
+              week_start_monday: 2025-09-15,
+              week_end_sunday: 2025-09-21,
+              school_week_start_date: 2025-09-15,
+              school_week_end_date: 2025-09-19,
+            }
+          - {
+              _dbt_source_project: kippnewark,
+              schoolid: 11,
+              academic_year: 2025,
+              week_start_monday: 2025-09-01,
+              week_end_sunday: 2025-09-07,
+              school_week_start_date: 2025-09-01,
+              school_week_end_date: 2025-09-05,
+            }
+          - {
+              _dbt_source_project: kippnewark,
+              schoolid: 12,
+              academic_year: 2025,
+              week_start_monday: 2025-09-01,
+              week_end_sunday: 2025-09-07,
+              school_week_start_date: 2025-09-01,
+              school_week_end_date: 2025-09-05,
+            }
+          - {
+              _dbt_source_project: kippnewark,
+              schoolid: 12,
+              academic_year: 2025,
+              week_start_monday: 2099-01-05,
+              week_end_sunday: 2099-01-11,
+              school_week_start_date: 2099-01-05,
+              school_week_end_date: 2099-01-09,
+            }
+          - {
+              _dbt_source_project: kippnewark,
+              schoolid: 13,
+              academic_year: 2023,
+              week_start_monday: 2023-09-04,
+              week_end_sunday: 2023-09-10,
+              school_week_start_date: 2023-09-04,
+              school_week_end_date: 2023-09-08,
+            }
+      - input: ref('stg_iready__personalized_instruction_summary')
+        rows:
+          - {
+              student_id: 1001,
+              academic_year_int: 2025,
+              subject: Math,
+              date_range: Weekly,
+              date_range_start: 2025-09-01,
+              all_lessons_passed: 3,
+              all_lessons_completed: 4,
+              percent_all_lessons_passed: 75,
+              total_lesson_time_on_task_min: 50,
+            }
+          - {
+              student_id: 1001,
+              academic_year_int: 2025,
+              subject: Math,
+              date_range: Weekly,
+              date_range_start: 2025-09-15,
+              all_lessons_passed: 0,
+              all_lessons_completed: 0,
+              percent_all_lessons_passed: null,
+              total_lesson_time_on_task_min: 5,
+            }
+          - {
+              student_id: 1002,
+              academic_year_int: 2025,
+              subject: Math,
+              date_range: Weekly,
+              date_range_start: 2025-09-01,
+              all_lessons_passed: 4,
+              all_lessons_completed: 4,
+              percent_all_lessons_passed: 100,
+              total_lesson_time_on_task_min: 60,
+            }
+          - {
+              student_id: 1004,
+              academic_year_int: 2025,
+              subject: Math,
+              date_range: Weekly,
+              date_range_start: 2025-09-01,
+              all_lessons_passed: null,
+              all_lessons_completed: null,
+              percent_all_lessons_passed: null,
+              total_lesson_time_on_task_min: 20,
+            }
+    expect:
+      rows:
+        - {
+            _dbt_source_project: kippnewark,
+            student_number: 1001,
+            academic_year: 2025,
+            entrydate: 2025-08-25,
+            week_start_monday: 2025-09-01,
+            week_end_sunday: 2025-09-07,
+            discipline: Math,
+            n_lessons_passed: 3,
+            n_lessons_completed: 4,
+            percent_lessons_passed: 75,
+            time_on_task_minutes: 50,
+            is_passed_1_lesson: 1,
+            is_passed_2_lessons: 1,
+            is_passed_4_lessons: 0,
+          }
+        - {
+            _dbt_source_project: kippnewark,
+            student_number: 1001,
+            academic_year: 2025,
+            entrydate: 2025-08-25,
+            week_start_monday: 2025-09-01,
+            week_end_sunday: 2025-09-07,
+            discipline: ELA,
+            n_lessons_passed: null,
+            n_lessons_completed: null,
+            percent_lessons_passed: null,
+            time_on_task_minutes: null,
+            is_passed_1_lesson: null,
+            is_passed_2_lessons: null,
+            is_passed_4_lessons: null,
+          }
+        - {
+            _dbt_source_project: kippnewark,
+            student_number: 1001,
+            academic_year: 2025,
+            entrydate: 2025-08-25,
+            week_start_monday: 2025-09-08,
+            week_end_sunday: 2025-09-14,
+            discipline: Math,
+            n_lessons_passed: null,
+            n_lessons_completed: null,
+            percent_lessons_passed: null,
+            time_on_task_minutes: null,
+            is_passed_1_lesson: null,
+            is_passed_2_lessons: null,
+            is_passed_4_lessons: null,
+          }
+        - {
+            _dbt_source_project: kippnewark,
+            student_number: 1001,
+            academic_year: 2025,
+            entrydate: 2025-08-25,
+            week_start_monday: 2025-09-08,
+            week_end_sunday: 2025-09-14,
+            discipline: ELA,
+            n_lessons_passed: null,
+            n_lessons_completed: null,
+            percent_lessons_passed: null,
+            time_on_task_minutes: null,
+            is_passed_1_lesson: null,
+            is_passed_2_lessons: null,
+            is_passed_4_lessons: null,
+          }
+        - {
+            _dbt_source_project: kippnewark,
+            student_number: 1001,
+            academic_year: 2025,
+            entrydate: 2025-08-25,
+            week_start_monday: 2025-09-15,
+            week_end_sunday: 2025-09-21,
+            discipline: Math,
+            n_lessons_passed: 0,
+            n_lessons_completed: 0,
+            percent_lessons_passed: null,
+            time_on_task_minutes: 5,
+            is_passed_1_lesson: 0,
+            is_passed_2_lessons: 0,
+            is_passed_4_lessons: 0,
+          }
+        - {
+            _dbt_source_project: kippnewark,
+            student_number: 1001,
+            academic_year: 2025,
+            entrydate: 2025-08-25,
+            week_start_monday: 2025-09-15,
+            week_end_sunday: 2025-09-21,
+            discipline: ELA,
+            n_lessons_passed: null,
+            n_lessons_completed: null,
+            percent_lessons_passed: null,
+            time_on_task_minutes: null,
+            is_passed_1_lesson: null,
+            is_passed_2_lessons: null,
+            is_passed_4_lessons: null,
+          }
+        - {
+            _dbt_source_project: kippnewark,
+            student_number: 1002,
+            academic_year: 2025,
+            entrydate: 2025-09-03,
+            week_start_monday: 2025-09-01,
+            week_end_sunday: 2025-09-07,
+            discipline: Math,
+            n_lessons_passed: 4,
+            n_lessons_completed: 4,
+            percent_lessons_passed: 100,
+            time_on_task_minutes: 60,
+            is_passed_1_lesson: 1,
+            is_passed_2_lessons: 1,
+            is_passed_4_lessons: 1,
+          }
+        - {
+            _dbt_source_project: kippnewark,
+            student_number: 1002,
+            academic_year: 2025,
+            entrydate: 2025-09-03,
+            week_start_monday: 2025-09-01,
+            week_end_sunday: 2025-09-07,
+            discipline: ELA,
+            n_lessons_passed: null,
+            n_lessons_completed: null,
+            percent_lessons_passed: null,
+            time_on_task_minutes: null,
+            is_passed_1_lesson: null,
+            is_passed_2_lessons: null,
+            is_passed_4_lessons: null,
+          }
+        - {
+            _dbt_source_project: kippnewark,
+            student_number: 1004,
+            academic_year: 2025,
+            entrydate: 2025-08-25,
+            week_start_monday: 2025-09-01,
+            week_end_sunday: 2025-09-07,
+            discipline: Math,
+            n_lessons_passed: null,
+            n_lessons_completed: null,
+            percent_lessons_passed: null,
+            time_on_task_minutes: 20,
+            is_passed_1_lesson: null,
+            is_passed_2_lessons: null,
+            is_passed_4_lessons: null,
+          }
+        - {
+            _dbt_source_project: kippnewark,
+            student_number: 1004,
+            academic_year: 2025,
+            entrydate: 2025-08-25,
+            week_start_monday: 2025-09-01,
+            week_end_sunday: 2025-09-07,
+            discipline: ELA,
+            n_lessons_passed: null,
+            n_lessons_completed: null,
+            percent_lessons_passed: null,
+            time_on_task_minutes: null,
+            is_passed_1_lesson: null,
+            is_passed_2_lessons: null,
+            is_passed_4_lessons: null,
+          }
