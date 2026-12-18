@@ -17,7 +17,12 @@ ARG CLAUDE_CODE_VERSION=2.1.345
 # https://downloads.claude.ai/claude-code-releases/<version>/manifest.json
 ARG CLAUDE_CODE_SHA256=ae700e8ead0ca546017716bb07d708b13647de63e0cb9218eed14f3ec59139d6
 
-ENV DBT_ENGINE_SEND_ANONYMOUS_USAGE_STATS=false \
+# The session's egress allows no dbt host, so dbt must not send usage stats or
+# check for updates; either call hangs until it times out. Both stats names are
+# set: a session showed the pair works, not which name dbt reads.
+ENV DBT_DISABLE_VERSION_CHECK=true \
+    DBT_ENGINE_SEND_ANONYMOUS_USAGE_STATS=false \
+    DBT_SEND_ANONYMOUS_USAGE_STATS=false \
     DBT_PROFILES_DIR=/workspaces/teamster/.dbt \
     PATH=/opt/teamster-venv/bin:${PATH} \
     PYTHONDONTWRITEBYTECODE=1 \
@@ -58,6 +63,13 @@ USER vscode
 WORKDIR /tmp/venv-build
 COPY --chown=vscode:vscode pyproject.toml uv.lock ./
 RUN uv sync --frozen --no-install-project
+
+# dbt downloads its BigQuery driver on first connect, from a host the session
+# cannot reach; bake it into the session user's cache. install-drivers fetches
+# every warehouse's driver, so keep only ours (as in the root Dockerfile).
+RUN dbt system install-drivers \
+    && find "${HOME}/.cache/com.getdbt/adbc" -name 'libadbc_driver_*' \
+    ! -name 'libadbc_driver_bigquery-*' -delete
 
 USER root
 WORKDIR /
