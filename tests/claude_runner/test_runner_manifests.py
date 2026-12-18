@@ -16,6 +16,7 @@ ALLOWED_FQDNS = {
     "pypi.org",
     "files.pythonhosted.org",
     "bigquery.googleapis.com",
+    "bigquerystorage.googleapis.com",
     "oauth2.googleapis.com",
     "sts.googleapis.com",
 }

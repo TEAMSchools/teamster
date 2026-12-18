@@ -1,6 +1,7 @@
 #!/bin/bash
 # Run by Charlie from the repo root. Compliance and IT review: the service
-# account's whole grant list. Project level it has only bigquery.jobUser;
+# account's whole grant list. Project level it has only bigquery.jobUser and
+# bigquery.readSessionUser (Storage Read API sessions, no data access);
 # dataEditor sits on its own zz_claude_runner_* datasets; dataViewer on prod
 # datasets (kipp* and dagster_*), wider than least privilege, accepted for the
 # pilot; student PII included. Safe to re-run. Grants are additive: a re-run
@@ -27,6 +28,12 @@ gcloud iam service-accounts describe "${gsa}" \
 gcloud projects add-iam-policy-binding "${host_project}" \
 	--member="serviceAccount:${gsa}" \
 	--role=roles/bigquery.jobUser
+
+# dbt's BigQuery driver reads results through the Storage Read API, which
+# checks for this role on the project that runs the query.
+gcloud projects add-iam-policy-binding "${host_project}" \
+	--member="serviceAccount:${gsa}" \
+	--role=roles/bigquery.readSessionUser
 
 # The bq IAM-binding command does not support datasets, so grants use the
 # BigQuery GRANT statement (a dataset is a SCHEMA). It runs in the dataset's
