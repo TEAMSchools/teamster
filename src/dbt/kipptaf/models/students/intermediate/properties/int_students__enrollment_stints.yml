@@ -480,20 +480,6 @@ unit_tests:
         rows: []
       - input: ref('int_focus__advisory')
         rows: []
-      # sql format: the union view fixes its columns when built, so a stale
-      # copy of it can lack columns this model reads.
-      - input: ref('stg_powerschool__s_nj_stu_x')
-        format: sql
-        rows: |
-          select
-            cast(null as int64) as studentsdcid,
-            cast(null as string) as _dbt_source_project,
-            cast(null as string) as districtcoderesident,
-            cast(null as bool) as is_504,
-          from unnest([1])
-          where false
-      - input: ref('stg_powerschool__s_nj_ren_x')
-        rows: []
     expect:
       rows:
         - { student_number: 1, last_enrolled_date: 2026-01-15 }
