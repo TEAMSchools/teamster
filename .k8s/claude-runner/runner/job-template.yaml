@@ -115,8 +115,8 @@ spec:
           # storage, which cannot burst; Warden rejects more.
           resources:
             requests:
-              cpu: "1"
-              memory: 4Gi
+              cpu: 500m
+              memory: 3Gi
               ephemeral-storage: 10Gi
             limits:
               cpu: "2"
