@@ -10,10 +10,10 @@ description:
 
 # table-minimization
 
-The goal is as few tables as possible. A table-or-view call comes last: first
-restructure the model and its upstreams as far as they go, then measure. Until
-then, every table-vs-view number is provisional; report it as provisional and
-name the restructuring still undone.
+The goal is as few wide, frequently rebuilt tables as possible. A table-or-view
+call comes last: first restructure the model and its upstreams as far as they
+go, then measure. Until then, every table-vs-view number is provisional; report
+it as provisional and name the restructuring still undone.
 
 Background this skill does not repeat:
 
@@ -33,8 +33,11 @@ is referenced. BigQuery expands a view at every reference, so one wide view read
 The usual fix is one domain `int_` table that holds the shared logic, with thin
 mart views over it. PR #6895 is the worked example: two assessment dims that
 each built the same union became views over
-`int_assessments__administrations_union`. Fewer tables in total is the test;
-moving a table one layer up without removing another is not a win.
+`int_assessments__administrations_union`. The total table count can stay the
+same or rise. Narrow, normalized upstream tables that rebuild less often beat 1
+wide table that rebuilds often, so moving a table one layer up counts as a win
+when the new tables are narrower or rebuild less often. If neither is true, it
+does not count.
 
 ## 2. Build in isolation
 

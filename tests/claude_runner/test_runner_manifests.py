@@ -16,6 +16,7 @@ ALLOWED_FQDNS = {
     "pypi.org",
     "files.pythonhosted.org",
     "bigquery.googleapis.com",
+    "bigquerystorage.googleapis.com",
     "oauth2.googleapis.com",
     "sts.googleapis.com",
 }
@@ -49,7 +50,7 @@ EXPECTED_ARGS = [
     "--release-idle-session-min",
     "30",
     "--confine-repo-settings",
-    "warn",
+    "enforce",
     "--base-dir",
     "/var/lib/claude-runner",
     "--repository-folder",
@@ -323,10 +324,15 @@ def test_pod_lockdown(all_docs):
 
 
 def test_runner_requests_cpu_memory_and_ephemeral_storage(all_docs):
-    # Autopilot sets limits equal to requests, and its defaults (1 GiB of
-    # ephemeral storage) are too small for a venv sync and dbt.
-    requests = container(all_docs)["resources"]["requests"]
+    # Autopilot's defaults (1 GiB of ephemeral storage) are too small for a
+    # venv sync and dbt. GKE Warden rejects a pod asking for more than 10Gi of
+    # ephemeral storage, and only CPU and memory may burst past their requests.
+    resources = container(all_docs)["resources"]
+    requests, limits = resources["requests"], resources["limits"]
     assert {"cpu", "memory", "ephemeral-storage"} <= set(requests)
+    size = requests["ephemeral-storage"]
+    assert size.endswith("Gi") and int(size[:-2]) <= 10
+    assert set(limits) == {"cpu", "memory"}
 
 
 def test_service_account_uses_workload_identity(all_docs):

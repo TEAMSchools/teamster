@@ -49,7 +49,9 @@ models:
           # before moving the tick earlier. A load that keeps slipping needs a
           # later tick, and the refresh caps how late it can go. Not ahead of
           # int_students__course_enrollments' own tick either, or is_scheduled
-          # lags the dashboard by a build.
+          # lags the dashboard by a build. The assessment marts tick after this
+          # build (fct_assessment_scores_enrollment_scoped): move that tick
+          # with this one.
           automation_condition:
             cron_schedule: 45 4 * * *
     data_tests:

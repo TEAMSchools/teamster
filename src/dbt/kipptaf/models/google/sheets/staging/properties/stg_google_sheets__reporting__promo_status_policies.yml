@@ -168,6 +168,9 @@ models:
       - name: detail_label
         data_type: string
         description: >-
-          Optional label emitted as attendance_status_hs_detail when an
-          attendance-domain rule group fires. When several labeled groups fire,
-          the lowest rule_group number wins.
+          Optional label for a rule group, emitted when the group fires. In
+          int_students__promotional_status, an attendance-domain label becomes
+          attendance_status_hs_detail and an overall-domain label becomes
+          overall_status_detail. Academic-domain labels are not emitted. When
+          several labeled groups in a domain fire, the lowest rule_group number
+          wins; a fired unlabeled group never overrides a label.

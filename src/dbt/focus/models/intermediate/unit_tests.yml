@@ -184,6 +184,18 @@ unit_tests:
       # empty: left-joined, contributes nothing to the dedupe under test
       - input: ref('int_focus__school_year_first_day')
         rows: []
+      # empty: left-joined, contributes nothing to the logic under test
+      - input: ref('int_focus__advisory')
+        format: sql
+        rows: |
+          select
+            cast(null as int64) as student_number,
+            cast(null as int64) as academic_year,
+            cast(null as int64) as schoolid,
+            cast(null as string) as advisory_section_number,
+            cast(null as string) as advisory_name,
+            cast(null as string) as advisor_lastfirst
+          limit 0
     expect:
       rows:
         - student_number: 1
@@ -282,6 +294,18 @@ unit_tests:
       # empty: left-joined, contributes nothing to the trim under test
       - input: ref('int_focus__school_year_first_day')
         rows: []
+      # empty: left-joined, contributes nothing to the logic under test
+      - input: ref('int_focus__advisory')
+        format: sql
+        rows: |
+          select
+            cast(null as int64) as student_number,
+            cast(null as int64) as academic_year,
+            cast(null as int64) as schoolid,
+            cast(null as string) as advisory_section_number,
+            cast(null as string) as advisory_name,
+            cast(null as string) as advisor_lastfirst
+          limit 0
     expect:
       rows:
         - student_number: 4
@@ -402,6 +426,18 @@ unit_tests:
       # empty: left-joined, contributes nothing to the status under test
       - input: ref('int_focus__school_year_first_day')
         rows: []
+      # empty: left-joined, contributes nothing to the logic under test
+      - input: ref('int_focus__advisory')
+        format: sql
+        rows: |
+          select
+            cast(null as int64) as student_number,
+            cast(null as int64) as academic_year,
+            cast(null as int64) as schoolid,
+            cast(null as string) as advisory_section_number,
+            cast(null as string) as advisory_name,
+            cast(null as string) as advisor_lastfirst
+          limit 0
     expect:
       rows:
         - student_enrollment_id: 60

@@ -2,10 +2,11 @@ models:
   - name: dim_dates
     description: >-
       Generated calendar date dimension. One row per calendar date from
-      2000-01-01 through 9999-12-31. Conformed dimension joinable from any fact
-      or dimension in the mart via DATE key.
+      2000-01-01 through 2100-12-31, plus 9999-12-31, the open end date of
+      effective-dated rows. Conformed dimension joinable from any fact or
+      dimension in the mart via DATE key.
     config:
-      materialized: table
+      materialized: view
     columns:
       - name: date_key
         data_type: date
@@ -14,7 +15,6 @@ models:
         constraints:
           - type: primary_key
             warn_unsupported: false
-            warn_unenforced: false
         data_tests:
           - unique
           - not_null
