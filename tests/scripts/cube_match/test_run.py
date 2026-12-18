@@ -454,3 +454,27 @@ def test_result_json_writes_no_rows_as_true_or_false():
     default = report.result_json(r)["sheets"]["BAN 1"]["default"]
     assert default["no_dashboard_rows"] is True
     assert default["no_cube_rows"] is True
+
+
+def test_parallel_run_finds_the_same_as_a_serial_run():
+    serial = run.run(
+        _dashboard(rules=[_sc_rule()]),
+        FakeCube(),
+        FakeWarehouse(filter_differ=True, rule_students=SEVEN),
+        PUBLISHED,
+        "production",
+        seed=1,
+        workers=1,
+    )
+    parallel = run.run(
+        _dashboard(rules=[_sc_rule()]),
+        FakeCube(),
+        FakeWarehouse(filter_differ=True, rule_students=SEVEN),
+        PUBLISHED,
+        "production",
+        seed=1,
+        workers=6,
+    )
+    assert report.result_json(serial) | {"checked_at": "", "seconds": 0} == (
+        report.result_json(parallel) | {"checked_at": "", "seconds": 0}
+    )

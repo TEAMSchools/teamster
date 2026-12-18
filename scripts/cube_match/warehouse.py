@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+import threading
 import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -14,6 +15,7 @@ PROJECT = "teamster-332318"
 # A table written this recently may be part of a dbt build still writing its
 # neighbors, so a check that read it runs once more.
 SETTLE = timedelta(minutes=5)
+CACHE = timedelta(minutes=1)
 
 _TABLE = re.compile(r"(?:`?[\w-]+`?\.)?`?(kipptaf_\w+)`?\.`?(\w+)`?", re.IGNORECASE)
 
@@ -44,13 +46,23 @@ class Warehouse:
         project: The project queries run in.
     """
 
-    def __init__(self, client: Any | None = None, project: str = PROJECT) -> None:
+    def __init__(
+        self,
+        client: Any | None = None,
+        project: str = PROJECT,
+        clock: Callable[[], datetime] = lambda: datetime.now(UTC),
+    ) -> None:
         if client is None:
             from google.cloud import bigquery
 
             client = bigquery.Client(project=project)
         self._client = client
         self._project = project
+        self._clock = clock
+        # Modified times read within the last minute, reused by later checks.
+        self._stamps: dict[str, datetime | None] = {}
+        self._read_at: dict[str, datetime] = {}
+        self._lock = threading.Lock()
 
     def run(self, sql: str) -> QueryResult:
         """Run one query and return its rows."""
@@ -74,24 +86,37 @@ class Warehouse:
         return list(seen)
 
     def modified(self, tables: list[str]) -> dict[str, datetime]:
-        """Return each table's last-modified time, read free from `__TABLES__`."""
-        out: dict[str, datetime] = {}
-        by_dataset: dict[str, list[str]] = {}
-        for t in tables:
-            ds, name = t.split(".", 1)
-            by_dataset.setdefault(ds, []).append(name)
-        for ds, names in by_dataset.items():
-            listed = ", ".join(f"'{n}'" for n in names)
+        """Return each table's last data change, in one regional query.
+
+        Times read within the last minute are reused; a table with no recorded
+        change is left out.
+        """
+        now = self._clock()
+        with self._lock:
+            stale = [
+                t
+                for t in tables
+                if t not in self._read_at or now - self._read_at[t] > CACHE
+            ]
+        if stale:
+            listed = ", ".join(f"'{t}'" for t in stale)
             rows = self.run(
-                "SELECT table_id, last_modified_time "
-                f"FROM `{self._project}.{ds}.__TABLES__` "
-                f"WHERE table_id IN ({listed})"
+                "SELECT table_schema, table_name, storage_last_modified_time "
+                f"FROM `{self._project}`.`region-us`.INFORMATION_SCHEMA.TABLE_STORAGE "
+                f"WHERE CONCAT(table_schema, '.', table_name) IN ({listed})"
             ).rows
-            for r in rows:
-                out[f"{ds}.{r['table_id']}"] = datetime.fromtimestamp(
-                    r["last_modified_time"] / 1000, tz=UTC
-                )
-        return out
+            found = {
+                f"{r['table_schema']}.{r['table_name']}": r[
+                    "storage_last_modified_time"
+                ]
+                for r in rows
+            }
+            with self._lock:
+                for t in stale:
+                    self._stamps[t] = found.get(t)
+                    self._read_at[t] = now
+        with self._lock:
+            return {t: self._stamps[t] for t in tables if self._stamps.get(t)}
 
 
 def run_settled(

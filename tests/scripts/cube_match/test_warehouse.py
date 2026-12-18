@@ -1,3 +1,4 @@
+import re
 from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 
@@ -17,10 +18,17 @@ class FakeClient:
 
     def query(self, sql):
         self.queries.append(sql)
-        if "__TABLES__" in sql:
+        if "TABLE_STORAGE" in sql:
             stamp = NOW - timedelta(minutes=self.minutes)
-            ms = int(stamp.timestamp() * 1000)
-            rows = [{"table_id": "t", "last_modified_time": ms}]
+            names = re.findall(r"'([a-z_]+)\.([a-z_]+)'", sql)
+            rows = [
+                {
+                    "table_schema": ds,
+                    "table_name": t,
+                    "storage_last_modified_time": stamp,
+                }
+                for ds, t in names
+            ]
         else:
             rows = self.rows
         return SimpleNamespace(
@@ -53,9 +61,9 @@ def test_tables_in_finds_both_sides():
 
 def _queries_run(minutes_ago):
     client = FakeClient(modified_minutes_ago=minutes_ago)
-    wh = warehouse.Warehouse(client=client)
+    wh = warehouse.Warehouse(client=client, clock=lambda: NOW)
     warehouse.run_settled(wh, "SELECT * FROM kipptaf_marts.t", now=lambda: NOW)
-    return [q for q in client.queries if "__TABLES__" not in q]
+    return [q for q in client.queries if "TABLE_STORAGE" not in q]
 
 
 def test_run_settled_reruns_once_after_recent_write():
@@ -79,5 +87,49 @@ def test_run_settled_checks_base_tables_behind_a_view():
     warehouse.run_settled(
         wh, "SELECT * FROM kipptaf_tableau.some_view", now=lambda: NOW
     )
-    tables_queries = [q for q in client.queries if "__TABLES__" in q]
+    tables_queries = [q for q in client.queries if "TABLE_STORAGE" in q]
     assert any("base_table" in q for q in tables_queries)
+
+
+class RegionalClient(FakeClient):
+    def query(self, sql):
+        self.queries.append(sql)
+        if "TABLE_STORAGE" in sql:
+            stamp = NOW - timedelta(minutes=self.minutes)
+            rows = [
+                {
+                    "table_schema": "kipptaf_marts",
+                    "table_name": "a",
+                    "storage_last_modified_time": stamp,
+                },
+                {
+                    "table_schema": "kipptaf_students",
+                    "table_name": "b",
+                    "storage_last_modified_time": None,
+                },
+            ]
+            return SimpleNamespace(
+                result=lambda: rows, total_bytes_billed=0, referenced_tables=[]
+            )
+        return super().query(sql)
+
+
+def test_modified_reads_every_dataset_in_one_regional_query():
+    client = RegionalClient()
+    wh = warehouse.Warehouse(client=client, clock=lambda: NOW)
+    out = wh.modified(["kipptaf_marts.a", "kipptaf_students.b"])
+    assert len(client.queries) == 1
+    assert out["kipptaf_marts.a"] == NOW - timedelta(minutes=60)
+    assert "kipptaf_students.b" not in out
+
+
+def test_modified_is_cached_for_a_minute():
+    client = RegionalClient()
+    now = [NOW]
+    wh = warehouse.Warehouse(client=client, clock=lambda: now[0])
+    wh.modified(["kipptaf_marts.a"])
+    wh.modified(["kipptaf_marts.a"])
+    assert len(client.queries) == 1
+    now[0] = NOW + timedelta(seconds=61)
+    wh.modified(["kipptaf_marts.a"])
+    assert len(client.queries) == 2

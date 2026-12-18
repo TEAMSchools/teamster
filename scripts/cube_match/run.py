@@ -19,8 +19,10 @@ from __future__ import annotations
 
 import dataclasses
 import random
+import threading
 import time
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 
@@ -65,8 +67,10 @@ class RunResult:
 
 
 class _Ctx:
-    def __init__(self, d, cube, wh, r):
+    def __init__(self, d, cube, wh, r, workers=1):
         self.d, self.cube, self.wh, self.r = d, cube, wh, r
+        self.workers = workers
+        self.lock = threading.Lock()
         self.cells: dict[str, list[Cell]] = {}
         self.diffs: dict[str, list[rules.StudentDiff]] = {}
         self.rule_students: dict[str, set[str]] = {}
@@ -76,8 +80,18 @@ class _Ctx:
 
     def query(self, sql: str):
         out = run_settled(self.wh, sql)
-        self.r.bytes_billed += out.bytes_billed
+        with self.lock:
+            self.r.bytes_billed += out.bytes_billed
         return out
+
+    def parallel(self, items, fn) -> None:
+        """Run `fn` over `items` on the worker pool; each call reports its own errors."""
+        if self.workers <= 1:
+            for item in items:
+                fn(item)
+            return
+        with ThreadPoolExecutor(max_workers=self.workers) as pool:
+            list(pool.map(fn, items))
 
     def raw_member(self, query: dict) -> str | None:
         member = (query.get("measures") or query.get("dimensions") or [""])[0]
@@ -140,10 +154,11 @@ class _Ctx:
         left, results = rules.explain(
             sheet, off, diffs, self.d.rules, self.applicable_students(sheet)
         )
-        for res in results:
-            prior = self.rule_totals.get(res.rule)
-            if prior is None or res.students > prior.students:
-                self.rule_totals[res.rule] = res
+        with self.lock:
+            for res in results:
+                prior = self.rule_totals.get(res.rule)
+                if prior is None or res.students > prior.students:
+                    self.rule_totals[res.rule] = res
         return left, results
 
     def filter_unexplained(self, sheet: Sheet, f, found: list[Cell], idx: int) -> int:
@@ -185,6 +200,7 @@ def run(
     budget_s: int = 900,
     clock: Callable[[], float] = time.monotonic,
     seed: int | None = None,
+    workers: int = 12,
 ) -> RunResult:
     """Check one dashboard; see the module docstring for the steps.
 
@@ -198,10 +214,11 @@ def run(
         budget_s: Seconds the run may take; steps 1 and 2 ignore it.
         clock: Seconds, monotonic; replaced in tests.
         seed: Fixes the sample, for a rerun of the same draw.
+        workers: Checks run at once; BigQuery handles them in parallel.
     """
     start = clock()
     r = RunResult(d.key, target, datetime.now(UTC).isoformat(timespec="seconds"))
-    ctx = _Ctx(d, cube, wh, r)
+    ctx = _Ctx(d, cube, wh, r, workers=workers)
     over = lambda: clock() - start > budget_s  # noqa: E731
 
     # 0. Formulas still current.
@@ -225,9 +242,8 @@ def run(
     r.no_formulas = [s.name for s in _live(d) if not s.formulas]
 
     # 1. Default cells, and what Cube serves.
-    for sheet in _live(d):
-
-        def default(sheet=sheet):
+    def step_1(sheet):
+        def default():
             found = ctx.compare(sheet)
             ctx.cells[sheet.name] = found
             r.default[sheet.name] = compare.summary(found)
@@ -235,38 +251,49 @@ def run(
             cube_sql = ctx.compile(sheet.cube_query)
             stamps = wh.modified(wh.tables_in(cube_sql)).values()
             fact_modified = max(stamps, default=None)
-            r.served.append(
-                freshness.served(
-                    sheet, found, loaded.rows, loaded.rollup_refreshed, fact_modified
+            with ctx.lock:
+                r.served.append(
+                    freshness.served(
+                        sheet,
+                        found,
+                        loaded.rows,
+                        loaded.rollup_refreshed,
+                        fact_modified,
+                    )
                 )
-            )
 
         _safely(ctx, sheet, default)
+
+    ctx.parallel(_live(d), step_1)
     r.steps_reached = 1
 
     # 2. Every value of every mapped filter, its default dropped, with rules
     # applied to what differs.
+    jobs = []
     for sheet in _live(d):
         r.filters[sheet.name] = {}
         r.cube_gaps[sheet.name] = [f.caption for f in sheet.filters if not f.member]
-        for f in sheet.filters:
-            if not (f.member and f.column):
-                continue
+        jobs += [(sheet, f) for f in sheet.filters if f.member and f.column]
 
-            def each(sheet=sheet, f=f):
-                found = ctx.compare(sheet, group_by=[f], testing=f.caption)
-                keys = [
-                    *sheet.keys,
-                    *[g.column for g in compare.extra_groupings(sheet, [f])],
-                ]
-                idx = keys.index(f.column)
-                values = sorted({c.key[idx] for c in found if c.key[idx] is not None})
+    def step_2(job):
+        sheet, f = job
+
+        def each():
+            found = ctx.compare(sheet, group_by=[f], testing=f.caption)
+            keys = [
+                *sheet.keys,
+                *[g.column for g in compare.extra_groupings(sheet, [f])],
+            ]
+            idx = keys.index(f.column)
+            values = sorted({c.key[idx] for c in found if c.key[idx] is not None})
+            unexplained = ctx.filter_unexplained(sheet, f, found, idx)
+            with ctx.lock:
                 ctx.domains.setdefault(sheet.name, {})[f.caption] = values
-                r.filters[sheet.name][f.caption] = ctx.filter_unexplained(
-                    sheet, f, found, idx
-                )
+                r.filters[sheet.name][f.caption] = unexplained
 
-            _safely(ctx, sheet, each)
+        _safely(ctx, sheet, each)
+
+    ctx.parallel(jobs, step_2)
     r.steps_reached = 2
 
     rng = random.Random(seed)
@@ -280,6 +307,9 @@ def run(
         # Step 7 is the report itself: every step ran.
         r.steps_reached = 7
 
+    # Parallel steps finish in any order; sort what they appended.
+    r.served.sort(key=lambda sv: sv.sheet)
+    r.not_checked.sort()
     r.confidence_line = sample.confidence_line(
         r.combos_checked, r.combos_differing, exhaustive=r.exhaustive
     )
@@ -293,10 +323,16 @@ def _combos(ctx: _Ctx, rng: random.Random, seed: int | None) -> None:
     by_name = {s.name: s for s in sheets}
     drawn = sample.draw(sheets, ctx.domains, seed=seed)
     r.combos_target = len(drawn)
-    for first in drawn:
-        sheet = by_name[first.sheet]
 
-        def check(combo=first, sheet=sheet):
+    def check(item):
+        index, combo = item
+        sheet = by_name[combo.sheet]
+        # Each combination has its own seeded draw, so a parallel run redraws
+        # exactly what a serial run would.
+        own = random.Random(f"{seed}:{index}")
+
+        def one():
+            nonlocal combo
             # A combination on fewer than 10 students is redrawn on the same
             # sheet, a few times at most; one never large enough is not checked.
             for _ in range(5):
@@ -311,37 +347,45 @@ def _combos(ctx: _Ctx, rng: random.Random, seed: int | None) -> None:
                 n = ctx.query(
                     f"SELECT COUNT(DISTINCT {sheet.student_column}) AS n FROM ({rows_sql})"
                 ).rows[0]["n"]
-                again = sample.redraw(combo, n, sheets, ctx.domains, rng)
+                again = sample.redraw(combo, n, sheets, ctx.domains, own)
                 if again is None:
                     break
-                r.combos_redrawn += 1
+                with ctx.lock:
+                    r.combos_redrawn += 1
                 combo = again
             else:
                 return
             found = ctx.compare(sheet, values=values)
-            r.combos_checked += 1
+            differs = False
             if any(c.status != "match" for c in found):
                 left, _ = ctx.explain(sheet, found, ctx.student_diffs(sheet, values))
-                if left:
-                    r.combos_differing += 1
+                differs = bool(left)
+            with ctx.lock:
+                r.combos_checked += 1
+                r.combos_differing += int(differs)
 
-        _safely(ctx, sheet, check)
+        _safely(ctx, sheet, one)
+
+    ctx.parallel(list(enumerate(drawn)), check)
 
 
 def _rules(ctx: _Ctx, rng: random.Random, seed: int | None) -> None:
-    for sheet in _live(ctx.d):
+    def explain_sheet(sheet):
         found = ctx.cells.get(sheet.name)
         if found is None:
-            continue
+            return
 
-        def explain(sheet=sheet, found=found):
+        def explain():
             diffs = ctx.student_diffs(sheet)
-            ctx.diffs[sheet.name] = diffs
             left, _ = ctx.explain(sheet, found, diffs)
-            ctx.r.unexplained[sheet.name] = len(left)
+            with ctx.lock:
+                ctx.diffs[sheet.name] = diffs
+                ctx.r.unexplained[sheet.name] = len(left)
 
         _safely(ctx, sheet, explain)
-    ctx.r.rules = list(ctx.rule_totals.values())
+
+    ctx.parallel(_live(ctx.d), explain_sheet)
+    ctx.r.rules = sorted(ctx.rule_totals.values(), key=lambda res: res.rule)
 
 
 def _clusters(ctx: _Ctx, rng: random.Random, seed: int | None) -> None:
