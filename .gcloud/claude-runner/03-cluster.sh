@@ -12,6 +12,19 @@ network=REPLACE_ME_DAGSTER_VPC
 subnet=claude-runner-pilot
 cluster=claude-runner-pilot
 
+# Nodes run as the Compute Engine default account, which Google creates with
+# roles/editor on the project. Give it the GKE node role and image reads, then
+# drop editor. The grants come first: a bad role name stops the script before
+# the nodes lose access.
+project_number="$(gcloud projects describe "${pilot_project}" --format='value(projectNumber)')"
+node_sa="serviceAccount:${project_number}-compute@developer.gserviceaccount.com"
+gcloud projects add-iam-policy-binding "${pilot_project}" \
+	--member="${node_sa}" --role=roles/container.defaultNodeServiceAccount
+gcloud projects add-iam-policy-binding "${pilot_project}" \
+	--member="${node_sa}" --role=roles/artifactregistry.reader
+gcloud projects remove-iam-policy-binding "${pilot_project}" \
+	--member="${node_sa}" --role=roles/editor
+
 gcloud container clusters create-auto "${cluster}" \
 	--project="${pilot_project}" \
 	--region="${region}" \

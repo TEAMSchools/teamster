@@ -1,5 +1,6 @@
 # One build per image; 05-images.sh submits it 5 times with different
-# substitutions. BuildKit is required so Dockerfile.dockerignore applies.
+# substitutions. The build context is the uploaded folder. BuildKit is required
+# so Dockerfile.dockerignore applies.
 steps:
   - name: gcr.io/cloud-builders/docker
     env:
@@ -8,8 +9,10 @@ steps:
       - build
       - --file=${_DOCKERFILE}
       - --tag=${_IMAGE}
-      - ${_CONTEXT}
+      - .
 images:
   - ${_IMAGE}
 options:
   logging: CLOUD_LOGGING_ONLY
+  # the default machine is slow on the runner image's dbt deps and uv sync
+  machineType: E2_HIGHCPU_8
