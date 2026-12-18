@@ -302,8 +302,9 @@ Unless the user says they are the data model owner:
   the owner finds the PR: CODEOWNERS requests the owner's review only for
   `models/marts/`.
 - A choice the PR cannot work without (the grain of a new domain `int_` it
-  needs) stays in the PR. Follow the existing conventions and list it under
-  "Owner decisions" the same way.
+  needs) stays in the PR, except one only a waiting new mart or expectation
+  grain needs. Follow the existing conventions and list it under "Owner
+  decisions" the same way.
 - Before treating a choice as open, read the latest comments on its issue. A
   decision recorded there settles it, even while the issue stays open.
 
@@ -312,7 +313,10 @@ grade band, a date cutoff, dropping rows outside a calendar) is a business rule.
 List each one in the PR for the domain owner to confirm; a code comment (S20 in
 `.claude/rules/dbt-sql.md`) names it but does not approve it. A fixed year where
 a source's data starts or a system cutover happens is not one of these: its S20
-comment is enough.
+comment is enough. Any item listed for the domain owner to confirm (this filter,
+or a threshold the reviewer cannot classify as goal or decode) blocks the merge
+until the domain owner confirms it in the PR or its issue; the rest of the PR
+keeps building meanwhile.
 
 The label decides who approves a choice, not whether it is checked. Author and
 reviewer still test each owner-scoped choice against the A, S, and R rules and
