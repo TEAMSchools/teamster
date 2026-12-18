@@ -23,7 +23,7 @@ models:
           # A test runs only when its model builds, so the view keeps the
           # int_assessments__administrations_union tick to re-run its tests.
           automation_condition:
-            cron_schedule: 30 0,10,13,15,17 * * *
+            cron_schedule: 30 0,5,10,13,15,17 * * *
     columns:
       - name: assessment_administration_key
         data_type: string

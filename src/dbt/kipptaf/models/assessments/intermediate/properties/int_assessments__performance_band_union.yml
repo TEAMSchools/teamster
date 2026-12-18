@@ -16,7 +16,7 @@ models:
           # The assessment star's tick; the scores fact reads this model.
           # Refs #4559, #4821
           automation_condition:
-            cron_schedule: 30 0,10,13,15,17 * * *
+            cron_schedule: 30 0,5,10,13,15,17 * * *
     # The scores fact joins on these 3 columns to read each score's level, so a
     # duplicate here would fan out the fact.
     data_tests:
