@@ -518,7 +518,8 @@ def _env_keys(spec, secret):
 
 
 def test_proxies_read_prod_field_names(deployments):
-    # prod's keys: dagster-cloud.yaml secretKeyRefs.
+    # prod's keys: dagster-cloud.yaml secretKeyRefs, plus the pilot-only extras
+    # host_key and bind_dn (.k8s/claude-runner/CLAUDE.md, 1Password items).
     # Overgrad and DeansList mount their whole Secret, as prod does.
     by_secret = {}
     for d in deployments.values():
@@ -529,7 +530,7 @@ def test_proxies_read_prod_field_names(deployments):
     assert by_secret == {
         "op-claude-renlearn-sftp": {"username", "password", "host_key"},
         "op-claude-illuminate-pg": {"username", "password"},
-        "op-claude-ldap": {"username", "password"},
+        "op-claude-ldap": {"bind_dn", "password"},
         "op-claude-ps-tunnel": {"username", "password"},
         "op-claude-ssh-known-hosts": {"known_hosts.txt"},
     }
