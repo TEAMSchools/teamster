@@ -219,3 +219,14 @@ def test_an_empty_default_export_is_not_a_match():
     )
     assert out[0].matched is False
     assert "default: the export is empty, so nothing was compared" in out[0].mismatches
+
+
+def test_export_rows_keeps_only_the_named_measure():
+    sheet = _sheet()
+    sheet.export_names["value"] = "Measure Values"
+    sheet.export_rows = {"Measure Names": "School-Level"}
+    rows = [
+        {"Region": "Camden", "Measure Names": "School-Level", "Measure Values": "50%"},
+        {"Region": "Camden", "Measure Names": "Region-Level", "Measure Values": "40%"},
+    ]
+    assert setup_sheets._from_export(sheet, rows) == {("Camden",): 50.0}
