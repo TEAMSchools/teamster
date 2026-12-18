@@ -52,6 +52,7 @@ class RunResult:
     served: list[freshness.Served] = field(default_factory=list)
     combos_target: int = 0
     combos_checked: int = 0
+    combos_small: int = 0
     combos_redrawn: int = 0
     combos_differing: int = 0
     exhaustive: bool = False
@@ -132,7 +133,9 @@ class _Ctx:
         cube_sql = self.pruned_sql(sheet, cube_sql, values, force_prune)
         where = compare.dash_where(sheet, values, exclude)
         sql = compare.cell_sql(sheet, cube_sql, cols, where=where, group_by=group_by)
-        return compare.cells(self.query(sql), [k for k in cols if k != "value"])
+        return compare.cells(
+            self.query(sql), [k for k in cols if k != "value"], sheet.zero_is_blank
+        )
 
     def student_diffs(
         self, sheet: Sheet, values=None, testing=None, group_by=()
@@ -401,6 +404,7 @@ def run(
     ctx.parallel(jobs, step_2)
     r.steps_reached = 2
 
+    # trunk-ignore(bandit/B311): seeded sampling for a reproducible check, not security
     rng = random.Random(seed)
     steps = [_combos, _rules, _clusters, _drill_matching]
     for number, step in enumerate(steps, start=3):
@@ -444,6 +448,7 @@ def _combos(ctx: _Ctx, rng: random.Random, seed: int | None) -> None:
         sheet = by_name[combo.sheet]
         # Each combination has its own seeded draw, so a parallel run redraws
         # exactly what a serial run would.
+        # trunk-ignore(bandit/B311): seeded sampling for a reproducible check, not security
         own = random.Random(f"{seed}:{index}")
 
         def one():
@@ -462,6 +467,7 @@ def _combos(ctx: _Ctx, rng: random.Random, seed: int | None) -> None:
                     "{dims}", ""
                 )
                 n = ctx.query(
+                    # trunk-ignore(bandit/B608): SQL built from the dashboard file the analyst writes, run read-only
                     f"SELECT COUNT(DISTINCT {sheet.student_column}) AS n FROM ({rows_sql})"
                 ).rows[0]["n"]
                 again = sample.redraw(combo, n, sheets, ctx.domains, own)
@@ -471,6 +477,8 @@ def _combos(ctx: _Ctx, rng: random.Random, seed: int | None) -> None:
                     r.combos_redrawn += 1
                 combo = again
             else:
+                with ctx.lock:
+                    r.combos_small += 1
                 return
             found = ctx.compare(sheet, values=values)
             differs = False
@@ -547,6 +555,7 @@ def _drill_matching(ctx: _Ctx, rng: random.Random, seed: int | None) -> None:
     for sheet in _live(ctx.d):
         for c in clusters_mod.matching_sample(ctx.cells.get(sheet.name, []), seed=seed):
             pool.append((sheet.name, c))
+    # trunk-ignore(bandit/B311): seeded sampling for a reproducible check, not security
     picked = random.Random(seed).sample(
         pool, min(clusters_mod.MATCHING_SAMPLE, len(pool))
     )

@@ -134,6 +134,14 @@ def render(r: RunResult) -> str:
         f"- {r.combos_checked} of {r.combos_target} combinations checked, "
         f"{r.combos_redrawn} redrawn for fewer than 10 students, "
         f"{r.combos_differing} differ unexplained",
+    ]
+    if r.combos_small:
+        lines.append(
+            f"- {r.combos_small} not checked: still fewer than 10 students after "
+            "5 redraws on their sheet. Validated needs every combination checked; "
+            "map another filter on that sheet so its pairs hold more students"
+        )
+    lines += [
         "",
         "## Rules",
     ]
@@ -212,6 +220,7 @@ def result_json(r: RunResult) -> dict:
         "combinations": {
             "checked": r.combos_checked,
             "redrawn": r.combos_redrawn,
+            "too_small": r.combos_small,
             "differing": mask(r.combos_differing),
             "exhaustive": r.exhaustive,
         },

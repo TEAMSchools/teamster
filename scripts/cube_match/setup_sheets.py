@@ -100,6 +100,7 @@ def _candidates(sheet: Sheet, wh, rng: random.Random, extra: int) -> list[dict]:
             # A view filter on an "everything except" filter sets what it
             # leaves out, so one value cannot be exported through it.
             continue
+        # trunk-ignore(bandit/B608): SQL built from the dashboard file the analyst writes, run read-only
         sql = f"SELECT DISTINCT {f.column} AS v FROM ({fill(sheet, group_by=[f])}) LIMIT 50"
         for row in wh.run(sql).rows:
             value = row["v"]
@@ -122,6 +123,7 @@ def setup(
     except Exception as exc:  # noqa: BLE001 - setup reports, never stops
         why = f"not set up: the TEMP-CB copy could not be published ({exc})"
         return [SheetSetup(s.name, mismatches=[why]) for s in live]
+    # trunk-ignore(bandit/B311): seeded sampling for a reproducible check, not security
     rng = random.Random(seed)
     out = []
     for sheet in live:

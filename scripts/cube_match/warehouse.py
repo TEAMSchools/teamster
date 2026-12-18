@@ -117,7 +117,7 @@ class Warehouse:
                     self._stamps[t] = found.get(t)
                     self._read_at[t] = now
         with self._lock:
-            return {t: self._stamps[t] for t in tables if self._stamps.get(t)}
+            return {t: s for t in tables if (s := self._stamps.get(t)) is not None}
 
 
 def run_settled(

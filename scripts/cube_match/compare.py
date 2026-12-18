@@ -127,11 +127,12 @@ def prune(sql: str, tables: list[dict], year: int) -> str:
             rf"(?:`?teamster-332318`?\.)?`?{re.escape(dataset)}`?\.`?{re.escape(table)}`?(?!\w)"
         )
         source = (
+            # trunk-ignore(bandit/B608): SQL built from the dashboard file the analyst writes, run read-only
             f"(SELECT * FROM `teamster-332318.{dataset}.{table}` "
             f"WHERE {spec['column']} BETWEEN DATE '{year}-07-01' "
             f"AND DATE '{year + 1}-06-30')"
         )
-        sql = pattern.sub(lambda _: source, sql)
+        sql = pattern.sub(lambda _, s=source: s, sql)
     return sql
 
 
@@ -164,13 +165,17 @@ def dash_where(
     for caption, dropped in (exclude or {}).items():
         f = by_caption[caption]
         keep = [v for v in dropped if v is not None]
-        tests = []
+        listed = ", ".join(_literal(v) for v in keep)
         if None in dropped:
-            tests.append(f"{f.column} IS NOT NULL")
-        if keep:
-            listed = ", ".join(_literal(v) for v in keep)
-            tests.append(f"CAST({f.column} AS STRING) NOT IN ({listed})")
-        parts.append("(" + " AND ".join(tests) + ")")
+            tests = [f"{f.column} IS NOT NULL"]
+            if keep:
+                tests.append(f"CAST({f.column} AS STRING) NOT IN ({listed})")
+            parts.append("(" + " AND ".join(tests) + ")")
+        elif keep:
+            # Tableau's except list and Cube's notEquals both keep NULL rows.
+            parts.append(
+                f"({f.column} IS NULL OR CAST({f.column} AS STRING) NOT IN ({listed}))"
+            )
     return " AND ".join(parts) or "TRUE"
 
 
@@ -216,7 +221,8 @@ def cube_columns(sheet: Sheet, group_by: Sequence[FilterMap] = ()) -> dict[str, 
     dims = sheet.cube_query.get("dimensions") or []
     cols = {key: alias(dim) for key, dim in zip(sheet.keys, dims, strict=False)}
     for f in extra_groupings(sheet, group_by):
-        cols[f.column] = alias(f.member)
+        if f.column and f.member:
+            cols[f.column] = alias(f.member)
     cols["value"] = alias(sheet.cube_query["measures"][0])
     return cols
 
@@ -258,6 +264,7 @@ def cell_sql(
         f"COALESCE({_key_expr('d', k)}, {_key_expr('c', k)}) AS {k}, " for k in keys
     )
     return (
+        # trunk-ignore(bandit/B608): SQL built from the dashboard file the analyst writes, run read-only
         f"WITH dash AS (SELECT *, TRUE AS __present FROM ({fill(sheet, where, group_by)})),\n"
         f"cube_side AS (SELECT {picked}{columns['value']} AS value, "
         f"TRUE AS __present FROM ({cube_sql}))\n"
@@ -283,17 +290,26 @@ def _status(in_d: bool, in_c: bool, dv, cv) -> Status:
     return "match" if float(dv) == float(cv) else "differ"
 
 
-def cells(result: QueryResult, keys: list[str]) -> list[Cell]:
-    """Turn the comparison query's rows into cells."""
+def cells(
+    result: QueryResult, keys: list[str], zero_is_blank: bool = False
+) -> list[Cell]:
+    """Turn the comparison query's rows into cells.
+
+    With `zero_is_blank`, a 0 on one side against a blank on the other is a
+    match: the sheet shows no mark for a count of 0.
+    """
     out = []
     for r in result.rows:
         dv, cv = r["dash_value"], r["cube_value"]
+        status = _status(r["in_dash"], r["in_cube"], dv, cv)
+        if zero_is_blank and status == "zero_vs_blank":
+            status = "match"
         out.append(
             Cell(
                 key=tuple(r[k] for k in keys),
                 dashboard=None if dv is None else float(dv),
                 cube=None if cv is None else float(cv),
-                status=_status(r["in_dash"], r["in_cube"], dv, cv),
+                status=status,
                 in_dashboard=bool(r["in_dash"]),
                 in_cube=bool(r["in_cube"]),
             )

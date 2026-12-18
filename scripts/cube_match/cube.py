@@ -137,6 +137,7 @@ def urlopen_json(method: str, url: str, headers: dict, body: dict | None) -> Any
         headers={**headers, "Content-Type": "application/json"},
     )
     try:
+        # trunk-ignore(bandit/B310): the URL is the configured Cube REST endpoint
         with urllib.request.urlopen(req, timeout=TIMEOUT_SECONDS) as resp:
             return json.loads(resp.read())
     except urllib.error.HTTPError as exc:

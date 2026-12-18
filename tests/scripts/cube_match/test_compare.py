@@ -83,7 +83,7 @@ def test_differ_and_one_sided_statuses():
 def test_keys_are_trimmed_in_the_join():
     sql = compare.cell_sql(_sheet(), "SELECT 1", compare.cube_columns(_sheet()))
     assert "TRIM(CAST(d.region AS STRING))" in sql
-    assert f"TRIM(CAST(c.region AS STRING))" in sql
+    assert "TRIM(CAST(c.region AS STRING))" in sql
 
 
 def test_no_cube_reserved_word_as_a_name():
@@ -262,3 +262,23 @@ def test_display_casts_to_numeric_first_like_bigquery():
     # NUMERIC cast keeps 9 decimals, so the comparison query reads 3.
     sheet = _sheet(decimals=0, percent=False)
     assert compare.display(2.4999999999999996, sheet) == 3.0
+
+
+def test_exclusive_default_without_null_keeps_null_rows_on_the_dashboard_side():
+    sheet = _sheet()
+    sheet.filters[0] = dashfile.FilterMap(
+        "Grade Level", "grade_level", f"{V}.grade_level", ["K"], exclude=True
+    )
+    excl = compare.effective_exclusions(sheet)
+    assert compare.dash_where(sheet, {}, excl) == (
+        "(grade_level IS NULL OR CAST(grade_level AS STRING) NOT IN ('K'))"
+    )
+
+
+def test_zero_is_blank_sheet_reads_zero_against_blank_as_a_match():
+    cells = compare.cells(
+        _result(("Camden", True, True, None, 0.0), ("Miami", True, True, 1.0, 0.0)),
+        ["region"],
+        zero_is_blank=True,
+    )
+    assert [c.status for c in cells] == ["match", "differ"]

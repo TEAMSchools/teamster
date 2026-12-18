@@ -131,3 +131,17 @@ def test_rows_diff_carries_the_filter_column():
     assert "student_number, grade_level" in sql
     assert f"{V}__grade_level AS grade_level" in sql
     assert "TRIM(CAST(d.grade_level AS STRING))" in sql
+
+
+def test_rule_covers_only_differences_on_its_higher_side():
+    diffs = [rules.StudentDiff(("Camden",), "s1", "cube_only")]
+    left, results = rules.explain(
+        _sheet(), [_cell("Camden")], diffs, [_rule()], {"self-contained": {"s1"}}
+    )
+    assert left == [_cell("Camden")]
+    assert results[0].students == 0
+    diffs = [rules.StudentDiff(("Camden",), "s1", "value_differs")]
+    left, _ = rules.explain(
+        _sheet(), [_cell("Camden")], diffs, [_rule()], {"self-contained": {"s1"}}
+    )
+    assert left == []

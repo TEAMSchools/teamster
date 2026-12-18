@@ -101,6 +101,7 @@ def rows_diff_sql(
         "{dims}", "".join(f", {f.column}" for f in extras)
     )
     return (
+        # trunk-ignore(bandit/B608): SQL built from the dashboard file the analyst writes, run read-only
         f"WITH d AS (SELECT DISTINCT {dash_cols}, TRUE AS __present FROM ({rows})),\n"
         f"c AS (SELECT DISTINCT {cube_cols}, TRUE AS __present FROM ({cube_rows_sql})),\n"
         f"j AS (SELECT {out_keys},\n"
@@ -120,9 +121,17 @@ def diffs_from(rows: list[dict], keys: list[str]) -> list[StudentDiff]:
     ]
 
 
+def fits(rule: Rule, kind: str) -> bool:
+    """Whether a student difference of this kind is on the side the rule names."""
+    side = "dashboard_only" if rule.higher == "dashboard" else "cube_only"
+    return kind in (side, "value_differs")
+
+
 def covered(rule: Rule, diffs: list[StudentDiff], rule_students: set[str]) -> set[str]:
-    """Return the differing students a rule covers."""
-    return {d.student for d in diffs if d.student in rule_students}
+    """Return the differing students a rule covers, on the side it names."""
+    return {
+        d.student for d in diffs if d.student in rule_students and fits(rule, d.kind)
+    }
 
 
 def explain(
@@ -142,18 +151,24 @@ def explain(
         rule_students: Each rule's covered students, from its `students` query.
     """
     applicable = [r for r in rules if sheet.name in r.sheets]
-    by_cell: dict[tuple, set[str]] = {}
+    by_cell: dict[tuple, list[StudentDiff]] = {}
     for d in diffs:
-        by_cell.setdefault(tuple(str(v) for v in d.key), set()).add(d.student)
+        by_cell.setdefault(tuple(str(v) for v in d.key), []).append(d)
     explained_by: dict[str, int] = {r.id: 0 for r in applicable}
     left = []
     for cell in differing:
-        students = by_cell.get(tuple(str(v) for v in cell.key), set())
-        union = set().union(*(rule_students.get(r.id, set()) for r in applicable))
-        if students and students <= union:
-            for r in applicable:
-                if students & rule_students.get(r.id, set()):
-                    explained_by[r.id] += 1
+        cell_diffs = by_cell.get(tuple(str(v) for v in cell.key), [])
+        covering = [
+            {
+                r.id
+                for r in applicable
+                if covered(r, [d], rule_students.get(r.id, set()))
+            }
+            for d in cell_diffs
+        ]
+        if cell_diffs and all(covering):
+            for rule_id in set().union(*covering):
+                explained_by[rule_id] += 1
         else:
             left.append(cell)
     results = []

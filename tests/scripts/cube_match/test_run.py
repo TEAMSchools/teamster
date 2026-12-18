@@ -407,7 +407,7 @@ def test_filter_difference_covered_by_a_rule_validates():
 
 def test_matching_cell_with_a_covered_student_still_validates():
     r = run.run(
-        _dashboard(rules=[_sc_rule(expected=(1, 10))]),
+        _dashboard(rules=[_sc_rule(expected=(1, 10), higher="cube")]),
         FakeCube(),
         FakeWarehouse(camden_diff=True, rule_students=["s1"]),
         PUBLISHED,
@@ -809,3 +809,20 @@ def test_sheet_fingerprints_reach_freshness_and_the_report():
     )
     assert r.to_reconfirm == []
     assert r.sheet_fingerprints == {"BAN 1": "same"}
+
+
+def test_combinations_too_small_to_check_are_named_in_the_report():
+    sheet = _sheet()
+    sheet.filters.append(
+        dashfile.FilterMap("Region", "region", f"{V}.region_name", None)
+    )
+    r = run.run(
+        _dashboard(sheets=[sheet]),
+        FakeCube(),
+        FakeWarehouse(students_per_combo=4),
+        PUBLISHED,
+        "production",
+        seed=1,
+    )
+    assert r.combos_small == r.combos_target > 0
+    assert "fewer than 10 students" in report.render(r)

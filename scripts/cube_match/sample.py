@@ -110,6 +110,7 @@ def draw(
     live = [s for s in sheets if not s.skip and _pairs(s, domains)]
     if possible(live, domains) <= n:
         return _every(live, domains)
+    # trunk-ignore(bandit/B311): seeded sampling for a reproducible check, not security
     rng = random.Random(seed)
     picked: dict[Combo, None] = {}
     for s in live:

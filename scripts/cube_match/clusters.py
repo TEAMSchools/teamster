@@ -122,6 +122,7 @@ def drill(
     for d in mine:
         out[d.kind] = out.get(d.kind, 0) + 1
     students = sorted({d.student for d in mine})
+    # trunk-ignore(bandit/B311): seeded sampling for a reproducible check, not security
     out["sample"] = random.Random(seed).sample(students, min(n, len(students)))
     return out
 
@@ -131,4 +132,5 @@ def matching_sample(
 ) -> list[Cell]:
     """Pick matching cells to drill, to show agreement goes below the totals."""
     matched = [c for c in cells if c.status == "match" and c.in_dashboard]
+    # trunk-ignore(bandit/B311): seeded sampling for a reproducible check, not security
     return random.Random(seed).sample(matched, min(n, len(matched)))

@@ -5,6 +5,8 @@ from __future__ import annotations
 
 import hashlib
 import re
+
+# trunk-ignore(bandit/B405): types only; parsing goes through defusedxml
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass, field
 

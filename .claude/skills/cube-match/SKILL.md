@@ -113,7 +113,19 @@ with a local Cube started from the branch (the `cube-ops` skill shows how).
      by School (BOY to MOY)"), each with its own `sql` and `cube_query`,
      `parameters` set to that value, and `worksheet` set to the Tableau
      worksheet they share. Runs never vary parameters.
-4. Run `setup`. A sheet whose SQL does not reproduce an export needs its SQL
+   - `zero_is_blank: true` on a count sheet where Tableau shows no mark for 0,
+     so Cube's 0 against a blank cell reads as a match. Never on a rate: a blank
+     rate has no denominator, which is not 0%.
+4. Set the file's top-level keys once per dashboard:
+   - `raw_members`: per Cube view, a member that is never null and that no
+     rollup holds, such as the view's primary key. A check filters on it to keep
+     Cube off its rollups; without it, every sheet on a view with a matching
+     rollup reads "not checked: Cube used a rollup". A member that can be null
+     quietly drops those rows from Cube's side.
+   - `prune` and `year_filter`: the facts a run may limit to one academic year
+     (`{table, column}`) and the filter caption that holds the year. Add a fact
+     only after a run's pruning guard shows the limit changes no default cell.
+5. Run `setup`. A sheet whose SQL does not reproduce an export needs its SQL
    fixed; that is a mapping problem, not a Cube finding.
 
 ## A run
@@ -137,9 +149,11 @@ A rule is a plain sentence, which side is higher, a `students` query returning
 the column `student` (the students it covers), an expected range, a kind
 (`deliberate`, `dashboard_fix`, `cube_fix`, `source_fix`, `owner_question`) and
 a task link unless deliberate. A cell is explained when every student behind its
-difference is covered. A judgment that cannot be written as a `students` query
-stays an open question. Draft each rule; the analyst says yes, edits it, or
-picks another kind. Set the expected range from the measured count, with a
+difference is covered on the side the rule names: a `higher: dashboard` rule
+covers students only the dashboard counts (or counts differently), never
+students only Cube counts. A judgment that cannot be written as a `students`
+query stays an open question. Draft each rule; the analyst says yes, edits it,
+or picks another kind. Set the expected range from the measured count, with a
 margin.
 
 ## Owner questions

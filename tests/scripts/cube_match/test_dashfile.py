@@ -58,6 +58,7 @@ def _dashboard(**changes):
         workbook="72b16a4a-b3a9-47e5-bdff-ae641d9ee9e6",
         views=["student_assessment_expectations_view"],
         owner_role="Teaching & Learning",
+        # trunk-ignore(gitleaks/asana-client-id): a test fixture task id, not a secret
         asana_task="1213823922716082",
         raw_members={
             "student_assessment_expectations_view": "student_assessment_expectations_view.assessment_expectation_key"
@@ -128,3 +129,9 @@ def test_student_rows_must_list_every_key_before_the_student():
     )
     problems = dashfile.validate(_dashboard(sheets=[sheet]))
     assert any("cube_rows_query" in p and "before" in p for p in problems)
+
+
+def test_zero_is_blank_is_refused_on_a_percent_sheet():
+    d = _dashboard()
+    d.sheets[0] = dataclasses.replace(d.sheets[0], zero_is_blank=True, percent=True)
+    assert any("zero_is_blank" in p for p in dashfile.validate(d))

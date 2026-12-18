@@ -97,6 +97,9 @@ class Sheet:
             the stored values (`{"region": {"CAM": "Camden"}}`).
         export_count: For a roster, which shows no number: each key's value is
             the count of export rows with that key, and `sql` counts students.
+        zero_is_blank: A count sheet where Tableau shows no mark for 0: Cube's 0
+            against a blank cell is a match. Never on a rate, where blank means
+            no denominator.
         export_rows: Export column values a row must have to be read, for a
             sheet whose export holds several measures in one column
             (`{"Measure Names": "Avg Scores by Standard - School-Level"}`).
@@ -126,6 +129,7 @@ class Sheet:
     export_aliases: dict[str, dict[str, str]] = field(default_factory=dict)
     export_rows: dict[str, str] = field(default_factory=dict)
     export_count: bool = False
+    zero_is_blank: bool = False
     worksheet: str = ""
     parameters: dict[str, str] = field(default_factory=dict)
     skip: str | None = None
@@ -274,6 +278,11 @@ def validate(d: Dashboard) -> list[str]:
             )
         if not s.sql or not s.cube_query.get("measures"):
             problems.append(f"{s.name}: needs both its SQL and a Cube measure")
+        if s.zero_is_blank and s.percent:
+            problems.append(
+                f"{s.name}: zero_is_blank is for counts; a blank rate has no "
+                "denominator, which is not 0%"
+            )
         for slot in ("{where}", "{dims}"):
             if s.sql and slot not in s.sql:
                 problems.append(
