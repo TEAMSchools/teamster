@@ -1477,7 +1477,8 @@ cubes:
             for each measure's levels: a slice spanning several measures counts
             a student at every level they reached. Group by the level rather
             than filtering on it: a filter can reach the denominator and read
-            100%.
+            100%. Grouped also by first_period_proficiency_level, each start
+            level is its own 100%.
 
       # i-Ready placement shares, built like pct_students_at_level. The APM
       # dashboard's Board - Distro by Round sheet also counts enrolled students

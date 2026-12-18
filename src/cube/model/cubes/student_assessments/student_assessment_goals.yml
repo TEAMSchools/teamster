@@ -207,9 +207,9 @@ cubes:
       - name: avg_starting_score_goal
         description: >-
           Grain: DIBELS Progress Monitoring goals, meaningful only within 1
-          region, round, grade and measure; pooled wider, it weights each goal
-          by its score rows (silent-failure trap). Average of
-          starting_score_goal.
+          region, round, grade and measure; pooled wider, it averages the
+          distinct goals in the slice, unweighted (silent-failure trap). Average
+          of starting_score_goal.
         sql: starting_score_goal
         type: avg
         public: true
@@ -224,9 +224,9 @@ cubes:
       - name: avg_cumulative_growth_goal
         description: >-
           Grain: DIBELS Progress Monitoring goals, meaningful only within 1
-          region, round, grade and measure; pooled wider, it weights each goal
-          by its score rows (silent-failure trap). Average of
-          cumulative_growth_goal.
+          region, round, grade and measure; pooled wider, it averages the
+          distinct goals in the slice, unweighted (silent-failure trap). Average
+          of cumulative_growth_goal.
         sql: cumulative_growth_goal
         type: avg
         public: true
