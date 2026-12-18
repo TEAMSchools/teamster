@@ -230,3 +230,17 @@ def test_export_rows_keeps_only_the_named_measure():
         {"Region": "Camden", "Measure Names": "Region-Level", "Measure Values": "40%"},
     ]
     assert setup_sheets._from_export(sheet, rows) == {("Camden",): 50.0}
+
+
+def test_an_exclusive_filter_is_never_exported_with_one_value():
+    # Tableau reads a view filter on an "everything except" filter as the list
+    # to leave out, so the export would show every other value instead.
+    import random
+
+    sheet = _sheet()
+    sheet.filters = [
+        dashfile.FilterMap(
+            "Measure", "measure", "v.measure", ["Composite"], exclude=True
+        )
+    ]
+    assert setup_sheets._candidates(sheet, FakeWarehouse(), random.Random(1), 3) == []

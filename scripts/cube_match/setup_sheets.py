@@ -92,7 +92,9 @@ def _from_sql(sheet: Sheet, rows: list[dict]) -> dict[tuple, float | None]:
 def _candidates(sheet: Sheet, wh, rng: random.Random, extra: int) -> list[dict]:
     pairs = []
     for f in sheet.filters:
-        if not (f.member and f.column):
+        if not (f.member and f.column) or f.exclude:
+            # A view filter on an "everything except" filter sets what it
+            # leaves out, so one value cannot be exported through it.
             continue
         sql = f"SELECT DISTINCT {f.column} AS v FROM ({fill(sheet, group_by=[f])}) LIMIT 50"
         for row in wh.run(sql).rows:
