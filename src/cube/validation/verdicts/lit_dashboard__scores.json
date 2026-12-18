@@ -1,0 +1,63 @@
+{
+  "key": "lit_dashboard__scores",
+  "view": "student_assessment_scores_view",
+  "asana_dashboard": "1213823922716082",
+  "moment": "2026-12-16T223345Z",
+  "stale": false,
+  "members": {
+    "student_assessment_scores_view.avg_scale_score": {
+      "verdict": "fail",
+      "role": "measure",
+      "comparisons": ["avg_scale_score__lp_average_scores_school"],
+      "why": "avg_scale_score__lp_average_scores_school: missing filter not decided, row group not decided, differing cells no row group holds"
+    },
+    "student_assessment_scores_view.count_students": {
+      "verdict": "fail",
+      "role": "measure",
+      "comparisons": [
+        "count_students__composite_by_school",
+        "count_students__school_performance",
+        "count_students__composite_cohort_over_time"
+      ],
+      "why": "count_students__composite_by_school: missing filter not decided, row group not decided, differing cells no row group holds; count_students__school_performance: missing cut not decided, missing filter not decided, row group not decided, differing cells no row group holds; count_students__composite_cohort_over_time: row group not decided, differing cells no row group holds"
+    },
+    "student_assessment_scores_view.pct_students_by_growth_since_first_period": {
+      "verdict": "fail",
+      "role": "measure",
+      "comparisons": [
+        "pct_students_by_growth_since_first_period__growth_by_school",
+        "pct_students_by_growth_since_first_period__growth_by_teacher"
+      ],
+      "why": "pct_students_by_growth_since_first_period__growth_by_school: decided domain_owner, decided fix_cube; pct_students_by_growth_since_first_period__growth_by_teacher: row group not decided, formula difference not decided"
+    },
+    "student_assessment_scores_view.proficiency_level": {
+      "verdict": "fail",
+      "role": "measure",
+      "comparisons": [
+        "count_students__composite_by_school",
+        "count_students__school_performance",
+        "count_students__composite_cohort_over_time"
+      ],
+      "why": "count_students__composite_by_school: missing filter not decided, row group not decided, differing cells no row group holds; count_students__school_performance: missing cut not decided, missing filter not decided, row group not decided, differing cells no row group holds; count_students__composite_cohort_over_time: row group not decided, differing cells no row group holds"
+    },
+    "student_assessment_scores_view.proficiency_level_growth_since_first_period": {
+      "verdict": "fail",
+      "role": "measure",
+      "comparisons": [
+        "pct_students_by_growth_since_first_period__growth_by_school",
+        "pct_students_by_growth_since_first_period__growth_by_teacher"
+      ],
+      "why": "pct_students_by_growth_since_first_period__growth_by_school: decided domain_owner, decided fix_cube; pct_students_by_growth_since_first_period__growth_by_teacher: row group not decided, formula difference not decided"
+    },
+    "student_assessment_scores_view.scale_score": {
+      "verdict": "fail",
+      "role": "measure",
+      "comparisons": ["avg_scale_score__lp_average_scores_school"],
+      "why": "avg_scale_score__lp_average_scores_school: missing filter not decided, row group not decided, differing cells no row group holds"
+    }
+  },
+  "sheets": {
+    "checked": "2026-12-15T15:37:24Z",
+    "not_covered": []
+  }
+}

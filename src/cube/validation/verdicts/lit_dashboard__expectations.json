@@ -1,0 +1,185 @@
+{
+  "key": "lit_dashboard__expectations",
+  "view": "student_assessment_expectations_view",
+  "asana_dashboard": "1213823922716082",
+  "moment": "2026-12-16T223320Z",
+  "stale": false,
+  "members": {
+    "student_assessment_expectations_view.abbreviation": {
+      "verdict": "pass",
+      "role": "dimension",
+      "comparisons": [
+        "count_aimline_students__bars_region",
+        "count_aimline_students__bars_school"
+      ],
+      "why": ""
+    },
+    "student_assessment_expectations_view.academic_year": {
+      "verdict": "pass",
+      "role": "dimension",
+      "comparisons": [
+        "pct_tested__lp_region",
+        "pct_aimline_below__ban2_region",
+        "pct_aimline_meeting__ban1_region",
+        "pct_aimline_two_rounds_below__ban3_region",
+        "pct_aimline_meeting_not_yet_benchmark__ban4_region",
+        "pct_aimline_not_tested__ban7_region",
+        "count_aimline_students__bars_region",
+        "count_aimline_students__bars_school",
+        "count_pm_expected__student_count_region"
+      ],
+      "why": ""
+    },
+    "student_assessment_expectations_view.administration_period": {
+      "verdict": "pass",
+      "role": "dimension",
+      "comparisons": [
+        "pct_tested__lp_region",
+        "pct_aimline_below__ban2_region",
+        "pct_aimline_meeting__ban1_region",
+        "pct_aimline_two_rounds_below__ban3_region",
+        "pct_aimline_meeting_not_yet_benchmark__ban4_region",
+        "pct_aimline_not_tested__ban7_region",
+        "count_aimline_students__bars_region",
+        "count_aimline_students__bars_school",
+        "count_pm_expected__student_count_region"
+      ],
+      "why": ""
+    },
+    "student_assessment_expectations_view.count_aimline_students": {
+      "verdict": "fail",
+      "role": "measure",
+      "comparisons": ["count_aimline_students__trend_region"],
+      "why": "count_aimline_students__trend_region: row group not decided"
+    },
+    "student_assessment_expectations_view.count_aimline_two_rounds_below": {
+      "verdict": "fail",
+      "role": "measure",
+      "comparisons": ["count_aimline_two_rounds_below__repeat_misses_region"],
+      "why": "count_aimline_two_rounds_below__repeat_misses_region: row group not decided"
+    },
+    "student_assessment_expectations_view.count_pm_expected": {
+      "verdict": "pass",
+      "role": "measure",
+      "comparisons": ["count_pm_expected__student_count_region"],
+      "why": ""
+    },
+    "student_assessment_expectations_view.grade_level": {
+      "verdict": "pass",
+      "role": "dimension",
+      "comparisons": [
+        "pct_aimline_below__ban2_region",
+        "pct_aimline_meeting__ban1_region",
+        "pct_aimline_two_rounds_below__ban3_region",
+        "pct_aimline_meeting_not_yet_benchmark__ban4_region",
+        "pct_aimline_not_tested__ban7_region",
+        "count_aimline_students__bars_region",
+        "count_aimline_students__bars_school",
+        "count_pm_expected__student_count_region"
+      ],
+      "why": ""
+    },
+    "student_assessment_expectations_view.is_two_rounds_below_progress_goal": {
+      "verdict": "fail",
+      "role": "measure",
+      "comparisons": [
+        "pct_aimline_two_rounds_below__repeat_misses_region",
+        "count_aimline_two_rounds_below__repeat_misses_region"
+      ],
+      "why": "pct_aimline_two_rounds_below__repeat_misses_region: row group not decided; count_aimline_two_rounds_below__repeat_misses_region: row group not decided"
+    },
+    "student_assessment_expectations_view.lea_student_identifier": {
+      "verdict": "pass",
+      "role": "dimension",
+      "comparisons": [
+        "pct_tested__lp_region",
+        "pct_aimline_below__ban2_region",
+        "pct_aimline_meeting__ban1_region",
+        "pct_aimline_two_rounds_below__ban3_region",
+        "pct_aimline_meeting_not_yet_benchmark__ban4_region",
+        "pct_aimline_not_tested__ban7_region",
+        "count_aimline_students__bars_region",
+        "count_aimline_students__bars_school",
+        "count_pm_expected__student_count_region"
+      ],
+      "why": ""
+    },
+    "student_assessment_expectations_view.pct_aimline_below": {
+      "verdict": "pass",
+      "role": "measure",
+      "comparisons": ["pct_aimline_below__ban2_region"],
+      "why": ""
+    },
+    "student_assessment_expectations_view.pct_aimline_meeting": {
+      "verdict": "pass",
+      "role": "measure",
+      "comparisons": ["pct_aimline_meeting__ban1_region"],
+      "why": ""
+    },
+    "student_assessment_expectations_view.pct_aimline_meeting_not_yet_benchmark": {
+      "verdict": "pass",
+      "role": "measure",
+      "comparisons": ["pct_aimline_meeting_not_yet_benchmark__ban4_region"],
+      "why": ""
+    },
+    "student_assessment_expectations_view.pct_aimline_not_tested": {
+      "verdict": "pass",
+      "role": "measure",
+      "comparisons": ["pct_aimline_not_tested__ban7_region"],
+      "why": ""
+    },
+    "student_assessment_expectations_view.pct_aimline_round_incomplete": {
+      "verdict": "fail",
+      "role": "measure",
+      "comparisons": ["pct_aimline_round_incomplete__ban5_region"],
+      "why": "pct_aimline_round_incomplete__ban5_region: cells the formula check left to coverage"
+    },
+    "student_assessment_expectations_view.pct_aimline_two_rounds_below": {
+      "verdict": "fail",
+      "role": "measure",
+      "comparisons": ["pct_aimline_two_rounds_below__repeat_misses_region"],
+      "why": "pct_aimline_two_rounds_below__repeat_misses_region: row group not decided"
+    },
+    "student_assessment_expectations_view.pct_tested": {
+      "verdict": "fail",
+      "role": "measure",
+      "comparisons": ["pct_tested__lp_school", "pct_tested__school_overview"],
+      "why": "pct_tested__lp_school: decided domain_owner; pct_tested__school_overview: decided domain_owner"
+    },
+    "student_assessment_expectations_view.progress_goal_category": {
+      "verdict": "fail",
+      "role": "measure",
+      "comparisons": ["count_aimline_students__trend_region"],
+      "why": "count_aimline_students__trend_region: row group not decided"
+    },
+    "student_assessment_expectations_view.region_name": {
+      "verdict": "pass",
+      "role": "dimension",
+      "comparisons": [
+        "pct_tested__lp_region",
+        "count_aimline_students__bars_region",
+        "count_pm_expected__student_count_region"
+      ],
+      "why": ""
+    },
+    "student_assessment_expectations_view.response_type_code": {
+      "verdict": "pass",
+      "role": "dimension",
+      "comparisons": [
+        "pct_aimline_below__ban2_region",
+        "pct_aimline_meeting__ban1_region",
+        "pct_aimline_two_rounds_below__ban3_region",
+        "pct_aimline_meeting_not_yet_benchmark__ban4_region",
+        "pct_aimline_not_tested__ban7_region",
+        "count_aimline_students__bars_region",
+        "count_aimline_students__bars_school",
+        "count_pm_expected__student_count_region"
+      ],
+      "why": ""
+    }
+  },
+  "sheets": {
+    "checked": "2026-12-15T15:00:38Z",
+    "not_covered": []
+  }
+}

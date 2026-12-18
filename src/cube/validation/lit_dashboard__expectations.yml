@@ -1,0 +1,1574 @@
+view: student_assessment_expectations_view
+fact: kipptaf_marts.bridge_assessment_expectations_enrollment_scoped
+# The tested and not-tested counts classify each expected row from the scores fact.
+also_facts:
+  - kipptaf_marts.fct_assessment_scores_enrollment_scoped
+# The view has no date member. The validator casts a dim to DATE only when it is
+# the time dimension, so this names a member no comparison maps.
+time_dimension: assessment_expectation_key
+
+# The Literacy Dashboard's task in "Data Marts + Semantic Layer"; asana_sync.py
+# tags its rows validated from this file's verdicts.
+# trunk-ignore(gitleaks/asana-client-id): an Asana task gid, not a credential
+asana_dashboard: "1213823922716082"
+
+tasks:
+  cube_fix: "#6817"
+  dashboard_fix: https://app.asana.com/0/0/1221179394581546
+
+# The PM Aim BANs share BAN 2's filters, defaults and scope.
+# Each comparison opens with `- id:`: write_rebuild_check finds a comparison by
+# that line, so a comparison that opens with its `<<:` merge cannot be written.
+shared:
+  pm_ban: &pm_ban
+    confirmed: true
+    rebuild_check: null
+    workbook: 72b16a4a-b3a9-47e5-bdff-ae641d9ee9e6
+    dashboard_view: kipptaf_tableau.rpt_tableau__dibels_dashboard
+    decimals: 2
+    dims: []
+    filters:
+      "504": { dashboard: is_504, cube: is_504 }
+      NJ Student Tier: { dashboard: nj_student_tier, cube: bucket }
+      Aimline Cohort Level:
+        { dashboard: aimline_cohort_level, cube: progress_goal_cohort_level }
+      Region: { dashboard: region, cube: region_name }
+      Academic Year: { dashboard: academic_year, cube: academic_year }
+      "Grade Level ": { dashboard: grade_level, cube: grade_level }
+      "School  ": { dashboard: school, cube: abbreviation }
+      Expected Test (copy): { dashboard: expected_test, cube: pm_season }
+      Granularity Options:
+        { dashboard: expected_measure_standard, cube: response_type_code }
+    defaults:
+      Academic Year: 2026
+      "Grade Level ": [3, 4, 5, 6, 7, 8]
+      Granularity Options: Reading Accuracy (ORF-Accu)
+    cuts: []
+    dashboard_filters:
+      - { dashboard: model_type, values: [Aimline] }
+      - { dashboard: enroll_status, values: [0] }
+      - { dashboard: expected_round_selection, values: [Current] }
+    scope:
+      - { cube: enrollment_status, values: [Currently Enrolled] }
+      - { cube: is_current_administration, values: [true] }
+    rows:
+      grain:
+        - { dashboard: student_number, cube: lea_student_identifier }
+        - { dashboard: expected_round_label, cube: administration_period }
+        - { dashboard: expected_measure_standard, cube: response_type_code }
+      values:
+        - { dashboard: aimline_category, cube: progress_goal_category }
+      dashboard_scope:
+        - { dashboard: model_type, values: [Aimline] }
+        - { dashboard: enroll_status, values: [0] }
+        - { dashboard: expected_round_selection, values: [Current] }
+
+  # The PM Aim Bars and Trend sheets: students per aimline category, the count
+  # under each bar segment and trend point. Cube has no share-by-category
+  # member, so the comparison checks the count (COUNTD(Student Number), on the
+  # tooltip) that the sheet's % of Total divides; see the report.
+  pm_bars: &pm_bars
+    <<: *pm_ban
+    measure: count_aimline_students
+    sheet_field: Distinct count of Student Number
+    filters:
+      "504": { dashboard: is_504, cube: is_504 }
+      NJ Student Tier: { dashboard: nj_student_tier, cube: bucket }
+      Aimline Cohort Level:
+        { dashboard: aimline_cohort_level, cube: progress_goal_cohort_level }
+      Region: { dashboard: region, cube: region_name }
+      Academic Year: { dashboard: academic_year, cube: academic_year }
+      "Grade Level ": { dashboard: grade_level, cube: grade_level }
+      "School  ": { dashboard: school, cube: abbreviation }
+      Expected Test (copy): { dashboard: expected_test, cube: pm_season }
+      Granularity Options:
+        { dashboard: expected_measure_standard, cube: response_type_code }
+      # Not filters on these sheets: they name the fields the shelves add.
+      School Name: { dashboard: school, cube: abbreviation }
+      Grade Level: { dashboard: grade_level, cube: grade_level }
+      Teacher: { dashboard: teacher_name, cube: staff_lead_teacher_full_name }
+    # The published defaults, so Category Status reads aimline_category and
+    # Granularity Options the measure standard.
+    parameters:
+      Aimline Granularity Parameter: Measure Standard
+      Aimline Comparison Item Parameter: Aimline and Benchmark
+    # Category Status at those parameter values.
+    dashboard_columns:
+      Calculation_357754742621556739: aimline_category
+    sheet_query: COUNT(DISTINCT student_number)
+    definitions:
+      dashboard: >-
+        Aimline students expected in the current round, per aimline category of
+        the measure standard.
+      cube: >-
+        count_aimline_students grouped by progress_goal_category, on the measure
+        standard's rows.
+  # The Repeat Misses sheet: BAN 3's two-rounds-below share and count, per
+  # measure standard, current round.
+  pm_repeat: &pm_repeat
+    <<: *pm_ban
+    # The sheet has no standard picker: every expected standard is a row.
+    filters:
+      "504": { dashboard: is_504, cube: is_504 }
+      NJ Student Tier: { dashboard: nj_student_tier, cube: bucket }
+      Aimline Cohort Level:
+        { dashboard: aimline_cohort_level, cube: progress_goal_cohort_level }
+      Region: { dashboard: region, cube: region_name }
+      Academic Year: { dashboard: academic_year, cube: academic_year }
+      "Grade Level ": { dashboard: grade_level, cube: grade_level }
+      "School  ": { dashboard: school, cube: abbreviation }
+      Expected Test (copy): { dashboard: expected_test, cube: pm_season }
+    defaults:
+      Academic Year: 2026
+      "Grade Level ": [3, 4, 5, 6, 7, 8]
+    dims:
+      - { dashboard: expected_measure_standard, cube: response_type_code }
+    # Grouped by standard, Cube would add the round rows (no standard) as a
+    # blank row at 0; the dashboard has no round row.
+    scope:
+      - { cube: enrollment_status, values: [Currently Enrolled] }
+      - { cube: is_current_administration, values: [true] }
+      - { cube: response_type_code, operator: set }
+    rows:
+      grain:
+        - { dashboard: student_number, cube: lea_student_identifier }
+        - { dashboard: expected_round_label, cube: administration_period }
+        - { dashboard: expected_measure_standard, cube: response_type_code }
+      values:
+        - {
+            dashboard: missed_two_rounds,
+            cube: is_two_rounds_below_progress_goal,
+          }
+      dashboard_scope:
+        - { dashboard: model_type, values: [Aimline] }
+        - { dashboard: enroll_status, values: [0] }
+        - { dashboard: expected_round_selection, values: [Current] }
+    dashboard_columns:
+      missed_two_rounds: missed_aimline_consecutive = 1
+
+comparisons:
+  - id: pct_tested__lp_region
+    measure: pct_tested
+    confirmed: true
+    rebuild_check:
+      fingerprint: 257abe11c8e51c0c25b6aa083789f0bded59e13e634be0a50c3d771ee2a446b6
+      cells: 4
+      matched_at: "2026-12-04T19:04:29.339083+00:00"
+      workbook_updated_at: "2026-12-04T10:11:18+00:00"
+      sheet_query_fingerprint: fffad67bcb0634a37e1b1cafd97589956a94f4bf290feabf96ce1ff602548ddd
+      source_fingerprint: e5c0b80e7d9a55e6ed9dbb5fe3376b00f28ac5535032fc65a077421f468e7e29
+      published: true
+      cuts:
+        - '{"Expected Round Selection": "BOY"}'
+      totals_skipped: 1
+      shelves:
+        clear_filters:
+          - Participation Group
+      missing_cuts: []
+      missing_filters:
+        - Enroll Status
+        - Is SIPPS
+        - Participation Group
+      restricting_filters:
+        - Enroll Status
+      filter_notes: {}
+      missing_columns:
+        Participation Group: participation_group
+        Enroll Status: enroll_status
+        Is SIPPS: is_sipps
+    workbook: 72b16a4a-b3a9-47e5-bdff-ae641d9ee9e6
+    sheet: LP - Participation Rates by Region
+    sheet_field: "% Participation"
+    dashboard_view: kipptaf_tableau.rpt_tableau__dibels_dashboard
+    decimals: 2
+    dims:
+      - { dashboard: region, cube: region_name }
+    filters:
+      Academic Year: { dashboard: academic_year, cube: academic_year }
+      # The landing page shows the Current round, now a PM round; Cube holds
+      # Benchmark only, so the copy is set to the BOY window.
+      Expected Round Selection:
+        { dashboard: expected_round_selection, cube: administration_period }
+      Grade Level: { dashboard: grade_level, cube: grade_level }
+    defaults:
+      Academic Year: 2026
+    # A cut, not a default: the export applies only cuts, and the sheet is
+    # saved on Current.
+    cuts:
+      - { Expected Round Selection: BOY }
+    # Participation Group (Combo or Not Combo) splits the 2 PM methods; every
+    # Benchmark row is Combo, so clearing it changes nothing once the round is
+    # a Benchmark window.
+    shelves:
+      clear_filters: [Participation Group]
+    # The sheet keeps currently enrolled students. The dashboard codes them 0,
+    # Cube as Currently Enrolled, so each side gets its own filter.
+    dashboard_filters:
+      - { dashboard: enroll_status, values: [0] }
+    scope:
+      - { cube: enrollment_status, values: [Currently Enrolled] }
+    sheet_query:
+      COUNT(DISTINCT IF(completed_test_round, schedule_student_number, NULL)) /
+      COUNT(DISTINCT schedule_student_number)
+    rows:
+      grain:
+        - { dashboard: student_number, cube: lea_student_identifier }
+        - { dashboard: expected_test, cube: administration_period }
+      values: []
+      # The dashboard holds a row per expected measure; the Composite row is the
+      # one per student and window that Cube's row matches.
+      dashboard_scope:
+        - { dashboard: expected_measure_standard, values: [Composite] }
+        - { dashboard: enroll_status, values: [0] }
+    definitions:
+      dashboard:
+        Scheduled students who completed the round (tested on every measure the
+        round expected), over scheduled students, per year and window.
+      cube:
+        Expected students with a Composite score, over expected students (those
+        with an ELA section), per student and window.
+  # Build check for #6777: the Below Aimline BAN at the published default,
+  # Measure Standard granularity on the saved standard, current round.
+  - id: pct_aimline_below__ban2_region
+    measure: pct_aimline_below
+    confirmed: true
+    rebuild_check:
+      fingerprint: f8aaa45a73d51d50964f3c9c6ca4d27a4f3befce9140a14325444caf1d2b41b4
+      cells: 1
+      matched_at: "2026-12-15T18:01:37.581177+00:00"
+      workbook_updated_at: "2026-12-15T10:09:57+00:00"
+      sheet_query_fingerprint: ae12fcfcd27ad12f84a23cdff20932c7ab5fb72d043c1d5fea38f381f3a5a863
+      source_fingerprint: e5c0b80e7d9a55e6ed9dbb5fe3376b00f28ac5535032fc65a077421f468e7e29
+      published: true
+      cuts:
+        - "{}"
+      totals_skipped: 0
+      missing_cuts: []
+      missing_filters:
+        - Advisory
+        - Enroll Status
+        - Expected Round Selection
+        - GT
+        - Has IEP
+        - ML
+        - MTSS Enrollment
+        - Model Type
+        - SIPPS
+      restricting_filters:
+        - Enroll Status
+        - Expected Round Selection
+        - Model Type
+      filter_notes: {}
+      missing_columns:
+        GT: gifted_and_talented
+        Advisory: advisory
+        Enroll Status: enroll_status
+        Model Type: model_type
+        MTSS Enrollment: mtss_enrollment
+        Has IEP: iep_status
+        Expected Round Selection: expected_round_selection
+    workbook: 72b16a4a-b3a9-47e5-bdff-ae641d9ee9e6
+    sheet: Region Overview PM Aim - BAN 2
+    sheet_field: BAN 2 - Rate
+    dashboard_view: kipptaf_tableau.rpt_tableau__dibels_dashboard
+    decimals: 2
+    dims: []
+    filters:
+      "504": { dashboard: is_504, cube: is_504 }
+      NJ Student Tier: { dashboard: nj_student_tier, cube: bucket }
+      Aimline Cohort Level:
+        { dashboard: aimline_cohort_level, cube: progress_goal_cohort_level }
+      Region: { dashboard: region, cube: region_name }
+      Academic Year: { dashboard: academic_year, cube: academic_year }
+      "Grade Level ": { dashboard: grade_level, cube: grade_level }
+      "School  ": { dashboard: school, cube: abbreviation }
+      Expected Test (copy): { dashboard: expected_test, cube: pm_season }
+      # The standard picker: at Measure Standard granularity it filters the
+      # expected measure standard.
+      Granularity Options:
+        { dashboard: expected_measure_standard, cube: response_type_code }
+    # The sheet's saved filter values.
+    defaults:
+      Academic Year: 2026
+      "Grade Level ": [3, 4, 5, 6, 7, 8]
+      Granularity Options: Reading Accuracy (ORF-Accu)
+    cuts: []
+    # Cube's aimline measures count aimline students only, and its Current is
+    # is_current_administration; the dashboard codes both as columns.
+    dashboard_filters:
+      - { dashboard: model_type, values: [Aimline] }
+      - { dashboard: enroll_status, values: [0] }
+      - { dashboard: expected_round_selection, values: [Current] }
+    scope:
+      - { cube: enrollment_status, values: [Currently Enrolled] }
+      - { cube: is_current_administration, values: [true] }
+    sheet_query:
+      COUNT(DISTINCT IF(aimline_category = 'Below Aimline', student_number,
+      NULL)) / COUNT(DISTINCT student_number)
+    rows:
+      grain:
+        - { dashboard: student_number, cube: lea_student_identifier }
+        - { dashboard: expected_round_label, cube: administration_period }
+        - { dashboard: expected_measure_standard, cube: response_type_code }
+      values:
+        - { dashboard: aimline_category, cube: progress_goal_category }
+      dashboard_scope:
+        - { dashboard: model_type, values: [Aimline] }
+        - { dashboard: enroll_status, values: [0] }
+        - { dashboard: expected_round_selection, values: [Current] }
+    definitions:
+      dashboard:
+        Aimline students whose measure standard reads Below Aimline, over
+        aimline students expected in the region's current round, per standard.
+      cube:
+        Distinct students the aimline method expects whose measure-standard
+        progress_goal_category reads Below Aimline, over count_aimline_students,
+        in each region's current round.
+  - id: pct_aimline_meeting__ban1_region
+    <<: *pm_ban
+    measure: pct_aimline_meeting
+    sheet: Region Overview PM Aim - BAN 1
+    sheet_field: BAN 1 - Rate
+    sheet_query:
+      COUNT(DISTINCT IF(aimline_category IN ('Meeting Aimline, Not Yet at
+      Benchmark', 'Meeting Aimline, Meeting Benchmark'), student_number, NULL))
+      / COUNT(DISTINCT student_number)
+    definitions:
+      dashboard: >-
+        Aimline students whose measure standard reads either Meeting Aimline
+        category, over aimline students expected in the current round, per
+        standard.
+      cube: >-
+        Distinct students the aimline method expects whose
+        progress_goal_category reads either Meeting Aimline category, over
+        count_aimline_students.
+    rebuild_check:
+      fingerprint: 5b19f2a9accb73e2d80d5c025f9c7b76883f0efca69028ea75203788d6b669b3
+      cells: 1
+      matched_at: "2026-12-15T18:02:10.294414+00:00"
+      workbook_updated_at: "2026-12-15T10:09:57+00:00"
+      sheet_query_fingerprint: 26c910375c3eaf2a045b472e5ded2a44669a3b6db79153a352c1f24a919c79fb
+      source_fingerprint: e5c0b80e7d9a55e6ed9dbb5fe3376b00f28ac5535032fc65a077421f468e7e29
+      published: true
+      cuts:
+        - "{}"
+      totals_skipped: 0
+      missing_cuts: []
+      missing_filters:
+        - Advisory
+        - Enroll Status
+        - Expected Round Selection
+        - GT
+        - Has IEP
+        - ML
+        - MTSS Enrollment
+        - Model Type
+        - SIPPS
+      restricting_filters:
+        - Enroll Status
+        - Expected Round Selection
+        - Model Type
+      filter_notes: {}
+      missing_columns:
+        GT: gifted_and_talented
+        Advisory: advisory
+        Enroll Status: enroll_status
+        Model Type: model_type
+        MTSS Enrollment: mtss_enrollment
+        Has IEP: iep_status
+        Expected Round Selection: expected_round_selection
+  - id: pct_aimline_two_rounds_below__ban3_region
+    <<: *pm_ban
+    measure: pct_aimline_two_rounds_below
+    sheet: Region Overview PM Aim - BAN 3
+    sheet_field: BAN 3 - Rate
+    rows:
+      grain:
+        - { dashboard: student_number, cube: lea_student_identifier }
+        - { dashboard: expected_round_label, cube: administration_period }
+        - { dashboard: expected_measure_standard, cube: response_type_code }
+      values:
+        - {
+            dashboard: missed_two_rounds,
+            cube: is_two_rounds_below_progress_goal,
+          }
+      dashboard_scope:
+        - { dashboard: model_type, values: [Aimline] }
+        - { dashboard: enroll_status, values: [0] }
+        - { dashboard: expected_round_selection, values: [Current] }
+    dashboard_columns:
+      missed_two_rounds: missed_aimline_consecutive = 1
+    sheet_query:
+      COUNT(DISTINCT IF(missed_aimline_consecutive = 1, student_number, NULL)) /
+      COUNT(DISTINCT student_number)
+    definitions:
+      dashboard: >-
+        Aimline students who missed their aimline on the measure standard 2
+        expected rounds in a row, over aimline students expected in the current
+        round, per standard.
+      cube: >-
+        Distinct students the aimline method expects who are below their goal
+        line this round and the previous expected round, over
+        count_aimline_students.
+    rebuild_check:
+      fingerprint: 331264fa16006c3938a310d3b1f27a998d2c7211d01459547647242d18bd1ee8
+      cells: 1
+      matched_at: "2026-12-15T18:02:41.013030+00:00"
+      workbook_updated_at: "2026-12-15T10:09:57+00:00"
+      sheet_query_fingerprint: 19eb926f7f425122372c04cf3405231719927b825a10a990db397aa56c555170
+      source_fingerprint: e5c0b80e7d9a55e6ed9dbb5fe3376b00f28ac5535032fc65a077421f468e7e29
+      published: true
+      cuts:
+        - "{}"
+      totals_skipped: 0
+      missing_cuts: []
+      missing_filters:
+        - Advisory
+        - Enroll Status
+        - Expected Round Selection
+        - GT
+        - Has IEP
+        - ML
+        - MTSS Enrollment
+        - Model Type
+        - SIPPS
+      restricting_filters:
+        - Enroll Status
+        - Expected Round Selection
+        - Model Type
+      filter_notes: {}
+      missing_columns:
+        GT: gifted_and_talented
+        Advisory: advisory
+        Enroll Status: enroll_status
+        Model Type: model_type
+        MTSS Enrollment: mtss_enrollment
+        Has IEP: iep_status
+        Expected Round Selection: expected_round_selection
+  - id: pct_aimline_meeting_not_yet_benchmark__ban4_region
+    <<: *pm_ban
+    measure: pct_aimline_meeting_not_yet_benchmark
+    sheet: Region Overview PM Aim - BAN 4
+    sheet_field: BAN 4 - Rate
+    sheet_query:
+      COUNT(DISTINCT IF(aimline_category = 'Meeting Aimline, Not Yet at
+      Benchmark', student_number, NULL)) / COUNT(DISTINCT student_number)
+    definitions:
+      dashboard: >-
+        Aimline students whose measure standard reads Meeting Aimline, Not Yet
+        at Benchmark, over aimline students expected in the current round, per
+        standard.
+      cube: >-
+        Distinct students the aimline method expects whose
+        progress_goal_category reads Meeting Aimline, Not Yet at Benchmark, over
+        count_aimline_students.
+    rebuild_check:
+      fingerprint: 981986847266297bdcd2c45db5d7fe0fbf6772976a840de9f46650e151990973
+      cells: 1
+      matched_at: "2026-12-15T18:03:13.334882+00:00"
+      workbook_updated_at: "2026-12-15T10:09:57+00:00"
+      sheet_query_fingerprint: 093a758b2ecb2957e355900af9708dc74f95d5eed594621b16b52acc759305e8
+      source_fingerprint: e5c0b80e7d9a55e6ed9dbb5fe3376b00f28ac5535032fc65a077421f468e7e29
+      published: true
+      cuts:
+        - "{}"
+      totals_skipped: 0
+      missing_cuts: []
+      missing_filters:
+        - Advisory
+        - Enroll Status
+        - Expected Round Selection
+        - GT
+        - Has IEP
+        - ML
+        - MTSS Enrollment
+        - Model Type
+        - SIPPS
+      restricting_filters:
+        - Enroll Status
+        - Expected Round Selection
+        - Model Type
+      filter_notes: {}
+      missing_columns:
+        GT: gifted_and_talented
+        Advisory: advisory
+        Enroll Status: enroll_status
+        Model Type: model_type
+        MTSS Enrollment: mtss_enrollment
+        Has IEP: iep_status
+        Expected Round Selection: expected_round_selection
+  - id: pct_aimline_round_incomplete__ban5_region
+    <<: *pm_ban
+    measure: pct_aimline_round_incomplete
+    sheet: Region Overview PM Aim - BAN 5
+    sheet_field: BAN 5 - Rate
+    # Cube counts Round Incomplete on round rows, which carry no measure
+    # standard, so the standard picker filters the dashboard side only. The
+    # parameter pins the picker to Measure Standard, the published default.
+    parameters:
+      Aimline Granularity Parameter: Measure Standard
+    # The anchor's Granularity Options default needs a filters entry; the
+    # standard is held by dashboard_filters here instead.
+    defaults:
+      Academic Year: 2026
+      "Grade Level ": [3, 4, 5, 6, 7, 8]
+    filters:
+      "504": { dashboard: is_504, cube: is_504 }
+      NJ Student Tier: { dashboard: nj_student_tier, cube: bucket }
+      Aimline Cohort Level:
+        { dashboard: aimline_cohort_level, cube: progress_goal_cohort_level }
+      Region: { dashboard: region, cube: region_name }
+      Academic Year: { dashboard: academic_year, cube: academic_year }
+      "Grade Level ": { dashboard: grade_level, cube: grade_level }
+      "School  ": { dashboard: school, cube: abbreviation }
+      Expected Test (copy): { dashboard: expected_test, cube: pm_season }
+    dashboard_filters:
+      - { dashboard: model_type, values: [Aimline] }
+      - { dashboard: enroll_status, values: [0] }
+      - { dashboard: expected_round_selection, values: [Current] }
+      - {
+          dashboard: expected_measure_standard,
+          values: [Reading Accuracy (ORF-Accu)],
+        }
+    rows:
+      grain:
+        - { dashboard: student_number, cube: lea_student_identifier }
+        - { dashboard: expected_round_label, cube: administration_period }
+      values: []
+      dashboard_scope:
+        - { dashboard: model_type, values: [Aimline] }
+        - { dashboard: enroll_status, values: [0] }
+        - { dashboard: expected_round_selection, values: [Current] }
+        - {
+            dashboard: expected_measure_standard,
+            values: [Reading Accuracy (ORF-Accu)],
+          }
+    sheet_query:
+      COUNT(DISTINCT IF(round_test_status = 'Round Incomplete' AND
+      measure_test_status = 'Tested', student_number, NULL)) / COUNT(DISTINCT
+      student_number)
+    definitions:
+      dashboard: >-
+        Aimline students who tested the measure standard but have not finished
+        the round, over aimline students expected in the current round, per
+        standard.
+      cube: >-
+        Distinct students the aimline method expects whose round reads Round
+        Incomplete (they sat part of the round), on round rows, over
+        count_aimline_students.
+    rebuild_check:
+      fingerprint: 38f4a6fa41f9cf4537a1204ff8fcd8d730685941f7a8b5bed7663b3e0bd65694
+      cells: 1
+      matched_at: "2026-12-15T18:03:45.113530+00:00"
+      workbook_updated_at: "2026-12-15T10:09:57+00:00"
+      sheet_query_fingerprint: ccc7d15b8722d9b67c13bd490730079ee01c623bee6e731d94882024914bfd9c
+      source_fingerprint: e5c0b80e7d9a55e6ed9dbb5fe3376b00f28ac5535032fc65a077421f468e7e29
+      published: true
+      cuts:
+        - "{}"
+      totals_skipped: 0
+      missing_cuts: []
+      missing_filters:
+        - Advisory
+        - Enroll Status
+        - Expected Round Selection
+        - GT
+        - Granularity Options
+        - Has IEP
+        - ML
+        - MTSS Enrollment
+        - Model Type
+        - SIPPS
+      restricting_filters:
+        - Enroll Status
+        - Expected Round Selection
+        - Granularity Options
+        - Model Type
+      filter_notes: {}
+      missing_columns:
+        GT: gifted_and_talented
+        Advisory: advisory
+        Enroll Status: enroll_status
+        Model Type: model_type
+        MTSS Enrollment: mtss_enrollment
+        Has IEP: iep_status
+        Expected Round Selection: expected_round_selection
+  - id: pct_aimline_not_tested__ban7_region
+    <<: *pm_ban
+    measure: pct_aimline_not_tested
+    sheet: Region Overview PM Aim - BAN 7
+    sheet_field: BAN 7 - Rate
+    sheet_query:
+      COUNT(DISTINCT IF(aimline_category = 'Not Tested', student_number, NULL))
+      / COUNT(DISTINCT student_number)
+    definitions:
+      dashboard: >-
+        Aimline students whose measure standard reads Not Tested, over aimline
+        students expected in the current round, per standard.
+      cube: >-
+        Distinct students the aimline method expects whose
+        progress_goal_category reads Not Tested, over count_aimline_students.
+    rebuild_check:
+      fingerprint: e31ad9b290dba078c5b0a5e6724d92c1fe839cafea02eda6d1f54ca98425498a
+      cells: 1
+      matched_at: "2026-12-15T18:04:16.317054+00:00"
+      workbook_updated_at: "2026-12-15T10:09:57+00:00"
+      sheet_query_fingerprint: e76e2845cda715356b71bc65a56811d61562d6a294bac53b9f0f4baae5e55e4e
+      source_fingerprint: e5c0b80e7d9a55e6ed9dbb5fe3376b00f28ac5535032fc65a077421f468e7e29
+      published: true
+      cuts:
+        - "{}"
+      totals_skipped: 0
+      missing_cuts: []
+      missing_filters:
+        - Advisory
+        - Enroll Status
+        - Expected Round Selection
+        - GT
+        - Has IEP
+        - ML
+        - MTSS Enrollment
+        - Model Type
+        - SIPPS
+      restricting_filters:
+        - Enroll Status
+        - Expected Round Selection
+        - Model Type
+      filter_notes: {}
+      missing_columns:
+        GT: gifted_and_talented
+        Advisory: advisory
+        Enroll Status: enroll_status
+        Model Type: model_type
+        MTSS Enrollment: mtss_enrollment
+        Has IEP: iep_status
+        Expected Round Selection: expected_round_selection
+  # Participation by school, at the published default (School / Grade Level).
+  - id: pct_tested__lp_school
+    measure: pct_tested
+    confirmed: true
+    rebuild_check:
+      fingerprint: 994c598b5621538d954a96a25f39a45362173285e01c7c36682bea5e41c51a6f
+      cells: 90
+      matched_at: "2026-12-15T15:49:40.462251+00:00"
+      workbook_updated_at: "2026-12-15T10:09:57+00:00"
+      sheet_query_fingerprint: a079a9c78b53d19688e5a8f48ce3c01acc612f4309652b1bdfadee428500093e
+      source_fingerprint: e5c0b80e7d9a55e6ed9dbb5fe3376b00f28ac5535032fc65a077421f468e7e29
+      published: true
+      cuts:
+        - '{"Expected Round Selection": "BOY"}'
+      totals_skipped: 0
+      shelves:
+        drop:
+          - "LP - Column #1"
+          - "LP - Column #2"
+        clear_filters:
+          - Participation Group
+        add:
+          rows:
+            - School Name
+            - Grade Level
+      missing_cuts: []
+      missing_filters:
+        - Enroll Status
+        - "LP - Column #1"
+        - "LP - Column #2"
+        - Participation Group
+      restricting_filters:
+        - Enroll Status
+      filter_notes: {}
+      missing_columns:
+        Enroll Status: enroll_status
+        Participation Group: participation_group
+    workbook: 72b16a4a-b3a9-47e5-bdff-ae641d9ee9e6
+    sheet: LP - Participation Rates by School
+    sheet_field: "% Participation"
+    dashboard_view: kipptaf_tableau.rpt_tableau__dibels_dashboard
+    decimals: 2
+    dims:
+      - { dashboard: school, cube: abbreviation }
+      - { dashboard: grade_level, cube: grade_level }
+    filters:
+      Region: { dashboard: region, cube: region_name }
+      Is SIPPS: { dashboard: is_sipps, cube: is_sipps }
+      Academic Year: { dashboard: academic_year, cube: academic_year }
+      Expected Round Selection:
+        { dashboard: expected_round_selection, cube: administration_period }
+      # Not a filter on this sheet: names the school field the shelves add.
+      School Name: { dashboard: school, cube: abbreviation }
+    defaults:
+      Academic Year: 2026
+    cuts:
+      - { Expected Round Selection: BOY }
+    # The 2 column calcs are school and grade at the published default; their
+    # names are not plain identifiers, so the rebuild puts the columns there.
+    shelves:
+      drop: ["LP - Column #1", "LP - Column #2"]
+      add: { rows: [School Name, Grade Level] }
+      clear_filters: [Participation Group]
+    dashboard_filters:
+      - { dashboard: enroll_status, values: [0] }
+    scope:
+      - { cube: enrollment_status, values: [Currently Enrolled] }
+    sheet_query:
+      COUNT(DISTINCT IF(completed_test_round, schedule_student_number, NULL)) /
+      COUNT(DISTINCT schedule_student_number)
+    rows:
+      grain:
+        - { dashboard: student_number, cube: lea_student_identifier }
+        - { dashboard: expected_test, cube: administration_period }
+      values: []
+      dashboard_scope:
+        - { dashboard: expected_measure_standard, values: [Composite] }
+        - { dashboard: enroll_status, values: [0] }
+    definitions:
+      dashboard:
+        Scheduled students who completed the round, over scheduled students, per
+        school, grade and window.
+      cube:
+        Expected students with a Composite score, over expected students (those
+        with an ELA section), per school, grade and window.
+  # The School Overview's participation row, for every school: the saved
+  # 1-school filter needs a network-scope viewer to compare.
+  - id: pct_tested__school_overview
+    measure: pct_tested
+    confirmed: true
+    rebuild_check:
+      fingerprint: baf58ab277f242093756f878fed5fbecb8a1dc8debd0864017dae56e9ed3c351
+      cells: 60
+      matched_at: "2026-12-15T19:58:17.854580+00:00"
+      workbook_updated_at: "2026-12-15T10:09:57+00:00"
+      sheet_query_fingerprint: 3f477b38f49f9e720694bb9547c6a297c34bbcef8befa8cf850fe80db0d4829a
+      source_fingerprint: e5c0b80e7d9a55e6ed9dbb5fe3376b00f28ac5535032fc65a077421f468e7e29
+      published: true
+      cuts:
+        - "{}"
+      totals_skipped: 0
+      shelves:
+        drop:
+          - Admin Window
+        clear_filters:
+          - School Name
+        add:
+          rows:
+            - School Name
+          cols:
+            - Expected Test
+      missing_cuts:
+        - Admin Window
+      missing_filters:
+        - Enroll Status
+        - GT
+        - Has IEP
+        - MTSS Enrollment
+        - Model Type
+        - SIPPS
+      restricting_filters:
+        - Model Type
+      filter_notes:
+        Admin Window: copy of Expected Test (copy)
+      missing_columns:
+        Model Type: model_type
+        Has IEP: iep_status
+        Enroll Status: enroll_status
+        GT: gifted_and_talented
+        MTSS Enrollment: mtss_enrollment
+    workbook: 72b16a4a-b3a9-47e5-bdff-ae641d9ee9e6
+    sheet: School Overview BM - Participation for School
+    sheet_field: "% Participation"
+    dashboard_view: kipptaf_tableau.rpt_tableau__dibels_dashboard
+    decimals: 2
+    dims:
+      - { dashboard: expected_test, cube: administration_period }
+      - { dashboard: school, cube: abbreviation }
+    filters:
+      "504": { dashboard: is_504, cube: is_504 }
+      NJ Student Tier: { dashboard: nj_student_tier, cube: bucket }
+      LEP: { dashboard: lep_status, cube: is_ell }
+      "Grade Level ": { dashboard: grade_level, cube: grade_level }
+      Academic Year: { dashboard: academic_year, cube: academic_year }
+      Expected Test (copy):
+        { dashboard: expected_test, cube: administration_period }
+      School Name: { dashboard: school, cube: abbreviation }
+      HOS: { dashboard: hos, cube: staff_head_of_school_full_name }
+    defaults:
+      Academic Year: 2026
+      Expected Test (copy): [BOY, MOY, EOY]
+    cuts: []
+    # Admin Window is the window, under a name that is not a plain identifier;
+    # its text label stays unmapped at the same grain. The analyst accepted
+    # that before rebuild, and chose every school over the saved one.
+    shelves:
+      drop: [Admin Window]
+      add: { cols: [Expected Test], rows: [School Name] }
+      clear_filters: [School Name]
+    dashboard_filters:
+      - { dashboard: model_type, values: [BM] }
+    sheet_query:
+      COUNT(DISTINCT IF(completed_test_round, schedule_student_number, NULL)) /
+      COUNT(DISTINCT schedule_student_number)
+    rows:
+      grain:
+        - { dashboard: student_number, cube: lea_student_identifier }
+        - { dashboard: expected_test, cube: administration_period }
+      values: []
+      dashboard_scope:
+        - { dashboard: expected_measure_standard, values: [Composite] }
+        - { dashboard: model_type, values: [BM] }
+    definitions:
+      dashboard:
+        Scheduled students who completed the round, over scheduled students, for
+        the school, per window; enrolled and withdrawn students both count.
+      cube:
+        Expected students with a Composite score, over expected students (those
+        with an ELA section), for the school, per window.
+  # Students per aimline category by region and school, at the published
+  # defaults (Measure Standard, Reading Accuracy, current round). The 3 AIM row
+  # calcs are copies of district, region and school under names that are not
+  # plain identifiers, so the rebuild puts Region and School Name there; a
+  # region sits in 1 district, so dropping District keeps the grain.
+  - id: count_aimline_students__bars_region
+    <<: *pm_bars
+    confirmed: true
+    rebuild_check:
+      fingerprint: 3f678b52c325c63fccb8b3698fd59e0e64ec31ee5a760f40ed6cdfaa0cd53c3f
+      cells: 97
+      matched_at: "2026-12-16T16:46:04.181886+00:00"
+      workbook_updated_at: "2026-12-16T10:10:29+00:00"
+      sheet_query_fingerprint: a6f56bc831472e91c762a17de7311ef5e47b90ec00d4e888afa8fdf98c4f415e
+      source_fingerprint: e5c0b80e7d9a55e6ed9dbb5fe3376b00f28ac5535032fc65a077421f468e7e29
+      published: true
+      cuts:
+        - "{}"
+      totals_skipped: 0
+      shelves:
+        drop:
+          - District (AIM)
+          - Region (AIM)
+          - School (AIM)
+        add:
+          rows:
+            - Region
+            - School Name
+      missing_cuts: []
+      missing_filters:
+        - Advisory
+        - Enroll Status
+        - Expected Round Selection
+        - GT
+        - Has IEP
+        - ML
+        - Model Type
+      restricting_filters:
+        - Enroll Status
+        - Expected Round Selection
+        - Model Type
+      filter_notes: {}
+      missing_columns:
+        Has IEP: iep_status
+        GT: gifted_and_talented
+        Enroll Status: enroll_status
+        Model Type: model_type
+        Expected Round Selection: expected_round_selection
+        Advisory: advisory
+    sheet: Region Overview PM Aim - Bars
+    dims:
+      - { dashboard: region, cube: region_name }
+      - { dashboard: school, cube: abbreviation }
+      - {
+          dashboard: Calculation_357754742621556739,
+          cube: progress_goal_category,
+        }
+    shelves:
+      drop: [District (AIM), Region (AIM), School (AIM)]
+      add: { rows: [Region, School Name] }
+  # The same bars by school and grade. Teacher is dropped: the dashboard's
+  # teacher names are PowerSchool's Last, First and Cube's carry a middle name.
+  # The AIM row calcs are copies of school, grade and teacher under names that
+  # are not plain identifiers.
+  - id: count_aimline_students__bars_school
+    <<: *pm_bars
+    confirmed: true
+    rebuild_check:
+      fingerprint: b4bea339e6706b2c5f4ac8ebb0629303f25799cd5ea1709f0d5c40768074e5ed
+      cells: 256
+      matched_at: "2026-12-16T16:46:35.189708+00:00"
+      workbook_updated_at: "2026-12-16T10:10:29+00:00"
+      sheet_query_fingerprint: 0dbbc4b87e98a94fa3cc687bad5fe127efcc7bc2bd9dcfc189a1acd9c2a68350
+      source_fingerprint: e5c0b80e7d9a55e6ed9dbb5fe3376b00f28ac5535032fc65a077421f468e7e29
+      published: true
+      cuts:
+        - "{}"
+      totals_skipped: 0
+      shelves:
+        drop:
+          - "School (AIM) "
+          - Grade Level  (AIM)
+          - Teacher  (AIM)
+        add:
+          rows:
+            - School Name
+            - Grade Level
+      missing_cuts: []
+      missing_filters:
+        - Advisory
+        - Enroll Status
+        - Expected Round Selection
+        - GT
+        - Has IEP
+        - ML
+        - Model Type
+      restricting_filters:
+        - Enroll Status
+        - Expected Round Selection
+        - Model Type
+      filter_notes: {}
+      missing_columns:
+        Has IEP: iep_status
+        GT: gifted_and_talented
+        Enroll Status: enroll_status
+        Model Type: model_type
+        Expected Round Selection: expected_round_selection
+        Advisory: advisory
+    sheet: School Overview PM Aim - Bars
+    dims:
+      - { dashboard: school, cube: abbreviation }
+      - { dashboard: grade_level, cube: grade_level }
+      - {
+          dashboard: Calculation_357754742621556739,
+          cube: progress_goal_category,
+        }
+    shelves:
+      drop: ["School (AIM) ", "Grade Level  (AIM)", "Teacher  (AIM)"]
+      add: { rows: [School Name, Grade Level] }
+  # Students per aimline category in each round of the season, network-wide.
+  # No current-round filter: every round of the saved season (BOY->MOY).
+  - id: count_aimline_students__trend_region
+    <<: *pm_bars
+    confirmed: true
+    rebuild_check:
+      fingerprint: a27b8aa79413c7349091eb738f00957081dfcfe339af17d6b63a3f95659447dd
+      cells: 30
+      matched_at: "2026-12-16T16:47:05.663955+00:00"
+      workbook_updated_at: "2026-12-16T10:10:29+00:00"
+      sheet_query_fingerprint: 360f4b92cccda8219bfca2d3df71e67c61920751d1c49697219246393a3fcbba
+      source_fingerprint: e5c0b80e7d9a55e6ed9dbb5fe3376b00f28ac5535032fc65a077421f468e7e29
+      published: true
+      cuts:
+        - "{}"
+      totals_skipped: 0
+      missing_cuts: []
+      missing_filters:
+        - Advisory
+        - Enroll Status
+        - GT
+        - Has IEP
+        - ML
+        - Model Type
+      restricting_filters:
+        - Enroll Status
+        - Model Type
+      filter_notes: {}
+      missing_columns:
+        Has IEP: iep_status
+        GT: gifted_and_talented
+        Enroll Status: enroll_status
+        Model Type: model_type
+        Advisory: advisory
+    sheet: Region Overview PM Aim - Trend
+    dims:
+      - { dashboard: expected_round_number, cube: pm_round_number }
+      - {
+          dashboard: Calculation_357754742621556739,
+          cube: progress_goal_category,
+        }
+    filters:
+      "504": { dashboard: is_504, cube: is_504 }
+      NJ Student Tier: { dashboard: nj_student_tier, cube: bucket }
+      Aimline Cohort Level:
+        { dashboard: aimline_cohort_level, cube: progress_goal_cohort_level }
+      Region: { dashboard: region, cube: region_name }
+      Academic Year: { dashboard: academic_year, cube: academic_year }
+      "Grade Level ": { dashboard: grade_level, cube: grade_level }
+      "School  ": { dashboard: school, cube: abbreviation }
+      Expected Test (copy): { dashboard: expected_test, cube: pm_season }
+      Expected Test: { dashboard: expected_test, cube: pm_season }
+      Granularity Options:
+        { dashboard: expected_measure_standard, cube: response_type_code }
+    defaults:
+      Academic Year: 2026
+      "Grade Level ": [3, 4, 5, 6, 7, 8]
+      Granularity Options: Reading Accuracy (ORF-Accu)
+      Expected Test: BOY->MOY
+    dashboard_filters:
+      - { dashboard: model_type, values: [Aimline] }
+      - { dashboard: enroll_status, values: [0] }
+    scope:
+      - { cube: enrollment_status, values: [Currently Enrolled] }
+    rows:
+      grain:
+        - { dashboard: student_number, cube: lea_student_identifier }
+        - { dashboard: expected_round_label, cube: administration_period }
+        - { dashboard: expected_measure_standard, cube: response_type_code }
+      values:
+        - { dashboard: aimline_category, cube: progress_goal_category }
+      dashboard_scope:
+        - { dashboard: model_type, values: [Aimline] }
+        - { dashboard: enroll_status, values: [0] }
+    definitions:
+      dashboard: >-
+        Aimline students expected in each round of the season, per aimline
+        category of the measure standard.
+      cube: >-
+        count_aimline_students grouped by pm_round_number and
+        progress_goal_category, on the measure standard's rows.
+  # BAN 3's share per measure standard. The sheet hides a standard whose share
+  # is under 1% (a measure filter), so the sheet query keeps that cut.
+  - id: pct_aimline_two_rounds_below__repeat_misses_region
+    <<: *pm_repeat
+    confirmed: true
+    rebuild_check:
+      fingerprint: ced7713bc65acc65c2cc91dc0bde427591c17c425a07ed68a90220cbdc4c5216
+      cells: 4
+      matched_at: "2026-12-16T16:47:35.770288+00:00"
+      workbook_updated_at: "2026-12-16T10:10:29+00:00"
+      sheet_query_fingerprint: 91770baada97c0bb64ae41b7c52a2c763da8770ed3fe678e7ea054d437ce7b0c
+      source_fingerprint: e5c0b80e7d9a55e6ed9dbb5fe3376b00f28ac5535032fc65a077421f468e7e29
+      published: true
+      cuts:
+        - "{}"
+      totals_skipped: 0
+      missing_cuts: []
+      missing_filters:
+        - Advisory
+        - Enroll Status
+        - Expected Round Selection
+        - GT
+        - Has IEP
+        - ML
+        - Model Type
+      restricting_filters:
+        - Enroll Status
+        - Expected Round Selection
+        - Model Type
+      filter_notes: {}
+      missing_columns:
+        Has IEP: iep_status
+        GT: gifted_and_talented
+        Enroll Status: enroll_status
+        Model Type: model_type
+        Expected Round Selection: expected_round_selection
+        Advisory: advisory
+    measure: pct_aimline_two_rounds_below
+    sheet: Region Overview PM Aim - Repeat Misses
+    sheet_field: AL Repeat Miss Share
+    sheet_query_sql: >-
+      SELECT {dims}, COUNT(DISTINCT IF(missed_aimline_consecutive = 1,
+      student_number, NULL)) / COUNT(DISTINCT student_number) AS value FROM
+      ({rows}) WHERE {where} GROUP BY {dims} HAVING COUNT(DISTINCT
+      IF(missed_aimline_consecutive = 1, student_number, NULL)) / COUNT(DISTINCT
+      student_number) >= 0.01
+    definitions:
+      dashboard: >-
+        Aimline students who missed their aimline on the measure standard 2
+        expected rounds in a row, over aimline students expected in the current
+        round, per standard; standards under 1% are hidden.
+      cube: >-
+        count_aimline_two_rounds_below over count_aimline_students, grouped by
+        response_type_code.
+  - id: count_aimline_two_rounds_below__repeat_misses_region
+    <<: *pm_repeat
+    confirmed: true
+    rebuild_check:
+      fingerprint: ced7713bc65acc65c2cc91dc0bde427591c17c425a07ed68a90220cbdc4c5216
+      cells: 4
+      matched_at: "2026-12-16T16:48:05.418459+00:00"
+      workbook_updated_at: "2026-12-16T10:10:29+00:00"
+      sheet_query_fingerprint: 7664b9854bfef2f486099ddd50cca4bc354559ae835eb00b75ab20693b1865e0
+      source_fingerprint: e5c0b80e7d9a55e6ed9dbb5fe3376b00f28ac5535032fc65a077421f468e7e29
+      published: true
+      cuts:
+        - "{}"
+      totals_skipped: 0
+      missing_cuts: []
+      missing_filters:
+        - Advisory
+        - Enroll Status
+        - Expected Round Selection
+        - GT
+        - Has IEP
+        - ML
+        - Model Type
+      restricting_filters:
+        - Enroll Status
+        - Expected Round Selection
+        - Model Type
+      filter_notes: {}
+      missing_columns:
+        Has IEP: iep_status
+        GT: gifted_and_talented
+        Enroll Status: enroll_status
+        Model Type: model_type
+        Expected Round Selection: expected_round_selection
+        Advisory: advisory
+    measure: count_aimline_two_rounds_below
+    sheet: Region Overview PM Aim - Repeat Misses
+    sheet_field: AL Repeat Miss N
+    sheet_query_sql: >-
+      SELECT {dims}, COUNT(DISTINCT IF(missed_aimline_consecutive = 1,
+      student_number, NULL)) AS value FROM ({rows}) WHERE {where} GROUP BY
+      {dims} HAVING COUNT(DISTINCT IF(missed_aimline_consecutive = 1,
+      student_number, NULL)) / COUNT(DISTINCT student_number) >= 0.01
+    definitions:
+      dashboard: >-
+        Aimline students who missed their aimline on the measure standard 2
+        expected rounds in a row, in the current round, per standard; standards
+        whose share is under 1% are hidden.
+      cube: >-
+        count_aimline_two_rounds_below grouped by response_type_code.
+  # The Internal method's student count: K-2, Camden, current round, at the
+  # sheet's saved filters. Cube's count_pm_expected counts either method, so
+  # the scope keeps the rows the Internal method expects; the measure-row scope
+  # matches the dashboard, which has no round row.
+  - id: count_pm_expected__student_count_region
+    measure: count_pm_expected
+    confirmed: true
+    rebuild_check:
+      fingerprint: 8c720ff6ad5e2f957a5048c313e6e59621edf69ec90bba4aed03a7b030ce74d0
+      cells: 1
+      matched_at: "2026-12-16T16:48:35.335387+00:00"
+      workbook_updated_at: "2026-12-16T10:10:29+00:00"
+      sheet_query_fingerprint: 3169c2fbae9a2db9e9b98402af691dc6e47267a67f7f1710d06ab9bcdc75f9e4
+      source_fingerprint: e5c0b80e7d9a55e6ed9dbb5fe3376b00f28ac5535032fc65a077421f468e7e29
+      published: true
+      cuts:
+        - "{}"
+      totals_skipped: 0
+      missing_cuts: []
+      missing_filters:
+        - Enroll Status
+        - Expected Round Selection
+        - Has IEP
+        - ML
+        - MTSS Enrollment
+        - Model Type
+        - SIPPS
+      restricting_filters:
+        - Enroll Status
+        - Expected Round Selection
+        - Has IEP
+        - Model Type
+      filter_notes: {}
+      missing_columns:
+        Has IEP: iep_status
+        MTSS Enrollment: mtss_enrollment
+        Enroll Status: enroll_status
+        Model Type: model_type
+        Expected Round Selection: expected_round_selection
+    workbook: 72b16a4a-b3a9-47e5-bdff-ae641d9ee9e6
+    sheet: Region Overview PM - Student Count
+    dashboard_view: kipptaf_tableau.rpt_tableau__dibels_dashboard
+    decimals: 2
+    dims: []
+    filters:
+      "504": { dashboard: is_504, cube: is_504 }
+      NJ Student Tier: { dashboard: nj_student_tier, cube: bucket }
+      Region: { dashboard: region, cube: region_name }
+      Academic Year: { dashboard: academic_year, cube: academic_year }
+      "Grade Level ": { dashboard: grade_level, cube: grade_level }
+      Grade Level: { dashboard: grade_level, cube: grade_level }
+      School Name: { dashboard: school, cube: abbreviation }
+      Tutoring NJ: { dashboard: tutoring_nj, cube: is_tutoring }
+    defaults:
+      Academic Year: 2026
+      Region: Camden
+      "Grade Level ": [0, 1, 2]
+    cuts: []
+    # Has IEP keeps Has IEP and No IEP; Cube's is_iep codes it true or false
+    # (#6818), so the dashboard side keeps the same 2 values.
+    dashboard_filters:
+      - { dashboard: model_type, values: [Internal] }
+      - { dashboard: enroll_status, values: [0] }
+      - { dashboard: expected_round_selection, values: [Current] }
+      - { dashboard: iep_status, values: [Has IEP, No IEP] }
+    scope:
+      - { cube: enrollment_status, values: [Currently Enrolled] }
+      - { cube: is_current_administration, values: [true] }
+      - { cube: is_internal_expected, values: [true] }
+      - { cube: response_type_code, operator: set }
+    sheet_query: COUNT(DISTINCT student_number)
+    rows:
+      grain:
+        - { dashboard: student_number, cube: lea_student_identifier }
+        - { dashboard: expected_round_label, cube: administration_period }
+        - { dashboard: expected_measure_standard, cube: response_type_code }
+      values: []
+      dashboard_scope:
+        - { dashboard: model_type, values: [Internal] }
+        - { dashboard: enroll_status, values: [0] }
+        - { dashboard: expected_round_selection, values: [Current] }
+        - { dashboard: iep_status, values: [Has IEP, No IEP] }
+    definitions:
+      dashboard: >-
+        Students the Internal method expects in the current round, at the
+        sheet's saved region and grades.
+      cube: >-
+        count_pm_expected on the measure rows the Internal method expects
+        (is_internal_expected), in the current round.
+  # The Internal method's Met Goal share. Cube lacks the member it needs, so
+  # the comparison waits on the Cube fix.
+  - id: pct_internal_goal_met__met_goal_region
+    measure: pct_internal_goal_met
+    confirmed: false
+    rebuild_check: null
+    workbook: 72b16a4a-b3a9-47e5-bdff-ae641d9ee9e6
+    sheet: Region Overview PM - Met Goal
+    dashboard_view: kipptaf_tableau.rpt_tableau__dibels_dashboard
+    decimals: 2
+    dims: []
+    cuts: []
+    why_off:
+      reason: >-
+        The share of Internal-method students who met their padded benchmark,
+        split Met, Not Met and No Data. Cube's expectations view has no
+        Internal-method verdict, and the scores view's is_padded_benchmark_met
+        holds tested students only, so the No Data students are missing.
+      task: "#6817"
+
+not_compared:
+  - sheet: LP - Participation Untested Students
+    why: >-
+      A student roster: its only number is a row counter. Its students are
+      checked row by row in pct_tested__lp_region. Cube can list them by
+      round_status, but not the Missing Standards column: a Benchmark
+      expectation covers the whole test, not each measure.
+  - sheet: LP - Participation Unscheduled Students
+    why: >-
+      A roster of students with no section schedule. Cube expects only students
+      with an ELA section, so it holds none of them; whether they belong in
+      participation is the owner question in decisions lit-5 and lit-24.
+  - sheet: School Overview PM Aim - Roster
+    why: >-
+      A student roster. Its Aimline History column joins a student's aimline
+      verdict in each round into 1 text field; Cube carries the same verdicts as
+      1 row per round, so a query by student and round answers it.
+  - sheet: School Overview PM Aim - BAN 1
+    why: >-
+      Same calculation, filters and saved selections as Region Overview PM Aim -
+      BAN 1, compared in pct_aimline_meeting__ban1_region; only the dashboard
+      holding it differs.
+  - sheet: School Overview PM Aim - BAN 2
+    why: >-
+      Same calculation, filters and saved selections as Region Overview PM Aim -
+      BAN 2, compared in pct_aimline_below__ban2_region; only the dashboard
+      holding it differs.
+  - sheet: School Overview PM Aim - BAN 3
+    why: >-
+      Same calculation, filters and saved selections as Region Overview PM Aim -
+      BAN 3, compared in pct_aimline_two_rounds_below__ban3_region; only the
+      dashboard holding it differs.
+  - sheet: School Overview PM Aim - BAN 4
+    why: >-
+      Same calculation, filters and saved selections as Region Overview PM Aim -
+      BAN 4, compared in pct_aimline_meeting_not_yet_benchmark__ban4_region;
+      only the dashboard holding it differs.
+  - sheet: School Overview PM Aim - BAN 5
+    why: >-
+      Same calculation, filters and saved selections as Region Overview PM Aim -
+      BAN 5, compared in pct_aimline_round_incomplete__ban5_region; only the
+      dashboard holding it differs.
+  - sheet: School Overview PM Aim - BAN 7
+    why: >-
+      Same calculation, filters and saved selections as Region Overview PM Aim -
+      BAN 7, compared in pct_aimline_not_tested__ban7_region; only the dashboard
+      holding it differs.
+  - sheet: Region Overview PM - Student Roster
+    why: >-
+      A student roster with no measure to compare: it lists each student's
+      progress monitoring results, which Cube serves as 1 row per student and
+      round.
+decisions:
+  - id: lit-1
+    missing_filter: Is SIPPS
+    call: deliberate
+    reason:
+      Keeps every member on LP - Participation Rates by Region, so it filters
+      nothing on this sheet; Cube needs no member for it here.
+  - id: lit-2
+    missing_filter: Participation Group
+    call: deliberate
+    reason:
+      Keeps every member on LP - Participation Rates by Region. It splits the 2
+      PM methods; every Benchmark row is Combo, and Cube holds Benchmark only.
+  - id: lit-3
+    missing_filter: Enroll Status
+    call: deliberate
+    reason:
+      The sheet keeps currently enrolled students (enroll_status 0). Cube does
+      the same with enrollment_status = Currently Enrolled, coded differently,
+      so the comparison scopes each side with its own filter.
+  - id: lit-4
+    comparison: pct_tested__lp_region
+    cause:
+      side: cube
+      label:
+        the student's section enrollment attaches to no school enrollment stint
+        (its student_enrollment_key is null or matches no
+        dim_student_enrollments row), so Cube reaches no student or school and
+        its school access filter drops the row
+    call: fix_dashboard
+    reason:
+      "Same rule the DDI Suite validation took (ddi-117): drop a row whose
+      section enrollment is linked to no school enrollment. Cube already drops
+      it; the Literacy Dashboard should too. <10 rows."
+    fingerprints:
+      cube: f59ccd0e3df67cdb53bba849e39118deee0672e6f201c3411742376a54c12868
+      dashboard: 1bdc8f8fe520df50392b3fe94a89c7eb6907d53e783cfa955981f9196d2048ea
+      explanation: 063d64d0b5c9a58b35f3d2beb6d95930fce80e6628bf87df7884d81c2068f59d
+    task: https://app.asana.com/0/0/1221179394581546
+  - id: lit-5
+    comparison: pct_tested__lp_region
+    cause:
+      side: cube
+      label:
+        Cube keeps an expectation only when it resolves to a section enrollment
+        (inner join to int_assessments__resolved_section_enrollments); the
+        dashboard keeps every expected student
+    call: domain_owner
+    reason:
+      Cube expects a student to test only when an ELA section enrollment
+      resolves for the window; the dashboard expects every rostered student and
+      counts one with no section as not tested. T&L to decide whether students
+      with no ELA section count in the participation denominator. <10 rows.
+    fingerprints:
+      cube: f59ccd0e3df67cdb53bba849e39118deee0672e6f201c3411742376a54c12868
+      dashboard: 1bdc8f8fe520df50392b3fe94a89c7eb6907d53e783cfa955981f9196d2048ea
+      explanation: 063d64d0b5c9a58b35f3d2beb6d95930fce80e6628bf87df7884d81c2068f59d
+  - id: lit-6
+    missing_filter: Advisory
+    call: deliberate
+    reason:
+      Keeps every member on these sheets. Advisory is not the homeroom Cube
+      carries, so no member is mapped.
+  - id: lit-7
+    missing_filter: GT
+    call: deliberate
+    reason:
+      Keeps every member on these sheets. Cube's is_gifted codes it true or
+      false where the dashboard uses Y or N, so it is not mapped until the
+      validator translates values (#6818).
+  - id: lit-9
+    missing_filter: Has IEP
+    call: deliberate
+    reason:
+      Keeps every member on these sheets. Cube's is_iep codes it true or false
+      where the dashboard uses Has IEP or No IEP, so it is not mapped until the
+      validator translates values (#6818).
+  - id: lit-10
+    missing_filter: "LP - Column #1"
+    call: deliberate
+    reason:
+      A display column the rebuild replaces with School Name and Grade Level,
+      not a filter.
+  - id: lit-11
+    missing_filter: "LP - Column #2"
+    call: deliberate
+    reason:
+      A display column the rebuild replaces with School Name and Grade Level,
+      not a filter.
+  - id: lit-12
+    missing_filter: ML
+    call: deliberate
+    reason:
+      Keeps every member on these sheets. It is a workbook calculation with no
+      dashboard column to map.
+  - id: lit-13
+    missing_filter: MTSS Enrollment
+    call: deliberate
+    reason:
+      Keeps every member on these sheets. Cube has no MTSS member, so it filters
+      nothing here.
+  - id: lit-14
+    missing_filter: SIPPS
+    call: deliberate
+    reason:
+      Keeps every member on these sheets. It is a workbook calculation with no
+      dashboard column to map.
+  - id: lit-15
+    missing_cut: Admin Window
+    call: deliberate
+    reason: The window under another name; the rebuild maps it as Expected Test.
+  - id: lit-16
+    missing_filter: Expected Round Selection
+    call: deliberate
+    reason:
+      "The current round: the dashboard side filters it, and Cube scopes
+      is_current_administration to true."
+  - id: lit-17
+    missing_filter: Granularity Options
+    call: deliberate
+    reason:
+      "The measure standard: the dashboard side filters it, and Cube counts this
+      BAN on round rows."
+  - id: lit-18
+    missing_filter: Model Type
+    call: deliberate
+    reason:
+      "Aimline or BM: the dashboard side filters it, and Cube's aimline and
+      tested measures count that method only."
+  - id: lit-19
+    comparison: pct_tested__lp_region
+    cause:
+      side: cube
+      label:
+        the student record Cube reaches through the expectation's section
+        enrollment is not Currently Enrolled (enrollment_status), so the
+        comparison's Cube scope drops it; the dashboard reads the student's
+        current enroll_status
+    call: domain_owner
+    reason:
+      Cube keeps a student only when the student record its section enrollment
+      reaches reads Currently Enrolled; the dashboard reads the student's
+      current status. T&L to decide whether a student enrolled now drops out
+      because an earlier school record no longer reads Currently Enrolled. <10
+      students.
+    fingerprints:
+      explanation: 659ec66234d24a257029148f6b69e84030e502ca75c4b447ac5225995741445b
+  - id: lit-20
+    comparison: pct_tested__lp_school
+    cause:
+      side: cube
+      label:
+        the student record Cube reaches through the expectation's section
+        enrollment is not Currently Enrolled (enrollment_status), so the
+        comparison's Cube scope drops it; the dashboard reads the student's
+        current enroll_status
+    call: domain_owner
+    reason:
+      Cube keeps a student only when the student record its section enrollment
+      reaches reads Currently Enrolled; the dashboard reads the student's
+      current status. T&L to decide whether a student enrolled now drops out
+      because an earlier school record no longer reads Currently Enrolled. <10
+      students.
+    fingerprints:
+      explanation: 659ec66234d24a257029148f6b69e84030e502ca75c4b447ac5225995741445b
+  - id: lit-21
+    comparison: pct_aimline_two_rounds_below__ban3_region
+    cause:
+      side: dashboard
+      label:
+        a student with no score for the measure standard this round (not yet
+        tested) has a blank two-rounds-below flag on the dashboard
+        (missed_aimline_consecutive comes from a left join to the student's
+        scores), while Cube reads false (is_two_rounds_below_progress_goal
+        counts no score rows below the goal line)
+    call: deliberate
+    reason:
+      A student not yet tested this round has a blank flag on the dashboard and
+      false in Cube; neither side counts them as 2 rounds below, so the rate
+      matches.
+    fingerprints:
+      explanation: 89675588f445b9c42666ea95f56b3cd022f3de66bc14031ef6640c0a9bd05769
+  - id: lit-22
+    comparison: pct_aimline_round_incomplete__ban5_region
+    cause:
+      side: dashboard
+      label:
+        Cube's expectations hold several rows per student and round
+        (bridge_assessment_expectations_enrollment_scoped is 1 row per section
+        enrollment, administration and measure standard, the round row carrying
+        no standard), and Cube's rows list them all; the dashboard sheet keeps 1
+        row, the Reading Accuracy (ORF-Accu) standard
+    call: deliberate
+    reason:
+      Cube's expectations hold a row per section enrollment and measure
+      standard, plus a round row; the sheet keeps the Reading Accuracy row.
+      Cube's measure counts distinct students, so the extra rows do not change
+      the rate.
+    fingerprints:
+      explanation: c66925afe25f92215a7bfe7c902b59b195920f9615dfe7fa594598b52e7c854b
+  - id: lit-23
+    comparison: pct_tested__lp_school
+    cause:
+      side: cube
+      label:
+        the student's section enrollment attaches to no school enrollment stint
+        (its student_enrollment_key is null or matches no
+        dim_student_enrollments row), so Cube reaches no student or school and
+        its school access filter drops the row
+    call: fix_dashboard
+    reason:
+      "Same rule the DDI Suite validation took (ddi-117): drop a row whose
+      section enrollment is linked to no school enrollment. Cube already drops
+      it; the Literacy Dashboard should too. <10 rows."
+    task: https://app.asana.com/0/0/1221179394581546
+    fingerprints:
+      explanation: 659ec66234d24a257029148f6b69e84030e502ca75c4b447ac5225995741445b
+  - id: lit-24
+    comparison: pct_tested__school_overview
+    cause:
+      side: cube
+      label:
+        Cube keeps an expectation only when it resolves to a section enrollment
+        (inner join to int_assessments__resolved_section_enrollments); the
+        dashboard keeps every expected student
+    call: domain_owner
+    reason:
+      Cube expects a student to test only when an ELA section enrollment
+      resolves for the window; the dashboard expects every rostered student and
+      counts one with no section as not tested. T&L to decide whether students
+      with no ELA section count in the participation denominator. 98 rows.
+    fingerprints:
+      explanation: 659ec66234d24a257029148f6b69e84030e502ca75c4b447ac5225995741445b
+    task: https://app.asana.com/1/913513768672/project/1205971774138578/task/1221587116609987
+  - id: lit-25
+    comparison: pct_tested__school_overview
+    cause:
+      side: cube
+      label:
+        the student's section enrollment attaches to no school enrollment stint
+        (its student_enrollment_key is null or matches no
+        dim_student_enrollments row), so Cube reaches no student or school and
+        its school access filter drops the row
+    call: fix_dashboard
+    reason:
+      "Same rule the DDI Suite validation took (ddi-117): drop a row whose
+      section enrollment is linked to no school enrollment. Cube already drops
+      it; the Literacy Dashboard should too. <10 rows."
+    task: https://app.asana.com/0/0/1221179394581546
+    fingerprints:
+      explanation: 659ec66234d24a257029148f6b69e84030e502ca75c4b447ac5225995741445b
+  - id: lit-26
+    comparison: pct_tested__lp_school
+    cause:
+      side: cube
+      label:
+        the student changed schools this year; Cube files the expectation under
+        the school of the enrollment its ELA section belongs to, and the
+        dashboard under the school of the student's other enrollment
+    call: domain_owner
+    reason:
+      Cube files a student who changed schools this year under the school of the
+      enrollment their ELA section belongs to for the window; the dashboard
+      files them under their other enrollment. T&L to decide which school such a
+      student counts at. <10 students.
+    fingerprints:
+      explanation: ea1f51ab0166c9d73faea758bebd7336cece034973e17394cfa9a32179ff4774
+    task: https://app.asana.com/1/913513768672/project/1205971774138578/task/1221587922964567
+  - id: lit-27
+    comparison: pct_tested__school_overview
+    cause:
+      side: cube
+      label:
+        the student changed schools this year; Cube files the expectation under
+        the school of the enrollment its ELA section belongs to, and the
+        dashboard under the school of the student's other enrollment
+    call: domain_owner
+    reason:
+      Cube files a student who changed schools this year under the school of the
+      enrollment their ELA section belongs to for the window; the dashboard
+      files them under their other enrollment. T&L to decide which school such a
+      student counts at. <10 students.
+    fingerprints:
+      explanation: ea1f51ab0166c9d73faea758bebd7336cece034973e17394cfa9a32179ff4774
+    task: https://app.asana.com/1/913513768672/project/1205971774138578/task/1221587922964567
