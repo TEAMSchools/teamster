@@ -64,6 +64,18 @@ with
             t.academic_year
     ),
 
+    school_year_in_session as (
+        select
+            schoolid,
+            yearid,
+
+            min(date_value) as first_in_session_day_school_year,
+            max(date_value) as last_in_session_day_school_year,
+        from {{ ref("int_powerschool__calendar_day") }}
+        where is_in_session
+        group by schoolid, yearid
+    ),
+
     window_calcs as (
         select
             *,
@@ -91,6 +103,19 @@ with
             ) as week_number_term,
 
         from week_rollup
+    ),
+
+    with_in_session as (
+        select
+            wc.*,
+
+            sy.first_in_session_day_school_year,
+            sy.last_in_session_day_school_year,
+        from window_calcs as wc
+        left join
+            school_year_in_session as sy
+            on wc.schoolid = sy.schoolid
+            and wc.yearid = sy.yearid
     )
 
 select
@@ -111,4 +136,4 @@ select
         else false
     end as is_current_week_mon_sun,
 
-from window_calcs
+from with_in_session

@@ -35,6 +35,17 @@ with
             sch.school_level
     ),
 
+    school_year_in_session as (
+        select
+            schoolid,
+            academic_year,
+
+            min(school_date) as first_in_session_day_school_year,
+            max(school_date) as last_in_session_day_school_year,
+        from {{ ref("int_focus__calendar_day") }}
+        group by schoolid, academic_year
+    ),
+
     window_calcs as (
         select
             *,
@@ -63,6 +74,19 @@ with
             ) as week_number_quarter,
 
         from week_rollup
+    ),
+
+    with_in_session as (
+        select
+            wc.*,
+
+            sy.first_in_session_day_school_year,
+            sy.last_in_session_day_school_year,
+        from window_calcs as wc
+        left join
+            school_year_in_session as sy
+            on wc.schoolid = sy.schoolid
+            and wc.academic_year = sy.academic_year
     )
 
 select
@@ -83,4 +107,4 @@ select
         else false
     end as is_current_week_mon_sun,
 
-from window_calcs
+from with_in_session
