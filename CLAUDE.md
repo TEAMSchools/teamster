@@ -320,16 +320,22 @@ exploration that led nowhere (keep only the conclusion).
   compute logs, and infrastructure; a denied `mcp__dagster__*` tool means
   `dagster-plus` owns that job. `launch_multiple_runs` and `set_sensor_cursor`
   are off entirely. Details: `.claude/context/dagster-plus.md`.
-- GitHub: `mcp__github__*` first. The `gh`-via-Bash list below is an exhaustive
-  allowlist; any other `gh` subcommand is forbidden via Bash.
+- GitHub: read and write issues, PRs, comments, and statuses with
+  `mcp__github__*`. The tools are deferred; load the ones you need in one
+  ToolSearch `select:` call. An issue body or its comments: `issue_read` (`get`,
+  `get_comments`). A PR's state, body, status, or files: `pull_request_read`.
+  `gh` via Bash is limited to the list below, by endpoint. Anything else,
+  including a `gh api` GET of an issue, PR, comment, or branch, is forbidden.
   - `gh issue develop`
   - `gh project item-edit` / `item-add` and `gh api graphql` for ProjectV2
     fields
   - `gh pr checks <n> --json name,bucket,state`
   - `gh run *`, `gh workflow *`, `gh repo edit`
-  - `gh api` only to PATCH an existing comment or PR body (`-F body=@<file>`),
-    POST a PR review-thread reply, read a file at a pinned SHA with the raw
-    Accept header, GET a PR body (`--jq .body`), create/add labels,
-    `-X GET search/issues`
+  - `gh api` writes MCP lacks: PATCH an existing comment or PR body
+    (`-F body=@<file>`), POST a PR review-thread reply, create/add labels
+  - `gh api` reads MCP lacks: a file at a pinned SHA with the raw Accept header,
+    a PR body's exact bytes (`--jq .body`), `-X GET search/issues`
+  - Inside a Monitor script only, which cannot call MCP: `gh api` GET of a PR's
+    issue comments, its head commit's status, and `pulls/<n>` (`merged`)
 
   Mechanics and failure modes: `.claude/context/github.md`.

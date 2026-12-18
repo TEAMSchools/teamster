@@ -28,6 +28,25 @@ TRANSIENT_BIGQUERY_ERROR = re.compile(
 # argument at 128 KiB (MAX_ARG_STRLEN). Past this, fail as before the retry.
 MAX_RETRY_SELECTION_BYTES = 120_000
 
+# Automation never sets this tag, so only a hand-launched run full-refreshes.
+FULL_REFRESH_TAG = "teamster/dbt_full_refresh"
+
+
+def get_full_refresh_args(tags: Mapping[str, str]) -> list[str]:
+    """Return `--full-refresh` when the run carries FULL_REFRESH_TAG set to `true`.
+
+    A table-to-view conversion needs it: dbt drops the old table only under
+    --full-refresh, and a Dagster run applies the view's grants as the identity
+    that can.
+
+    Args:
+        tags: The run's tags.
+
+    Returns:
+        `["--full-refresh"]` or an empty list.
+    """
+    return ["--full-refresh"] if tags.get(FULL_REFRESH_TAG) == "true" else []
+
 
 def get_transient_retry_selection(run_results: dict, manifest: Mapping) -> str | None:
     """Return the nodes to rebuild when every dbt build error is transient.
@@ -205,8 +224,16 @@ def build_dbt_assets(
         # check reports the rebuild's outcome, not a transient error.
         held_checks: list[AssetCheckResult] = []
 
+        full_refresh_args = get_full_refresh_args(context.run.tags)
+        if full_refresh_args:
+            context.log.info(
+                msg=f"{FULL_REFRESH_TAG} is set: building with --full-refresh"
+            )
+
         # build models
-        dbt_build = dbt_cli.cli(args=["build"], context=context, raise_on_error=False)
+        dbt_build = dbt_cli.cli(
+            args=["build", *full_refresh_args], context=context, raise_on_error=False
+        )
 
         # column schema comes from the dagster package's post-hook in each project
         for event in dbt_build.stream():
@@ -249,6 +276,7 @@ def build_dbt_assets(
                 retry_selection,
                 "--indirect-selection",
                 "empty",
+                *full_refresh_args,
             ],
             manifest=dbt_build.manifest,
             dagster_dbt_translator=dbt_build.dagster_dbt_translator,

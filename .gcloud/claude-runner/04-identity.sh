@@ -1,9 +1,10 @@
 #!/bin/bash
 # Run by Charlie from the repo root. Compliance and IT review: the service
 # account's whole grant list. Project level it has only bigquery.jobUser;
-# dataEditor sits on its own zz_claude_runner_* datasets; dataViewer on every
-# prod dataset (wider than least privilege, accepted for the pilot; student PII
-# included). Safe to re-run.
+# dataEditor sits on its own zz_claude_runner_* datasets; dataViewer on prod
+# datasets (kipp* and dagster_*), wider than least privilege, accepted for the
+# pilot; student PII included. Safe to re-run. Grants are additive: a re-run
+# never revokes one, so removing a grant is a manual step.
 
 set -euo pipefail
 
@@ -12,8 +13,9 @@ host_project=teamster-332318
 bq_location=REPLACE_ME_BQ_LOCATION
 gsa_name=claude-runner
 gsa="${gsa_name}@${pilot_project}.iam.gserviceaccount.com"
-# a dbt project with a profile in .dbt/profiles.yml and a folder in src/dbt
-dbt_projects="kippnewark kippcamden kippmiami kipppaterson kipptaf deanslist overgrad powerschool amplify finalsite"
+# a dbt project with a profile in .dbt/profiles.yml and a folder in src/dbt.
+# Not powerschool: it parses only inside a district, whose parse covers it.
+dbt_projects="kippnewark kippcamden kippmiami kipppaterson kipptaf deanslist overgrad amplify finalsite"
 
 repo_root=$(git rev-parse --show-toplevel)
 cd "${repo_root}"
@@ -58,10 +60,12 @@ for dev in ${dev_datasets}; do
 done
 
 # Listed at run time; re-running picks up new datasets.
-bq ls --project_id="${host_project}" --max_results=1000 --format=json |
+bq ls --project_id="${host_project}" --max_results=10000 --format=json |
 	jq -r '.[].datasetReference.datasetId' |
 	while read -r dataset; do
-		[[ ${dataset} == zz_* ]] && continue
+		# Prod is dbt output (kipp*) and loader output (dagster_*). Everything
+		# else is CI leftovers, archives, logs, or someone's personal scratch.
+		[[ ${dataset} == kipp* || ${dataset} == dagster_* ]] || continue
 		location=$(bq show --format=prettyjson "${host_project}:${dataset}" | jq -r '.location')
 		grant bigquery.dataViewer "${dataset}" "${location}"
 	done

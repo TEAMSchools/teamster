@@ -1,8 +1,8 @@
 # PgBouncer holds the Illuminate login. Clients are trusted on the network
-# because the NetworkPolicy lets only the runner pod connect. The 1Password
-# field `userlist.txt` holds one line, `"<user>" "<password>"`. Clients connect
-# as that user with an empty password. The admin console stays off: no
-# admin_users or stats_users, and no Unix socket.
+# because the NetworkPolicy lets only the runner pod connect. At start the
+# container writes auth_file from the item's `username` and `password` fields
+# (prod's names). Clients connect as that user with an empty password. The
+# admin console stays off: no admin_users or stats_users, and no Unix socket.
 ---
 apiVersion: v1
 kind: ConfigMap
@@ -19,7 +19,7 @@ data:
     listen_port = 6432
     unix_socket_dir =
     auth_type = trust
-    auth_file = /etc/pgbouncer/userlist.txt
+    auth_file = /run/pgbouncer-auth/userlist.txt
     pool_mode = session
     server_tls_sslmode = require
     ignore_startup_parameters = extra_float_digits
@@ -55,14 +55,36 @@ spec:
         - name: pgbouncer
           # edoburu/pgbouncer v1.26.1-p1 (multi-arch index digest)
           image: edoburu/pgbouncer@sha256:9a5a4be613e56b8f6aebe3af91bab83b730108832fa902b82e4c3ff534842680
-          # skip the image entrypoint, which can rewrite the config
-          command: [/usr/bin/pgbouncer, /etc/pgbouncer/pgbouncer.ini]
+          # skip the image entrypoint, which can rewrite the config. The login
+          # goes only into the memory-backed auth_file, never into argv or the
+          # environment. userlist.txt escapes a double quote by doubling it.
+          command:
+            - /bin/sh
+            - -c
+            - |
+              set -eu
+              umask 077
+              f=/run/pgbouncer-auth/userlist.txt
+              # explicit chmod too: a default ACL on the directory overrides umask
+              : >"$f"
+              chmod 600 "$f"
+              q() { sed 's/"/""/g' "$1"; }
+              # assignments, not printf arguments, so set -e catches a failed read
+              u=$(q /etc/illuminate-login/username)
+              p=$(q /etc/illuminate-login/password)
+              printf '"%s" "%s"\n' "$u" "$p" >"$f"
+              exec /usr/bin/pgbouncer /etc/pgbouncer/pgbouncer.ini
           ports:
             - containerPort: 6432
           volumeMounts:
             - name: config
               mountPath: /etc/pgbouncer
               readOnly: true
+            - name: login
+              mountPath: /etc/illuminate-login
+              readOnly: true
+            - name: auth
+              mountPath: /run/pgbouncer-auth
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
@@ -73,16 +95,21 @@ spec:
               port: 6432
       volumes:
         - name: config
-          projected:
+          configMap:
+            name: illuminate-pg
             defaultMode: 288 # octal 0440
-            sources:
-              - configMap:
-                  name: illuminate-pg
-              - secret:
-                  name: op-claude-illuminate-pg
-                  items:
-                    - key: userlist.txt
-                      path: userlist.txt
+        - name: login
+          secret:
+            secretName: op-claude-illuminate-pg
+            defaultMode: 288 # octal 0440
+            items:
+              - key: username
+                path: username
+              - key: password
+                path: password
+        - name: auth
+          emptyDir:
+            medium: Memory
 ---
 apiVersion: v1
 kind: Service

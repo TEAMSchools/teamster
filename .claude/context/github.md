@@ -36,7 +36,9 @@
 
 ## `gh`-via-Bash allowlist details
 
-The root CLAUDE.md names the allowed `gh` subcommands; the mechanics live here.
+The root CLAUDE.md names the allowed `gh` calls, by endpoint; the mechanics live
+here. Reads of issues, PRs, comments, and statuses go through `mcp__github__*`
+outside a Monitor script.
 
 - `gh issue develop` — linked branch creation; `mcp__github__create_branch` does
   not link branches to issues.

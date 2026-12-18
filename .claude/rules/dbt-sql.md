@@ -609,10 +609,12 @@ the same partition.
   `WITH RECURSIVE` only at the top level of a statement, but dbt's contract
   validation (and the table CTAS) wrap the model SQL in a subquery — so a
   recursive model fails with "WITH RECURSIVE is only allowed at the top level".
-  Set `contract: enforced: false` on the model and keep `relationships`/
-  uniqueness data tests for coverage. A bounded Jinja unroll is the alternative
-  but hits "query is too complex" when it re-expands view upstreams once per
-  level.
+  Prefer a bounded walk that reads the edges once into an array and self-joins
+  `unnest` of it once per level (`dim_staff_reporting_chain`): it keeps the
+  contract on and skips the recursion's re-read of the edges on every pass. A
+  Jinja unroll that joins the edge model itself per level hits "query is too
+  complex" when it re-expands view upstreams once per level. If recursion stays,
+  set `contract: enforced: false` and keep uniqueness data tests for coverage.
 - **A projected column whose name equals its source table binds to the whole-row
   STRUCT, not the column**: a bare `address` ref in
   `from {{ source("focus", "address") }}` resolves to the table range variable

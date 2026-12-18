@@ -10,6 +10,7 @@ from test_proxy_manifests import DNS_PORTS, DNS_TO, load_docs, of_kind, selects
 RUNNER_DIR = Path(__file__).parents[2] / ".k8s/claude-runner/runner"
 NS = "claude-runner"
 ORACLE = "claude-runner-powerschool-oracle"
+KNOWN_HOSTS = "claude-runner-known-hosts"
 ALLOWED_FQDNS = {
     "api.anthropic.com",
     "pypi.org",
@@ -91,11 +92,12 @@ def test_no_secret_rbac_or_deployment_objects(all_docs):
     assert not [d["kind"] for d in all_docs if d["kind"] in banned]
 
 
-def test_only_onepassword_item_is_oracle(all_docs):
-    (item,) = of_kind(all_docs, "OnePasswordItem")
-    assert item["metadata"]["name"] == ORACLE
-    assert item["metadata"]["namespace"] == NS
-    assert item["spec"]["itemPath"].startswith("vaults/REPLACE_ME_VAULT/items/")
+def test_only_onepassword_items_are_oracle_and_known_hosts(all_docs):
+    items = of_kind(all_docs, "OnePasswordItem")
+    assert {i["metadata"]["name"] for i in items} == {ORACLE, KNOWN_HOSTS}
+    for item in items:
+        assert item["metadata"]["namespace"] == NS
+        assert item["spec"]["itemPath"].startswith("vaults/REPLACE_ME_VAULT/items/")
 
 
 def test_nothing_references_the_environment_key():
@@ -106,15 +108,19 @@ def test_nothing_references_the_environment_key():
 def check_pod_secrets(docs):
     p = pod(docs)
     secret_vols = [v for v in p["volumes"] if "secret" in v]
-    assert [v["secret"]["secretName"] for v in secret_vols] == ["__NAME__"]
-    (vol,) = secret_vols
+    assert [v["secret"]["secretName"] for v in secret_vols] == ["__NAME__", KNOWN_HOSTS]
+    vol, hosts_vol = secret_vols
     assert vol["secret"]["items"] == [
         {"key": "environment-secret", "path": "environment-secret"}
     ]
+    assert hosts_vol["secret"]["items"] == [
+        {"key": "known_hosts.txt", "path": "known_hosts.txt"}
+    ]
     c = container(docs)
-    (mount,) = [m for m in c["volumeMounts"] if m["name"] == vol["name"]]
-    assert mount["mountPath"] == "/etc/claude/work-order"
-    assert mount["readOnly"] is True
+    for v, path in ((vol, "/etc/claude/work-order"), (hosts_vol, "/etc/secret-volume")):
+        (mount,) = [m for m in c["volumeMounts"] if m["name"] == v["name"]]
+        assert mount["mountPath"] == path
+        assert mount["readOnly"] is True
     assert "envFrom" not in c
     refs = {
         e["valueFrom"]["secretKeyRef"]["name"] for e in c["env"] if "valueFrom" in e

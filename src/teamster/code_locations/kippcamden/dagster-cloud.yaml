@@ -12,12 +12,24 @@ locations:
           - name: deanslist-keys
             readOnly: true
             mountPath: /etc/deanslist
+          - name: secret-volume
+            readOnly: true
+            mountPath: /etc/secret-volume
         volumes:
           - name: deanslist-keys
             projected:
               sources:
                 - secret:
                     name: op-deanslist-api-kippcamden
+          - name: secret-volume
+            projected:
+              sources:
+                - secret:
+                    name: op-ssh-known-hosts
+                    optional: true
+                    items:
+                      - key: known_hosts.txt
+                        path: known_hosts.txt
         server_k8s_config:
           pod_spec_config:
             affinity:

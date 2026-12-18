@@ -50,7 +50,6 @@ ALLOWED_PLACEHOLDERS = {
     "REPLACE_ME_DIRECTORY_GSA",
     "REPLACE_ME_DEANSLIST_HOST",
     "REPLACE_ME_RENLEARN_HOST",
-    "REPLACE_ME_RENLEARN_KNOWN_HOSTS",
     "REPLACE_ME_ILLUMINATE_HOST",
     "REPLACE_ME_ILLUMINATE_PORT",
     "REPLACE_ME_ILLUMINATE_DBNAME",
@@ -471,10 +470,133 @@ def test_sshpiper_script_pins_the_upstream_and_checks_its_host_key(all_docs):
     ]
     lua = cm["data"]["route.lua"]
     assert "REPLACE_ME_RENLEARN_HOST:22" in lua
-    # an empty value would skip upstream host-key verification
-    assert re.search(
-        r"known_hosts_data\s*=\s*\[\[REPLACE_ME_RENLEARN_KNOWN_HOSTS\]\]", lua
-    )
+    # the upstream key comes from prod's known_hosts copy; an empty value would
+    # skip upstream host-key verification, so the script refuses one
+    assert 'known_hosts_data = whole_file("/etc/known-hosts/known_hosts.txt")' in lua
+    assert 'assert(data ~= ""' in lua
+
+
+# pilot item -> the prod item it copies (title and field names)
+PROD_TITLES = {
+    "op-claude-overgrad": "Overgrad API - Newark",
+    "op-claude-deanslist": "DeansList API - Newark",
+    "op-claude-renlearn-sftp": "RenLearning SFTP Exports - Miami",
+    "op-claude-illuminate-pg": "Illuminate ODBC",
+    "op-claude-ldap": "Active Directory Service Account",
+    "op-claude-ps-tunnel": "PowerSchool SSH - Newark",
+    "op-claude-ssh-known-hosts": "SSH Known Hosts",
+}
+
+
+def test_items_copy_prod_titles(all_docs):
+    items = {
+        d["metadata"]["name"]: d["spec"]["itemPath"]
+        for d in of_kind(all_docs, "OnePasswordItem")
+    }
+    assert items == {
+        name: f"vaults/REPLACE_ME_VAULT/items/{title}"
+        for name, title in PROD_TITLES.items()
+    }
+
+
+def _volume_keys(spec, secret):
+    return {
+        i["key"]
+        for v in spec.get("volumes", [])
+        if v.get("secret", {}).get("secretName") == secret
+        for i in v["secret"].get("items", [])
+    }
+
+
+def _env_keys(spec, secret):
+    return {
+        e["valueFrom"]["secretKeyRef"]["key"]
+        for c in spec["containers"]
+        for e in c.get("env", [])
+        if e.get("valueFrom", {}).get("secretKeyRef", {}).get("name") == secret
+    }
+
+
+def test_proxies_read_prod_field_names(deployments):
+    # prod's keys: dagster-cloud.yaml secretKeyRefs.
+    # Overgrad and DeansList mount their whole Secret, as prod does.
+    by_secret = {}
+    for d in deployments.values():
+        for secret in PROD_TITLES:
+            keys = _volume_keys(pod_spec(d), secret) | _env_keys(pod_spec(d), secret)
+            if keys:
+                by_secret.setdefault(secret, set()).update(keys)
+    assert by_secret == {
+        "op-claude-renlearn-sftp": {"username", "password", "host_key"},
+        "op-claude-illuminate-pg": {"username", "password"},
+        "op-claude-ldap": {"username", "password"},
+        "op-claude-ps-tunnel": {"username", "password"},
+        "op-claude-ssh-known-hosts": {"known_hosts.txt"},
+    }
+
+
+def test_overgrad_reads_prods_credential_field(deployments):
+    (c,) = pod_spec(deployments["overgrad-proxy"])["containers"]
+    env = {e["name"]: e.get("value") for e in c["env"]}
+    assert env["PROXY_SECRET_PATH"] == "/etc/proxy-secret/credential"
+
+
+def test_ldap_checks_the_public_certificate_by_name(deployments):
+    spec = pod_spec(deployments["ldap-proxy"])
+    (c,) = spec["containers"]
+    env = {e["name"]: e.get("value") for e in c["env"]}
+    # the name prod checks (kipptaf/resources.py server_name), pinned to the IP
+    assert env["LDAP_HOST"] == "ldap1.kippnj.org"
+    assert spec["hostAliases"] == [
+        {"ip": "REPLACE_ME_LDAP_HOST_IP", "hostnames": ["ldap1.kippnj.org"]}
+    ]
+    assert "LDAP_CA_FILE" not in env
+    assert not [m for m in c["volumeMounts"] if "ca" in m["name"]]
+
+
+def test_ldap_image_has_the_public_ca_bundle():
+    dockerfile = (MANIFEST_DIR.parent / "ldap-proxy/Dockerfile").read_text()
+    assert "ca-certificates" in dockerfile
+    entry = (MANIFEST_DIR.parent / "ldap-proxy/entrypoint.sh").read_text()
+    assert "/etc/ssl/certs/ca-certificates.crt" in entry
+    assert "LDAP_HOST_IP" not in entry
+
+
+def test_pgbouncer_builds_its_userlist_from_prod_fields(deployments):
+    spec = pod_spec(deployments["illuminate-pg"])
+    (c,) = spec["containers"]
+    script = " ".join(c["command"])
+    # the password is read from a file, never passed in argv or the environment
+    assert "/etc/illuminate-login/username" in script
+    assert "/etc/illuminate-login/password" in script
+    assert "exec /usr/bin/pgbouncer" in script
+    # a failed read inside printf's arguments would not trip set -e
+    assert "u=$(q /etc/illuminate-login/username)" in script
+    assert "p=$(q /etc/illuminate-login/password)" in script
+    assert not [e for e in c.get("env", []) if "valueFrom" in e]
+
+
+def test_ps_tunnel_trusts_prods_known_hosts(deployments):
+    spec = pod_spec(deployments["ps-tunnel"])
+    (vol,) = [v for v in spec["volumes"] if v["name"] == "known-hosts"]
+    assert vol["secret"]["secretName"] == "op-claude-ssh-known-hosts"
+    assert vol["secret"]["items"] == [{"key": "known_hosts.txt", "path": "known_hosts"}]
+
+
+def test_sshpiper_uses_a_fixed_read_only_host_key(deployments):
+    spec = pod_spec(deployments["renlearn-sftp"])
+    (c,) = spec["containers"]
+    assert "--server-key=/etc/sshpiper-host-key/host_key" in c["args"]
+    assert not [a for a in c["args"] if a.startswith("--server-key-dir")]
+    (mount,) = [
+        m for m in c["volumeMounts"] if m["mountPath"] == "/etc/sshpiper-host-key"
+    ]
+    assert mount["readOnly"] is True
+    (vol,) = [v for v in spec["volumes"] if v["name"] == mount["name"]]
+    assert vol["secret"]["secretName"] == "op-claude-renlearn-sftp"
+    assert vol["secret"]["items"] == [{"key": "host_key", "path": "host_key"}]
+    # Secret files are root-owned with group fsGroup; uid 1000 reads via the group bit
+    assert vol["secret"]["defaultMode"] == 0o440
 
 
 def test_sshpiper_cannot_tunnel_through_the_vendor_server(deployments):

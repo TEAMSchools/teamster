@@ -81,7 +81,22 @@ def test_gsa_roles_match_the_spec():
     assert f"host_project={HOST}" in text
     assert "storage." not in text
     assert "bigquery.dataEditor" in text and "bigquery.dataViewer" in text
-    assert "zz_*" in text
+
+
+def test_prod_viewer_grants_are_an_allowlist():
+    # A denylist let CI schemas, personal datasets, and logs through.
+    loop = _text("04-identity.sh").split("bq ls", 1)[1]
+    assert "[[ ${dataset} == kipp* || ${dataset} == dagster_* ]] || continue" in loop
+    assert "zz_*" not in loop
+    # The project holds well over 1,000 datasets; a lower cap drops prod ones.
+    assert "--max_results=10000" in loop
+
+
+def test_identity_skips_powerschool():
+    # powerschool disables its contact models unless a district enables them,
+    # so a standalone parse fails; the districts' parses cover its schemas.
+    listed = re.search(r'^dbt_projects="([^"]*)"', _text("04-identity.sh"), re.M)
+    assert listed and "powerschool" not in listed.group(1).split()
 
 
 def test_dataset_grants_use_dcl_not_bq_iam():
@@ -159,12 +174,9 @@ def test_builds_use_the_dedicated_account():
 
 
 def test_vpc_sc_rule_is_bigquery_only():
-    rules = yaml.safe_load(_text("vpc-sc-ingress-rule.yaml"))
-    assert len(rules) == 1
-    rule = rules[0]
-    gsa = (
-        "serviceAccount:claude-runner@REPLACE_ME_PILOT_PROJECT.iam.gserviceaccount.com"
-    )
+    rules = yaml.safe_load((GCLOUD_DIR.parent / "vpc-sc/ingress.yaml").read_text())
+    [rule] = [r for r in rules if r["title"] == "claude-runner-bigquery"]
+    gsa = "serviceAccount:claude-runner@teamster-claude-runner.iam.gserviceaccount.com"
     assert rule["ingressFrom"]["identities"] == [gsa]
     ops = rule["ingressTo"]["operations"]
     assert [o["serviceName"] for o in ops] == ["bigquery.googleapis.com"]

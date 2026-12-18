@@ -45,6 +45,7 @@ LDAP_RESOURCE = LdapResource(
     port=EnvVar("LDAP_PORT"),
     user=EnvVar("LDAP_USER"),
     password=EnvVar("LDAP_PASSWORD"),
+    server_name="ldap1.kippnj.org",
 )
 
 GROW_RESOURCE = GrowResource(
