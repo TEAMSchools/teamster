@@ -75,9 +75,10 @@ def test_gsa_roles_match_the_spec():
     project_bindings = [
         c for c in _commands("04-identity.sh") if "projects add-iam-policy-binding" in c
     ]
-    assert len(project_bindings) == 1
-    assert "roles/bigquery.jobUser" in project_bindings[0]
-    assert "${host_project}" in project_bindings[0]
+    roles = sorted(r for c in project_bindings for r in re.findall(r"--role=(\S+)", c))
+    # readSessionUser: dbt's driver reads results through the Storage Read API
+    assert roles == ["roles/bigquery.jobUser", "roles/bigquery.readSessionUser"]
+    assert all("${host_project}" in c for c in project_bindings)
     assert f"host_project={HOST}" in text
     assert "storage." not in text
     assert "bigquery.dataEditor" in text and "bigquery.dataViewer" in text
