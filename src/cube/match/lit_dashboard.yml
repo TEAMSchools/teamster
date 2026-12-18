@@ -1130,400 +1130,6 @@ sheets:
           values: ["true"]
     student_member: student_assessment_expectations_view.lea_student_identifier
 
-  - name: LP - Participation Rates by Region (Benchmark windows)
-    worksheet: LP - Participation Rates by Region
-    measure: pct_tested
-    cube_query:
-      measures: [student_assessment_expectations_view.pct_tested]
-      dimensions:
-        - student_assessment_expectations_view.region_name
-      export_aliases:
-      region: { CAM: Camden, NEW: Newark, MIA: Miami, PAT: Paterson }
-    filters:
-      - member: student_assessment_expectations_view.enrollment_status
-        operator: equals
-        values: [Currently Enrolled]
-      - member: student_assessment_expectations_view.administration_period
-        operator: equals
-        values: [BOY]
-    sql: |-
-      SELECT region{dims},
-        SUM(n_done) / NULLIF(SUM(n_all), 0) AS value
-      FROM (
-        SELECT region{dims}, expected_test,
-          COUNT(DISTINCT IF(completed_test_round, schedule_student_number, NULL)) AS n_done,
-          COUNT(DISTINCT schedule_student_number) AS n_all
-        FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
-        WHERE enroll_status = 0 AND participation_group = 'Combo'
-          AND expected_round_selection = 'BOY' AND {where}
-        GROUP BY region{dims}, expected_test
-      )
-      GROUP BY region{dims}
-    keys: [region]
-    decimals: 0
-    percent: true
-    export_names:
-      region: Region
-      value: "% Participation"
-    parameters:
-      Expected Round Selection: BOY
-    filters:
-      - {
-          caption: Academic Year,
-          column: academic_year,
-          member: student_assessment_expectations_view.academic_year,
-          values: ["2026"],
-        }
-      - {
-          caption: Region,
-          column: region,
-          member: student_assessment_expectations_view.region_name,
-        }
-      - {
-          caption: Is SIPPS,
-          column: is_sipps,
-          member: student_assessment_expectations_view.is_sipps,
-        }
-      - { caption: Enroll Status, column: enroll_status, member: null }
-      - {
-          caption: Participation Group,
-          column: participation_group,
-          member: null,
-        }
-      - {
-          caption: Expected Round Selection,
-          column: expected_round_selection,
-          member: null,
-        }
-      - {
-          caption: Grade Level,
-          column: grade_level,
-          member: student_assessment_expectations_view.grade_level,
-        }
-    formulas:
-      - number: "% Participation"
-        dashboard: >-
-          Scheduled students who completed the round, over scheduled students,
-          summed across the window's expected tests; the BOY window.
-        cube: >-
-          pct_tested: count_tested over count_expected, DIBELS Benchmark only.
-        confirmed_on: draft
-        workbook_published: "2026-12-17T10:13:53+00:00"
-        member_fingerprints:
-          student_assessment_expectations_view.pct_tested: ""
-    rows_sql: |-
-      SELECT region, schedule_student_number{dims}
-      FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
-      WHERE enroll_status = 0 AND participation_group = 'Combo'
-        AND expected_round_selection = 'BOY' AND {where}
-    student_column: schedule_student_number
-    cube_rows_query:
-      dimensions:
-        - student_assessment_expectations_view.region_name
-        - student_assessment_expectations_view.lea_student_identifier
-      filters:
-        - member: student_assessment_expectations_view.enrollment_status
-          operator: equals
-          values: [Currently Enrolled]
-        - member: student_assessment_expectations_view.administration_period
-          operator: equals
-          values: [BOY]
-    student_member: student_assessment_expectations_view.lea_student_identifier
-
-  - name: LP - Participation Rates by School (Benchmark windows)
-    worksheet: LP - Participation Rates by School
-    measure: pct_tested
-    cube_query:
-      measures: [student_assessment_expectations_view.pct_tested]
-      dimensions:
-        - student_assessment_expectations_view.abbreviation
-        - student_assessment_expectations_view.grade_level
-      export_aliases:
-      grade_level: { K: "0" }
-    filters:
-      - member: student_assessment_expectations_view.enrollment_status
-        operator: equals
-        values: [Currently Enrolled]
-      - member: student_assessment_expectations_view.administration_period
-        operator: equals
-        values: [BOY]
-    sql: |-
-      SELECT school, grade_level{dims},
-        SUM(n_done) / NULLIF(SUM(n_all), 0) AS value
-      FROM (
-        SELECT school, grade_level{dims}, expected_test,
-          COUNT(DISTINCT IF(completed_test_round, schedule_student_number, NULL)) AS n_done,
-          COUNT(DISTINCT schedule_student_number) AS n_all
-        FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
-        WHERE enroll_status = 0 AND participation_group = 'Combo'
-          AND expected_round_selection = 'BOY' AND {where}
-        GROUP BY school, grade_level{dims}, expected_test
-      )
-      GROUP BY school, grade_level{dims}
-    keys: [school, grade_level]
-    decimals: 0
-    percent: true
-    export_names:
-      school: "LP - Column #1"
-      grade_level: "LP - Column #2"
-      value: "% Participation"
-    parameters:
-      Expected Round Selection: BOY
-    filters:
-      - {
-          caption: Academic Year,
-          column: academic_year,
-          member: student_assessment_expectations_view.academic_year,
-          values: ["2026"],
-        }
-      - {
-          caption: Region,
-          column: region,
-          member: student_assessment_expectations_view.region_name,
-        }
-      - {
-          caption: Is SIPPS,
-          column: is_sipps,
-          member: student_assessment_expectations_view.is_sipps,
-        }
-      - { caption: Enroll Status, column: enroll_status, member: null }
-      - {
-          caption: Participation Group,
-          column: participation_group,
-          member: null,
-        }
-      - {
-          caption: Expected Round Selection,
-          column: expected_round_selection,
-          member: null,
-        }
-    formulas:
-      - number: "% Participation"
-        dashboard: >-
-          Scheduled students who completed the round, over scheduled students,
-          summed across the window's expected tests; the BOY window.
-        cube: >-
-          pct_tested: count_tested over count_expected, DIBELS Benchmark only.
-        confirmed_on: draft
-        workbook_published: "2026-12-17T10:13:53+00:00"
-        member_fingerprints:
-          student_assessment_expectations_view.pct_tested: ""
-    rows_sql: |-
-      SELECT school, grade_level, schedule_student_number{dims}
-      FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
-      WHERE enroll_status = 0 AND participation_group = 'Combo'
-        AND expected_round_selection = 'BOY' AND {where}
-    student_column: schedule_student_number
-    cube_rows_query:
-      dimensions:
-        - student_assessment_expectations_view.abbreviation
-        - student_assessment_expectations_view.grade_level
-        - student_assessment_expectations_view.lea_student_identifier
-      filters:
-        - member: student_assessment_expectations_view.enrollment_status
-          operator: equals
-          values: [Currently Enrolled]
-        - member: student_assessment_expectations_view.administration_period
-          operator: equals
-          values: [BOY]
-    student_member: student_assessment_expectations_view.lea_student_identifier
-
-  - name: LP - Participation Rates by Region (current PM round)
-    worksheet: LP - Participation Rates by Region
-    measure: pct_pm_tested
-    cube_query:
-      measures: [student_assessment_expectations_view.pct_pm_tested]
-      dimensions:
-        - student_assessment_expectations_view.region_name
-      export_aliases:
-      region: { CAM: Camden, NEW: Newark, MIA: Miami, PAT: Paterson }
-    filters:
-      - member: student_assessment_expectations_view.enrollment_status
-        operator: equals
-        values: [Currently Enrolled]
-      - member: student_assessment_expectations_view.is_current_administration
-        operator: equals
-        values: ["true"]
-    sql: |-
-      SELECT region{dims},
-        SUM(n_done) / NULLIF(SUM(n_all), 0) AS value
-      FROM (
-        SELECT region{dims}, expected_test,
-          COUNT(DISTINCT IF(completed_test_round, schedule_student_number, NULL)) AS n_done,
-          COUNT(DISTINCT schedule_student_number) AS n_all
-        FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
-        WHERE enroll_status = 0 AND participation_group = 'Combo'
-          AND expected_round_selection = 'Current' AND {where}
-        GROUP BY region{dims}, expected_test
-      )
-      GROUP BY region{dims}
-    keys: [region]
-    decimals: 0
-    percent: true
-    export_names:
-      region: Region
-      value: "% Participation"
-    filters:
-      - {
-          caption: Academic Year,
-          column: academic_year,
-          member: student_assessment_expectations_view.academic_year,
-          values: ["2026"],
-        }
-      - {
-          caption: Region,
-          column: region,
-          member: student_assessment_expectations_view.region_name,
-        }
-      - {
-          caption: Is SIPPS,
-          column: is_sipps,
-          member: student_assessment_expectations_view.is_sipps,
-        }
-      - { caption: Enroll Status, column: enroll_status, member: null }
-      - {
-          caption: Participation Group,
-          column: participation_group,
-          member: null,
-        }
-      - {
-          caption: Expected Round Selection,
-          column: expected_round_selection,
-          member: null,
-        }
-      - {
-          caption: Grade Level,
-          column: grade_level,
-          member: student_assessment_expectations_view.grade_level,
-        }
-    formulas:
-      - number: "% Participation"
-        dashboard: >-
-          Scheduled students who completed the round, over scheduled students,
-          summed across the round's expected tests; the current PM round.
-        cube: >-
-          pct_pm_tested: count_pm_tested over count_pm_expected, DIBELS Progress
-          Monitoring only.
-        confirmed_on: draft
-        workbook_published: "2026-12-17T10:13:53+00:00"
-        member_fingerprints:
-          student_assessment_expectations_view.pct_pm_tested: ""
-    rows_sql: |-
-      SELECT region, schedule_student_number{dims}
-      FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
-      WHERE enroll_status = 0 AND participation_group = 'Combo'
-        AND expected_round_selection = 'Current' AND {where}
-    student_column: schedule_student_number
-    cube_rows_query:
-      dimensions:
-        - student_assessment_expectations_view.region_name
-        - student_assessment_expectations_view.lea_student_identifier
-      filters:
-        - member: student_assessment_expectations_view.enrollment_status
-          operator: equals
-          values: [Currently Enrolled]
-        - member: student_assessment_expectations_view.is_current_administration
-          operator: equals
-          values: ["true"]
-    student_member: student_assessment_expectations_view.lea_student_identifier
-
-  - name: LP - Participation Rates by School (current PM round)
-    worksheet: LP - Participation Rates by School
-    measure: pct_pm_tested
-    cube_query:
-      measures: [student_assessment_expectations_view.pct_pm_tested]
-      dimensions:
-        - student_assessment_expectations_view.abbreviation
-        - student_assessment_expectations_view.grade_level
-      export_aliases:
-      grade_level: { K: "0" }
-    filters:
-      - member: student_assessment_expectations_view.enrollment_status
-        operator: equals
-        values: [Currently Enrolled]
-      - member: student_assessment_expectations_view.is_current_administration
-        operator: equals
-        values: ["true"]
-    sql: |-
-      SELECT school, grade_level{dims},
-        SUM(n_done) / NULLIF(SUM(n_all), 0) AS value
-      FROM (
-        SELECT school, grade_level{dims}, expected_test,
-          COUNT(DISTINCT IF(completed_test_round, schedule_student_number, NULL)) AS n_done,
-          COUNT(DISTINCT schedule_student_number) AS n_all
-        FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
-        WHERE enroll_status = 0 AND participation_group = 'Combo'
-          AND expected_round_selection = 'Current' AND {where}
-        GROUP BY school, grade_level{dims}, expected_test
-      )
-      GROUP BY school, grade_level{dims}
-    keys: [school, grade_level]
-    decimals: 0
-    percent: true
-    export_names:
-      school: "LP - Column #1"
-      grade_level: "LP - Column #2"
-      value: "% Participation"
-    filters:
-      - {
-          caption: Academic Year,
-          column: academic_year,
-          member: student_assessment_expectations_view.academic_year,
-          values: ["2026"],
-        }
-      - {
-          caption: Region,
-          column: region,
-          member: student_assessment_expectations_view.region_name,
-        }
-      - {
-          caption: Is SIPPS,
-          column: is_sipps,
-          member: student_assessment_expectations_view.is_sipps,
-        }
-      - { caption: Enroll Status, column: enroll_status, member: null }
-      - {
-          caption: Participation Group,
-          column: participation_group,
-          member: null,
-        }
-      - {
-          caption: Expected Round Selection,
-          column: expected_round_selection,
-          member: null,
-        }
-    formulas:
-      - number: "% Participation"
-        dashboard: >-
-          Scheduled students who completed the round, over scheduled students,
-          summed across the round's expected tests; the current PM round.
-        cube: >-
-          pct_pm_tested: count_pm_tested over count_pm_expected, DIBELS Progress
-          Monitoring only.
-        confirmed_on: draft
-        workbook_published: "2026-12-17T10:13:53+00:00"
-        member_fingerprints:
-          student_assessment_expectations_view.pct_pm_tested: ""
-    rows_sql: |-
-      SELECT school, grade_level, schedule_student_number{dims}
-      FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
-      WHERE enroll_status = 0 AND participation_group = 'Combo'
-        AND expected_round_selection = 'Current' AND {where}
-    student_column: schedule_student_number
-    cube_rows_query:
-      dimensions:
-        - student_assessment_expectations_view.abbreviation
-        - student_assessment_expectations_view.grade_level
-        - student_assessment_expectations_view.lea_student_identifier
-      filters:
-        - member: student_assessment_expectations_view.enrollment_status
-          operator: equals
-          values: [Currently Enrolled]
-        - member: student_assessment_expectations_view.is_current_administration
-          operator: equals
-          values: ["true"]
-    student_member: student_assessment_expectations_view.lea_student_identifier
-
   - name: Region Overview BM - Composite Performance by School
     measure: count_students
     cube_query:
@@ -2016,6 +1622,400 @@ sheets:
           operator: equals
           values: [MOY]
     student_member: student_assessment_scores_view.lea_student_identifier
+
+  - name: LP - Participation Rates by Region (Benchmark windows)
+    worksheet: LP - Participation Rates by Region
+    measure: pct_tested
+    cube_query:
+      measures: [student_assessment_expectations_view.pct_tested]
+      dimensions:
+        - student_assessment_expectations_view.region_name
+      filters:
+        - member: student_assessment_expectations_view.enrollment_status
+          operator: equals
+          values: [Currently Enrolled]
+        - member: student_assessment_expectations_view.administration_period
+          operator: equals
+          values: [BOY]
+    sql: |-
+      SELECT region{dims},
+        SUM(n_done) / NULLIF(SUM(n_all), 0) AS value
+      FROM (
+        SELECT region{dims}, expected_test,
+          COUNT(DISTINCT IF(completed_test_round, schedule_student_number, NULL)) AS n_done,
+          COUNT(DISTINCT schedule_student_number) AS n_all
+        FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
+        WHERE enroll_status = 0 AND participation_group = 'Combo'
+          AND expected_round_selection = 'BOY' AND {where}
+        GROUP BY region{dims}, expected_test
+      )
+      GROUP BY region{dims}
+    keys: [region]
+    decimals: 0
+    percent: true
+    export_names:
+      region: Region
+      value: "% Participation"
+    export_aliases:
+      region: { CAM: Camden, NEW: Newark, MIA: Miami, PAT: Paterson }
+    parameters:
+      Expected Round Selection: BOY
+    filters:
+      - {
+          caption: Academic Year,
+          column: academic_year,
+          member: student_assessment_expectations_view.academic_year,
+          values: ["2026"],
+        }
+      - {
+          caption: Region,
+          column: region,
+          member: student_assessment_expectations_view.region_name,
+        }
+      - {
+          caption: Is SIPPS,
+          column: is_sipps,
+          member: student_assessment_expectations_view.is_sipps,
+        }
+      - { caption: Enroll Status, column: enroll_status, member: null }
+      - {
+          caption: Participation Group,
+          column: participation_group,
+          member: null,
+        }
+      - {
+          caption: Expected Round Selection,
+          column: expected_round_selection,
+          member: null,
+        }
+      - {
+          caption: Grade Level,
+          column: grade_level,
+          member: student_assessment_expectations_view.grade_level,
+        }
+    formulas:
+      - number: "% Participation"
+        dashboard: >-
+          Scheduled students who completed the round, over scheduled students,
+          summed across the window's expected tests; the BOY window.
+        cube: >-
+          pct_tested: count_tested over count_expected, DIBELS Benchmark only.
+        confirmed_on: draft
+        workbook_published: "2026-12-17T10:13:53+00:00"
+        member_fingerprints:
+          student_assessment_expectations_view.pct_tested: ""
+    rows_sql: |-
+      SELECT region, schedule_student_number{dims}
+      FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
+      WHERE enroll_status = 0 AND participation_group = 'Combo'
+        AND expected_round_selection = 'BOY' AND {where}
+    student_column: schedule_student_number
+    cube_rows_query:
+      dimensions:
+        - student_assessment_expectations_view.region_name
+        - student_assessment_expectations_view.lea_student_identifier
+      filters:
+        - member: student_assessment_expectations_view.enrollment_status
+          operator: equals
+          values: [Currently Enrolled]
+        - member: student_assessment_expectations_view.administration_period
+          operator: equals
+          values: [BOY]
+    student_member: student_assessment_expectations_view.lea_student_identifier
+
+  - name: LP - Participation Rates by School (Benchmark windows)
+    worksheet: LP - Participation Rates by School
+    measure: pct_tested
+    cube_query:
+      measures: [student_assessment_expectations_view.pct_tested]
+      dimensions:
+        - student_assessment_expectations_view.abbreviation
+        - student_assessment_expectations_view.grade_level
+      filters:
+        - member: student_assessment_expectations_view.enrollment_status
+          operator: equals
+          values: [Currently Enrolled]
+        - member: student_assessment_expectations_view.administration_period
+          operator: equals
+          values: [BOY]
+    sql: |-
+      SELECT school, grade_level{dims},
+        SUM(n_done) / NULLIF(SUM(n_all), 0) AS value
+      FROM (
+        SELECT school, grade_level{dims}, expected_test,
+          COUNT(DISTINCT IF(completed_test_round, schedule_student_number, NULL)) AS n_done,
+          COUNT(DISTINCT schedule_student_number) AS n_all
+        FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
+        WHERE enroll_status = 0 AND participation_group = 'Combo'
+          AND expected_round_selection = 'BOY' AND {where}
+        GROUP BY school, grade_level{dims}, expected_test
+      )
+      GROUP BY school, grade_level{dims}
+    keys: [school, grade_level]
+    decimals: 0
+    percent: true
+    export_names:
+      school: "LP - Column #1"
+      grade_level: "LP - Column #2"
+      value: "% Participation"
+    export_aliases:
+      grade_level: { K: "0" }
+    parameters:
+      Expected Round Selection: BOY
+    filters:
+      - {
+          caption: Academic Year,
+          column: academic_year,
+          member: student_assessment_expectations_view.academic_year,
+          values: ["2026"],
+        }
+      - {
+          caption: Region,
+          column: region,
+          member: student_assessment_expectations_view.region_name,
+        }
+      - {
+          caption: Is SIPPS,
+          column: is_sipps,
+          member: student_assessment_expectations_view.is_sipps,
+        }
+      - { caption: Enroll Status, column: enroll_status, member: null }
+      - {
+          caption: Participation Group,
+          column: participation_group,
+          member: null,
+        }
+      - {
+          caption: Expected Round Selection,
+          column: expected_round_selection,
+          member: null,
+        }
+    formulas:
+      - number: "% Participation"
+        dashboard: >-
+          Scheduled students who completed the round, over scheduled students,
+          summed across the window's expected tests; the BOY window.
+        cube: >-
+          pct_tested: count_tested over count_expected, DIBELS Benchmark only.
+        confirmed_on: draft
+        workbook_published: "2026-12-17T10:13:53+00:00"
+        member_fingerprints:
+          student_assessment_expectations_view.pct_tested: ""
+    rows_sql: |-
+      SELECT school, grade_level, schedule_student_number{dims}
+      FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
+      WHERE enroll_status = 0 AND participation_group = 'Combo'
+        AND expected_round_selection = 'BOY' AND {where}
+    student_column: schedule_student_number
+    cube_rows_query:
+      dimensions:
+        - student_assessment_expectations_view.abbreviation
+        - student_assessment_expectations_view.grade_level
+        - student_assessment_expectations_view.lea_student_identifier
+      filters:
+        - member: student_assessment_expectations_view.enrollment_status
+          operator: equals
+          values: [Currently Enrolled]
+        - member: student_assessment_expectations_view.administration_period
+          operator: equals
+          values: [BOY]
+    student_member: student_assessment_expectations_view.lea_student_identifier
+
+  - name: LP - Participation Rates by Region (current PM round)
+    worksheet: LP - Participation Rates by Region
+    measure: pct_pm_tested
+    cube_query:
+      measures: [student_assessment_expectations_view.pct_pm_tested]
+      dimensions:
+        - student_assessment_expectations_view.region_name
+      filters:
+        - member: student_assessment_expectations_view.enrollment_status
+          operator: equals
+          values: [Currently Enrolled]
+        - member: student_assessment_expectations_view.is_current_administration
+          operator: equals
+          values: ["true"]
+    sql: |-
+      SELECT region{dims},
+        SUM(n_done) / NULLIF(SUM(n_all), 0) AS value
+      FROM (
+        SELECT region{dims}, expected_test,
+          COUNT(DISTINCT IF(completed_test_round, schedule_student_number, NULL)) AS n_done,
+          COUNT(DISTINCT schedule_student_number) AS n_all
+        FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
+        WHERE enroll_status = 0 AND participation_group = 'Combo'
+          AND expected_round_selection = 'Current' AND {where}
+        GROUP BY region{dims}, expected_test
+      )
+      GROUP BY region{dims}
+    keys: [region]
+    decimals: 0
+    percent: true
+    export_names:
+      region: Region
+      value: "% Participation"
+    export_aliases:
+      region: { CAM: Camden, NEW: Newark, MIA: Miami, PAT: Paterson }
+    filters:
+      - {
+          caption: Academic Year,
+          column: academic_year,
+          member: student_assessment_expectations_view.academic_year,
+          values: ["2026"],
+        }
+      - {
+          caption: Region,
+          column: region,
+          member: student_assessment_expectations_view.region_name,
+        }
+      - {
+          caption: Is SIPPS,
+          column: is_sipps,
+          member: student_assessment_expectations_view.is_sipps,
+        }
+      - { caption: Enroll Status, column: enroll_status, member: null }
+      - {
+          caption: Participation Group,
+          column: participation_group,
+          member: null,
+        }
+      - {
+          caption: Expected Round Selection,
+          column: expected_round_selection,
+          member: null,
+        }
+      - {
+          caption: Grade Level,
+          column: grade_level,
+          member: student_assessment_expectations_view.grade_level,
+        }
+    formulas:
+      - number: "% Participation"
+        dashboard: >-
+          Scheduled students who completed the round, over scheduled students,
+          summed across the round's expected tests; the current PM round.
+        cube: >-
+          pct_pm_tested: count_pm_tested over count_pm_expected, DIBELS Progress
+          Monitoring only.
+        confirmed_on: draft
+        workbook_published: "2026-12-17T10:13:53+00:00"
+        member_fingerprints:
+          student_assessment_expectations_view.pct_pm_tested: ""
+    rows_sql: |-
+      SELECT region, schedule_student_number{dims}
+      FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
+      WHERE enroll_status = 0 AND participation_group = 'Combo'
+        AND expected_round_selection = 'Current' AND {where}
+    student_column: schedule_student_number
+    cube_rows_query:
+      dimensions:
+        - student_assessment_expectations_view.region_name
+        - student_assessment_expectations_view.lea_student_identifier
+      filters:
+        - member: student_assessment_expectations_view.enrollment_status
+          operator: equals
+          values: [Currently Enrolled]
+        - member: student_assessment_expectations_view.is_current_administration
+          operator: equals
+          values: ["true"]
+    student_member: student_assessment_expectations_view.lea_student_identifier
+
+  - name: LP - Participation Rates by School (current PM round)
+    worksheet: LP - Participation Rates by School
+    measure: pct_pm_tested
+    cube_query:
+      measures: [student_assessment_expectations_view.pct_pm_tested]
+      dimensions:
+        - student_assessment_expectations_view.abbreviation
+        - student_assessment_expectations_view.grade_level
+      filters:
+        - member: student_assessment_expectations_view.enrollment_status
+          operator: equals
+          values: [Currently Enrolled]
+        - member: student_assessment_expectations_view.is_current_administration
+          operator: equals
+          values: ["true"]
+    sql: |-
+      SELECT school, grade_level{dims},
+        SUM(n_done) / NULLIF(SUM(n_all), 0) AS value
+      FROM (
+        SELECT school, grade_level{dims}, expected_test,
+          COUNT(DISTINCT IF(completed_test_round, schedule_student_number, NULL)) AS n_done,
+          COUNT(DISTINCT schedule_student_number) AS n_all
+        FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
+        WHERE enroll_status = 0 AND participation_group = 'Combo'
+          AND expected_round_selection = 'Current' AND {where}
+        GROUP BY school, grade_level{dims}, expected_test
+      )
+      GROUP BY school, grade_level{dims}
+    keys: [school, grade_level]
+    decimals: 0
+    percent: true
+    export_names:
+      school: "LP - Column #1"
+      grade_level: "LP - Column #2"
+      value: "% Participation"
+    export_aliases:
+      grade_level: { K: "0" }
+    filters:
+      - {
+          caption: Academic Year,
+          column: academic_year,
+          member: student_assessment_expectations_view.academic_year,
+          values: ["2026"],
+        }
+      - {
+          caption: Region,
+          column: region,
+          member: student_assessment_expectations_view.region_name,
+        }
+      - {
+          caption: Is SIPPS,
+          column: is_sipps,
+          member: student_assessment_expectations_view.is_sipps,
+        }
+      - { caption: Enroll Status, column: enroll_status, member: null }
+      - {
+          caption: Participation Group,
+          column: participation_group,
+          member: null,
+        }
+      - {
+          caption: Expected Round Selection,
+          column: expected_round_selection,
+          member: null,
+        }
+    formulas:
+      - number: "% Participation"
+        dashboard: >-
+          Scheduled students who completed the round, over scheduled students,
+          summed across the round's expected tests; the current PM round.
+        cube: >-
+          pct_pm_tested: count_pm_tested over count_pm_expected, DIBELS Progress
+          Monitoring only.
+        confirmed_on: draft
+        workbook_published: "2026-12-17T10:13:53+00:00"
+        member_fingerprints:
+          student_assessment_expectations_view.pct_pm_tested: ""
+    rows_sql: |-
+      SELECT school, grade_level, schedule_student_number{dims}
+      FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
+      WHERE enroll_status = 0 AND participation_group = 'Combo'
+        AND expected_round_selection = 'Current' AND {where}
+    student_column: schedule_student_number
+    cube_rows_query:
+      dimensions:
+        - student_assessment_expectations_view.abbreviation
+        - student_assessment_expectations_view.grade_level
+        - student_assessment_expectations_view.lea_student_identifier
+      filters:
+        - member: student_assessment_expectations_view.enrollment_status
+          operator: equals
+          values: [Currently Enrolled]
+        - member: student_assessment_expectations_view.is_current_administration
+          operator: equals
+          values: ["true"]
+    student_member: student_assessment_expectations_view.lea_student_identifier
 
   - name: Region Overview BM - Admin Benchmark Student Mobility Report - Region
     measure: sum_region_students_needed

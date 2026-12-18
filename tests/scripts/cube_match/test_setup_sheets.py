@@ -196,3 +196,8 @@ def test_true_false_values_are_written_the_way_bigquery_casts_them():
     setup_sheets.setup(_dashboard([_sheet()]), tbl, BoolWarehouse(), seed=1)
     sent = [f.get("Grade Level") for _, f in tbl.exports if f]
     assert set(sent) <= {"true", "false"} and sent
+
+
+def test_tableau_total_rows_are_skipped():
+    rows = [{"Region": "Camden", "Rate": "50%"}, {"Region": "All", "Rate": "48%"}]
+    assert setup_sheets._from_export(_sheet(), rows) == {("Camden",): 50.0}

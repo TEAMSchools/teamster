@@ -64,6 +64,9 @@ def _from_export(sheet: Sheet, rows: list[dict]) -> dict[tuple, float | None]:
     names = sheet.export_names
     out = {}
     for r in rows:
+        # A grand or sub total row reads "All" in its key columns.
+        if any(_text(r.get(names.get(k, k))) == "All" for k in sheet.keys):
+            continue
         key = tuple(
             sheet.export_aliases.get(k, {}).get(shown, shown)
             for k in sheet.keys
