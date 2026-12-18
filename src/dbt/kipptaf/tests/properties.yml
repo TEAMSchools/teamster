@@ -226,14 +226,17 @@ data_tests:
       staff member had two simultaneously-primary work assignments — which would
       fan out any point-in-time lookup that resolves a single primary assignment
       per staff at a date (e.g. the Cube `staff_reporting_relationships` manager
-      resolver). Guards the primary-exclusivity invariant that resolver's grain
-      depends on.
+      resolver) and `dim_staff_work_history`. Guards the primary-exclusivity
+      invariant that resolver's grain depends on. The fix is in ADP: close the
+      prior assignment's primary flag on or before the new assignment's primary
+      start. Anchored to `int_people__work_assignment_periods_union`, the table
+      both marts read, so it runs after every ADP load.
     config:
-      severity: error
+      severity: warn
       meta:
         dagster:
           ref:
-            name: dim_work_assignment_primary
+            name: int_people__work_assignment_periods_union
 
   - name: int_students__ell_status__no_overlapping_spans
     description: >-
