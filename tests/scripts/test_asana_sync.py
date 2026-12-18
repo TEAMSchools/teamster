@@ -295,21 +295,21 @@ def _stub_main(
     row_done=False,
     notes="Where it lives: pct_proficient",
     extra_tags=(),
-    verdicts=None,
+    results=None,
     git_calls=None,
 ):
-    """Stub git and Asana for main(); `verdicts` is `{path: text}` of the verdict
-    files on origin/main, and `git_calls` collects each git call's args."""
+    """Stub git and Asana for main(); `results` is `{path: text}` of the cube-match
+    result files on origin/main, and `git_calls` collects each git call's args."""
     writes = []
-    verdicts = verdicts or {}
+    results = results or {}
 
     def git(*args, check=False):
         if git_calls is not None:
             git_calls.append(args)
-        if args[0] == "ls-tree" and args[-1] == mod.VERDICTS_PATH:
-            return "".join(f"{p}\n" for p in verdicts)
-        if args[0] == "show" and args[1].startswith("origin/main:" + mod.VERDICTS_PATH):
-            return verdicts.get(args[1].split(":", 1)[1], "")
+        if args[0] == "ls-tree" and args[-1] == mod.RESULTS_PATH:
+            return "".join(f"{p}\n" for p in results)
+        if args[0] == "show" and args[1].startswith("origin/main:" + mod.RESULTS_PATH):
+            return results.get(args[1].split(":", 1)[1], "")
         if args[0] == "ls-tree":
             if args[-1].endswith("views"):
                 return "src/cube/model/views/v.yml\n" if views else ""
@@ -702,7 +702,7 @@ def test_members_file_replaces_the_origin_main_read_of_views_only(
     writes = _stub_main(
         mod,
         monkeypatch,
-        verdicts=_verdicts("a", D, {"pct_proficient": "pass"}),
+        results=_result("a", D, ["v.pct_proficient"]),
         git_calls=calls,
     )
     p = tmp_path / "members.json"
@@ -719,10 +719,10 @@ def test_members_file_replaces_the_origin_main_read_of_views_only(
     )
     assert mod.main(["--only", D, "--members", str(p), "--apply"]) == 0
     assert any("done" in w.lower() or "complet" in w.lower() for w in writes)
-    # Verdicts still come from origin/main; no view or cube file is read.
+    # Results still come from origin/main; no view or cube file is read.
     assert ("fetch", "origin", "main", "-q") in calls
     assert all(
-        mod.VERDICTS_PATH in " ".join(c) for c in calls if c[0] in ("ls-tree", "show")
+        mod.RESULTS_PATH in " ".join(c) for c in calls if c[0] in ("ls-tree", "show")
     )
     assert _validated_writes(writes) == ["[measure] % Proficient: add 'validated'"]
 
@@ -755,68 +755,30 @@ def test_git_with_check_exits_on_a_failed_command(mod, monkeypatch):
         mod.git("fetch", "origin", "main", "-q", check=True)
 
 
-def _members(tmp_path, members, skipped=(), host=PROD, cube_source=None):
+def _members(tmp_path, members, host=PROD):
+    """A members file as cube-match's `members` command writes it."""
     p = tmp_path / "members.json"
-    body = {"members": members, "skipped": list(skipped)}
+    body = {"members": members}
     if host is not None:
         body["cube_host"] = host
-    if cube_source is not None:
-        body["cube_source"] = cube_source
     p.write_text(json.dumps(body))
     return p
 
 
-LIVE_MEMBER = [{"name": "v.pct_proficient", "cube": "v", "view": True}]
+LIVE_MEMBER = [
+    {"name": "v.pct_proficient", "view": True, "kind": "measure", "type": "number"}
+]
 
 
 def test_a_members_file_from_production_is_read(mod, tmp_path):
-    shipped, _ = mod.shipped_from_members(_members(tmp_path, LIVE_MEMBER))
-    assert "pct_proficient" in shipped
+    shipped, known = mod.shipped_from_members(_members(tmp_path, LIVE_MEMBER))
+    assert "pct_proficient" in shipped and known == {"pct_proficient"}
 
 
-LOCAL_MAIN = {"commit": "c" * 40, "tree": "t" * 40}
-
-
-def test_members_from_local_main_with_current_tree_are_read(mod, tmp_path):
-    p = _members(tmp_path, LIVE_MEMBER, host="localhost:4123", cube_source=LOCAL_MAIN)
-    shipped, _ = mod.shipped_from_members(p, main_tree=lambda: "t" * 40)
-    assert "pct_proficient" in shipped
-
-
-def test_members_from_local_main_with_stale_tree_exit(mod, tmp_path):
-    p = _members(tmp_path, LIVE_MEMBER, host="localhost:4123", cube_source=LOCAL_MAIN)
-    with pytest.raises(SystemExit, match="src/cube changed"):
-        mod.shipped_from_members(p, main_tree=lambda: "u" * 40)
-
-
-def test_members_from_hand_started_local_cube_exit(mod, tmp_path):
-    p = _members(tmp_path, LIVE_MEMBER, host="localhost:4000")
-    with pytest.raises(SystemExit, match="not production.*--local-main"):
-        mod.shipped_from_members(p, main_tree=lambda: "t" * 40)
-
-
-def test_a_production_file_never_reads_main_tree(mod, tmp_path):
-    def boom():
-        raise AssertionError("git called")
-
-    mod.shipped_from_members(_members(tmp_path, LIVE_MEMBER), main_tree=boom)
-
-
-def test_main_tree_is_read_from_origin_main(mod, monkeypatch):
-    seen = []
-    listing = (
-        "100644 blob " + "a" * 40 + "\tsrc/cube/cube.js\0"
-        "100644 blob " + "b" * 40 + "\tsrc/cube/validation/v.yml\0"
-    )
-    monkeypatch.setattr(mod, "git", lambda *a, **k: seen.append((a, k)) or listing)
-    served = mod.served_fingerprint("100644 blob " + "a" * 40 + "\tsrc/cube/cube.js\0")
-    assert mod.main_cube_tree() == served and len(served) == 40
-    assert seen == [
-        (
-            ("ls-tree", "-r", "-z", "--full-tree", "origin/main", "--", "src/cube/"),
-            {"check": True},
-        )
-    ]
+def test_a_members_file_from_a_local_cube_exits(mod, tmp_path):
+    p = _members(tmp_path, LIVE_MEMBER, host="localhost")
+    with pytest.raises(SystemExit, match="localhost, not production"):
+        mod.shipped_from_members(p)
 
 
 @pytest.mark.parametrize(
@@ -835,7 +797,7 @@ def test_a_members_file_not_from_production_stops_before_any_write(
         mod.main(["--only", D, "--members", str(p), "--apply"])
     message = str(stopped.value)
     assert str(p) in message and match in message
-    assert "rerun `members` against production Cube, or with --local-main." in message
+    assert "rerun cube-match's `members` against production Cube." in message
     assert message.endswith("Stopping before any change.")
     assert writes == []
 
@@ -855,18 +817,6 @@ def test_a_prefixed_join_row_stays_live_on_the_members_file(mod, monkeypatch, tm
             {"name": "v.locations_location_name", "cube": "v", "view": True},
             {"name": "locations.location_name", "cube": "locations", "view": False},
         ],
-    )
-    assert mod.main(["--only", D, "--members", str(p), "--apply"]) == 0
-    assert not [w for w in _row_writes(writes) if "untick" in w]
-
-
-def test_a_skipped_measure_stays_live_on_the_members_file(mod, monkeypatch, tmp_path):
-    # Cube could not compile it, so members.json lists it under `skipped`.
-    writes = _stub_main(mod, monkeypatch, row_done=True)
-    p = _members(
-        tmp_path,
-        [{"name": "v.n_students", "cube": "v", "view": True}],
-        [{"name": "v.pct_proficient", "reason": "cannot bind"}],
     )
     assert mod.main(["--only", D, "--members", str(p), "--apply"]) == 0
     assert not [w for w in _row_writes(writes) if "untick" in w]
@@ -924,51 +874,37 @@ def test_open_rows_under_a_work_issue_list_the_members_they_miss(
 
 # ---------------------------------------------------------------- 5. validated
 D2 = "1213823922716099"
-VERDICTS = "src/cube/validation/verdicts"
+RESULTS = "src/cube/match/results"
 
 
-COVERED = {"checked": "2026-12-11T00:00:00Z", "not_covered": []}
-NO_SHEETS = object()
+def _result(key, dashboard, members, *, validated=True, target="production"):
+    """A committed cube-match result file, as `{path on origin/main: text}`.
 
-
-def _verdicts(key, dashboard, members, view="v", stale=False, sheets=COVERED):
-    """A committed validator verdicts file, as `{path on origin/main: text}`.
-
-    `sheets=NO_SHEETS` omits the key, as a file written before the sheet check has it.
+    `members` are full `<view>.<member>` names, as `report.result_json` lists them.
     """
     body = {
-        "key": key,
-        "view": view,
+        "dashboard": key,
         "asana_dashboard": dashboard,
-        "moment": "2026-12-08T120000Z",
-        "stale": stale,
-        "members": {
-            f"{view}.{m}": {
-                "verdict": v,
-                "role": "measure",
-                "comparisons": ["c"],
-                "why": "",
-            }
-            for m, v in members.items()
-        },
+        "members": sorted(members),
+        "target": target,
+        "checked_at": "2026-12-08T12:00:00Z",
+        "validated": validated,
     }
-    if sheets is not NO_SHEETS:
-        body["sheets"] = sheets
-    return {f"{VERDICTS}/{key}.json": json.dumps(body)}
+    return {f"{RESULTS}/{key}.json": json.dumps(body)}
 
 
-def _files(*verdicts):
-    return [pair for v in verdicts for pair in v.items()]
+def _files(*results):
+    return [pair for r in results for pair in r.items()]
 
 
-def test_read_verdicts_unions_files_per_dashboard_by_member_and_view(mod):
-    by_dash, unlinked, malformed, stale, named, uncovered = mod.read_verdicts(
+def test_read_results_files_each_member_under_its_view_by_the_files_verdict(mod):
+    by_dash, unlinked, malformed, named = mod.read_results(
         _files(
-            _verdicts("a", D, {"pct_proficient": "pass", "pct_tier": "pass"}),
-            _verdicts("b", D, {"pct_tier": "fail", "n_students": "pass"}),
-            _verdicts("b2", D, {"pct_tier": "pass"}, view="w"),
-            _verdicts("c", None, {"pct_tier": "pass"}),
-            {f"{VERDICTS}/d.json": "not json"},
+            _result("a", D, ["v.pct_proficient", "v.pct_tier"]),
+            _result("b", D, ["v.pct_tier", "v.n_students"], validated=False),
+            _result("b2", D, ["w.pct_tier"]),
+            _result("c", "", ["v.pct_tier"]),
+            {f"{RESULTS}/d.json": "not json"},
         )
     )
 
@@ -976,80 +912,68 @@ def test_read_verdicts_unions_files_per_dashboard_by_member_and_view(mod):
         D: {
             "pct_proficient": {"v": "pass"},
             "pct_tier": {"v": "fail", "w": "pass"},
-            "n_students": {"v": "pass"},
+            "n_students": {"v": "fail"},
         }
     }
     assert unlinked == ["c"]
-    assert len(malformed) == 1 and f"{VERDICTS}/d.json" in malformed[0]
-    assert stale == []
+    assert len(malformed) == 1 and f"{RESULTS}/d.json" in malformed[0]
     assert named == [("a", D), ("b", D), ("b2", D)]
-    assert uncovered == {}
 
 
-def test_read_verdicts_reads_a_file_without_sheets_as_not_checked(mod):
-    for sheets in (NO_SHEETS, None):
-        _, _, malformed, _, _, uncovered = mod.read_verdicts(
-            _files(_verdicts("a", D, {"m": "pass"}, sheets=sheets))
-        )
-        assert malformed == [] and uncovered == {D: ["a: not checked"]}
-
-
-def test_read_verdicts_lists_a_file_with_sheets_not_covered(mod):
-    sheets = {"checked": "2026-12-11T00:00:00Z", "not_covered": ["S1", "S2"]}
-    _, _, _, _, _, uncovered = mod.read_verdicts(
+def test_read_results_keeps_a_fail_whatever_the_file_order(mod):
+    by_dash, *_ = mod.read_results(
         _files(
-            _verdicts("a", D, {"m": "pass"}, sheets=sheets),
-            _verdicts("b", D, {"m": "pass"}),
+            _result("b", D, ["v.pct_tier"], validated=False),
+            _result("a", D, ["v.pct_tier"]),
         )
     )
-    assert uncovered == {D: ["a: 2 sheets not covered"]}
+    assert by_dash == {D: {"pct_tier": {"v": "fail"}}}
 
 
-@pytest.mark.parametrize("sheets", ["yes", [], {"checked": "x"}, {"not_covered": "S1"}])
-def test_read_verdicts_marks_a_malformed_sheets_value(mod, sheets):
-    by_dash, _, malformed, _, _, uncovered = mod.read_verdicts(
-        _files(_verdicts("a", D, {"m": "pass"}, sheets=sheets))
+@pytest.mark.parametrize("dashboard", ["", None])
+def test_read_results_lists_a_file_naming_no_dashboard_as_unlinked(mod, dashboard):
+    by_dash, unlinked, malformed, named = mod.read_results(
+        _files(_result("a", dashboard, ["v.pct_tier"]))
     )
-    assert by_dash == {} and uncovered == {} and len(malformed) == 1
+    assert (by_dash, unlinked, malformed, named) == ({}, ["a"], [], [])
 
 
-def test_want_validated_needs_the_dashboards_sheets_covered(mod):
-    by_dash = {D: {"a": {"v": "pass"}}, D2: {"a": {"v": "pass"}}}
-    assert mod.want_validated({"a"}, [D], by_dash, None) == (True, [])
-    assert mod.want_validated({"a"}, [D], by_dash, {}) == (True, [])
-    assert mod.want_validated({"a"}, [D], by_dash, {D: ["x: not checked"]}) == (
-        False,
-        [],
-    )
-    # another dashboard that is covered and has every member still validates the row
-    assert mod.want_validated({"a"}, [D, D2], by_dash, {D: ["x: not checked"]}) == (
-        True,
-        [],
-    )
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"target": "my-branch"},
+        {"target": None},
+        {"validated": "yes"},
+        {"validated": None},
+        {"members": "v.pct_tier"},
+        {"members": [1]},
+        {"members": ["pct_tier"]},
+        {"asana_dashboard": 1213823922716082},
+    ],
+)
+def test_read_results_marks_an_unreadable_file(mod, change):
+    ((path, text),) = _result("a", D, ["v.pct_tier"]).items()
+    body = {**json.loads(text), **change}
+
+    by_dash, unlinked, malformed, named = mod.read_results([(path, json.dumps(body))])
+
+    assert (by_dash, unlinked, named) == ({}, [], [])
+    assert len(malformed) == 1 and path in malformed[0]
 
 
-def test_a_verdict_file_marked_stale_fails_every_member(mod):
-    by_dash, _, _, stale, _, _ = mod.read_verdicts(
-        _files(
-            _verdicts("a", D, {"pct_proficient": "pass"}, stale=True),
-            _verdicts("b", D, {"n_students": "pass"}),
-        )
-    )
-
-    assert by_dash == {
-        D: {"pct_proficient": {"v": "fail"}, "n_students": {"v": "pass"}}
-    }
-    assert stale == ["a"]
-
-
-@pytest.mark.parametrize("stale", ["yes", None])
-def test_a_verdict_file_whose_stale_flag_is_not_true_or_false_is_unreadable(mod, stale):
-    ((name, text),) = _verdicts("a", D, {"pct_proficient": "pass"}).items()
+@pytest.mark.parametrize("field", ["target", "validated", "members"])
+def test_read_results_marks_a_file_missing_a_field_unreadable(mod, field):
+    ((path, text),) = _result("a", D, ["v.pct_tier"]).items()
     body = json.loads(text)
-    body["stale"] = stale
+    del body[field]
 
-    by_dash, _, malformed, _, _, _ = mod.read_verdicts([(name, json.dumps(body))])
+    by_dash, _, malformed, _ = mod.read_results([(path, json.dumps(body))])
 
+    assert by_dash == {} and len(malformed) == 1
+
+
+def test_read_results_marks_a_file_that_is_not_an_object_unreadable(mod):
+    by_dash, _, malformed, _ = mod.read_results([(f"{RESULTS}/a.json", "[]")])
     assert by_dash == {} and len(malformed) == 1
 
 
@@ -1068,7 +992,7 @@ def test_want_validated_needs_one_dashboard_covering_every_member_and_no_fail(mo
 
 def test_want_validated_reads_a_view_named_members_own_view(mod):
     by_dash = {D: {"school": {"view_a": "pass", "view_b": "fail"}}}
-    # the row names the view whose comparison passed
+    # the row names the view whose dashboard is validated
     assert mod.want_validated({"view_a.school"}, [D], by_dash) == (True, [])
     # never another view's pass
     assert mod.want_validated({"view_b.school"}, [D], by_dash) == (
@@ -1080,7 +1004,7 @@ def test_want_validated_reads_a_view_named_members_own_view(mod):
     assert mod.want_validated({"locations.school"}, [D], by_dash)[0] is False
     by_dash[D]["school"]["view_b"] = "pass"
     assert mod.want_validated({"locations.school"}, [D], by_dash) == (True, [])
-    # a verdict view with no verdict on the member does not cover it
+    # a view with no verdict on the member does not cover it
     by_dash[D]["grade"] = {"view_a": "pass"}
     assert mod.want_validated({"view_b.grade"}, [D], by_dash) == (False, [])
 
@@ -1089,32 +1013,37 @@ def _validated_writes(writes):
     return [w for w in writes if "'validated'" in w]
 
 
-def test_main_reads_the_verdicts_committed_on_origin_main(mod, monkeypatch):
+def test_main_reads_the_results_committed_on_origin_main(mod, monkeypatch):
     calls = []
     writes = _stub_main(
         mod,
         monkeypatch,
-        verdicts=_verdicts("a", D, {"pct_proficient": "pass"}),
+        results=_result("a", D, ["v.pct_proficient"]),
         git_calls=calls,
     )
 
     assert mod.main(["--only", D, "--apply"]) == 0
 
     assert _validated_writes(writes) == ["[measure] % Proficient: add 'validated'"]
-    assert ("ls-tree", "-r", "--name-only", "origin/main", VERDICTS) in calls
-    assert ("show", f"origin/main:{VERDICTS}/a.json") in calls
+    assert ("ls-tree", "-r", "--name-only", "origin/main", RESULTS) in calls
+    assert ("show", f"origin/main:{RESULTS}/a.json") in calls
 
 
-def test_a_json_file_outside_the_verdicts_folder_is_not_read(mod, monkeypatch):
-    nested = {
-        f"{VERDICTS}/old/a.json": text
-        for text in _verdicts("a", D, {"pct_proficient": "pass"}).values()
-    }
-    writes = _stub_main(mod, monkeypatch, verdicts=nested, extra_tags=["validated"])
+def test_only_json_files_directly_in_the_results_folder_are_read(mod, monkeypatch):
+    calls = []
+    ((_, text),) = _result("a", D, ["v.pct_proficient"]).items()
+    writes = _stub_main(
+        mod,
+        monkeypatch,
+        results={f"{RESULTS}/old/a.json": text, f"{RESULTS}/.gitkeep": ""},
+        extra_tags=["validated"],
+        git_calls=calls,
+    )
 
     assert mod.main(["--only", D]) == 0
 
     assert _validated_writes(writes) == []
+    assert not [c for c in calls if c[0] == "show" and RESULTS in c[1]]
 
 
 def test_a_validated_row_writes_nothing_while_it_still_matches(mod, monkeypatch):
@@ -1122,7 +1051,7 @@ def test_a_validated_row_writes_nothing_while_it_still_matches(mod, monkeypatch)
         mod,
         monkeypatch,
         extra_tags=["validated"],
-        verdicts=_verdicts("a", D, {"pct_proficient": "pass"}),
+        results=_result("a", D, ["v.pct_proficient"]),
     )
 
     assert mod.main(["--only", D, "--apply"]) == 0
@@ -1130,23 +1059,26 @@ def test_a_validated_row_writes_nothing_while_it_still_matches(mod, monkeypatch)
     assert _validated_writes(writes) == []
 
 
-def test_a_fail_on_another_used_by_dashboard_removes_the_tag(mod, monkeypatch, capsys):
+def test_another_used_by_dashboard_not_validated_removes_the_tag(
+    mod, monkeypatch, capsys
+):
     notes = f"Where it lives: pct_proficient\nUsed by: https://app.asana.com/0/0/{D2}/f"
     writes = _stub_main(
         mod,
         monkeypatch,
         notes=notes,
         extra_tags=["validated"],
-        verdicts={
-            **_verdicts("a", D, {"pct_proficient": "pass"}),
-            **_verdicts("b", D2, {"pct_proficient": "fail"}),
+        results={
+            **_result("a", D, ["v.pct_proficient"]),
+            **_result("b", D2, ["v.pct_proficient"], validated=False),
         },
     )
 
     assert mod.main(["--only", D]) == 0
 
     assert _validated_writes(writes) == ["[measure] % Proficient: remove 'validated'"]
-    section = capsys.readouterr().out.split("Not validated: Cube differs")[1]
+    out = capsys.readouterr().out
+    section = out.split("Not validated: a dashboard the row serves is not validated")[1]
     assert f"% Proficient ({ROW}): {D2}: pct_proficient" in section.split("\n\n")[0]
 
 
@@ -1169,7 +1101,7 @@ def test_a_row_no_dashboard_covers_whole_loses_the_tag(mod, monkeypatch):
         monkeypatch,
         notes="Where it lives: pct_proficient, pct_tier",
         extra_tags=["validated"],
-        verdicts=_verdicts("a", D, {"pct_proficient": "pass"}),
+        results=_result("a", D, ["v.pct_proficient"]),
     )
     _with_pct_tier(mod, monkeypatch)
 
@@ -1178,7 +1110,7 @@ def test_a_row_no_dashboard_covers_whole_loses_the_tag(mod, monkeypatch):
     assert _validated_writes(writes) == ["[measure] % Proficient: remove 'validated'"]
 
 
-def test_with_no_verdict_files_the_step_is_skipped_and_tags_stay(
+def test_with_no_result_files_the_step_is_skipped_and_tags_stay(
     mod, monkeypatch, capsys
 ):
     writes = _stub_main(mod, monkeypatch, extra_tags=["validated"])
@@ -1186,7 +1118,23 @@ def test_with_no_verdict_files_the_step_is_skipped_and_tags_stay(
     assert mod.main(["--only", D]) == 0
 
     assert _validated_writes(writes) == []
-    assert "no verdict file names a dashboard" in capsys.readouterr().out
+    assert "no result file names a dashboard" in capsys.readouterr().out
+
+
+def test_with_no_result_file_naming_a_dashboard_the_step_is_skipped(
+    mod, monkeypatch, capsys
+):
+    writes = _stub_main(
+        mod,
+        monkeypatch,
+        extra_tags=["validated"],
+        results=_result("a", "", ["v.pct_proficient"], validated=False),
+    )
+
+    assert mod.main(["--only", D]) == 0
+
+    assert _validated_writes(writes) == []
+    assert "no result file names a dashboard" in capsys.readouterr().out
 
 
 def test_a_row_naming_no_member_is_left_alone(mod, monkeypatch):
@@ -1195,7 +1143,7 @@ def test_a_row_naming_no_member_is_left_alone(mod, monkeypatch):
         monkeypatch,
         notes="",
         extra_tags=["validated"],
-        verdicts=_verdicts("a", D, {"pct_proficient": "fail"}),
+        results=_result("a", D, ["v.pct_proficient"], validated=False),
     )
 
     assert mod.main(["--only", D]) == 0
@@ -1208,7 +1156,7 @@ def test_a_validated_row_not_live_is_a_warning(mod, monkeypatch, capsys):
         mod,
         monkeypatch,
         notes="Where it lives: pct_tier",
-        verdicts=_verdicts("a", D, {"pct_tier": "pass"}),
+        results=_result("a", D, ["v.pct_tier"]),
     )
     _with_pct_tier(mod, monkeypatch)
 
@@ -1219,29 +1167,32 @@ def test_a_validated_row_not_live_is_a_warning(mod, monkeypatch, capsys):
     assert f"% Proficient ({ROW})" in section
 
 
-def test_unlinked_unknown_and_malformed_verdict_files_are_reported(
+def test_unlinked_unknown_and_malformed_result_files_are_reported(
     mod, monkeypatch, capsys
 ):
     other = "1213823922716777"
     _stub_main(
         mod,
         monkeypatch,
-        verdicts={
-            **_verdicts("a", D, {"pct_proficient": "pass"}),
-            **_verdicts("loose", None, {"pct_proficient": "pass"}),
-            **_verdicts("elsewhere", other, {"pct_proficient": "pass"}),
-            f"{VERDICTS}/bad.json": "[]",
+        results={
+            **_result("a", D, ["v.pct_proficient"]),
+            **_result("loose", "", ["v.pct_proficient"]),
+            **_result("elsewhere", other, ["v.pct_proficient"]),
+            **_result("branch", D, ["v.pct_proficient"], target="my-branch"),
+            f"{RESULTS}/bad.json": "[]",
         },
     )
 
     assert mod.main(["--only", D]) == 0
 
     out = capsys.readouterr().out
-    assert "loose" in out.split("Verdict files with no asana_dashboard")[1]
-    unknown = out.split("Verdict files whose asana_dashboard is not a task tagged")[1]
+    assert "loose" in out.split("Result files with no asana_dashboard")[1]
+    unknown = out.split("Result files whose asana_dashboard is not a task tagged")[1]
     assert f"elsewhere: {other}" in unknown.split("\n\n")[0]
     assert "a:" not in unknown.split("\n\n")[0]
-    assert f"{VERDICTS}/bad.json" in out.split("Unreadable verdict files")[1]
+    unreadable = out.split("Unreadable result files")[1]
+    assert f"{RESULTS}/bad.json" in unreadable
+    assert f"{RESULTS}/branch.json" in unreadable
 
 
 def test_the_verdicts_flag_is_gone(mod, monkeypatch):
@@ -1249,34 +1200,3 @@ def test_the_verdicts_flag_is_gone(mod, monkeypatch):
     with pytest.raises(SystemExit, match="origin/main"):
         mod.main(["--only", D, "--verdicts", "/tmp/cache"])
     assert writes == []
-
-
-def test_a_stale_file_removes_the_tag_and_is_reported(mod, monkeypatch, capsys):
-    writes = _stub_main(
-        mod,
-        monkeypatch,
-        extra_tags=["validated"],
-        verdicts=_verdicts("a", D, {"pct_proficient": "pass"}, stale=True),
-    )
-
-    assert mod.main(["--only", D]) == 0
-
-    assert _validated_writes(writes) == ["[measure] % Proficient: remove 'validated'"]
-    section = capsys.readouterr().out.split("Stale verdict files")[1]
-    assert "a" in section.split("\n\n")[0].splitlines()[1]
-
-
-def test_with_no_verdict_file_naming_a_dashboard_the_step_is_skipped(
-    mod, monkeypatch, capsys
-):
-    writes = _stub_main(
-        mod,
-        monkeypatch,
-        extra_tags=["validated"],
-        verdicts=_verdicts("a", None, {"pct_proficient": "fail"}),
-    )
-
-    assert mod.main(["--only", D]) == 0
-
-    assert _validated_writes(writes) == []
-    assert "no verdict file names a dashboard" in capsys.readouterr().out
