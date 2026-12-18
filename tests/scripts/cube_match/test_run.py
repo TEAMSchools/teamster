@@ -149,10 +149,55 @@ class Clock:
 
 def test_a_clean_dashboard_is_validated():
     r = run.run(
-        _dashboard(), FakeCube(), FakeWarehouse(), PUBLISHED, "production", seed=1
+        _dashboard(),
+        FakeCube(),
+        FakeWarehouse(),
+        PUBLISHED,
+        "production",
+        seed=1,
+        published_sheets=["BAN 1"],
     )
     assert r.steps_reached == 7
     assert report.validated(r) is True
+
+
+def test_a_published_sheet_missing_from_the_file_blocks_validation():
+    r = run.run(
+        _dashboard(),
+        FakeCube(),
+        FakeWarehouse(),
+        PUBLISHED,
+        "production",
+        seed=1,
+        published_sheets=["BAN 1", "Roster"],
+    )
+    assert ("Roster", "not in the dashboard file") in r.not_checked
+    assert {"where": "Roster", "why": "not in the dashboard file"} in (
+        report.result_json(r)["not_checked"]
+    )
+    assert report.validated(r) is False
+
+
+def test_published_sheets_not_read_blocks_validation():
+    r = run.run(
+        _dashboard(), FakeCube(), FakeWarehouse(), PUBLISHED, "production", seed=1
+    )
+    assert ("sheets", "Tableau error: published sheets not read") in r.not_checked
+    assert report.validated(r) is False
+
+
+def test_a_sheet_listed_by_its_worksheet_covers_that_sheet():
+    d = _dashboard(sheets=[_sheet(name="BAN 1 (BOY to MOY)", worksheet="BAN 1")])
+    r = run.run(
+        d,
+        FakeCube(),
+        FakeWarehouse(),
+        PUBLISHED,
+        "production",
+        seed=1,
+        published_sheets=["BAN 1"],
+    )
+    assert not [n for n in r.not_checked if "dashboard file" in n[1]]
 
 
 def test_steps_1_and_2_finish_past_budget():
@@ -354,6 +399,7 @@ def test_filter_difference_covered_by_a_rule_validates():
         PUBLISHED,
         "production",
         seed=1,
+        published_sheets=["BAN 1"],
     )
     assert r.filters["BAN 1"]["Grade Level"] == 0
     assert report.validated(r) is True
@@ -367,6 +413,7 @@ def test_matching_cell_with_a_covered_student_still_validates():
         PUBLISHED,
         "production",
         seed=1,
+        published_sheets=["BAN 1"],
     )
     assert r.matching_hidden == 0
     assert report.validated(r) is True
@@ -547,7 +594,15 @@ def _pruned_dashboard():
 
 def test_pruning_is_used_once_the_default_proves_it_equal():
     wh = PruneAwareWarehouse()
-    r = run.run(_pruned_dashboard(), FakeCube(), wh, PUBLISHED, "production", seed=1)
+    r = run.run(
+        _pruned_dashboard(),
+        FakeCube(),
+        wh,
+        PUBLISHED,
+        "production",
+        seed=1,
+        published_sheets=["BAN 1"],
+    )
     assert r.pruned == {"BAN 1": True}
     assert wh.pruned_queries > 1
     assert report.validated(r) is True

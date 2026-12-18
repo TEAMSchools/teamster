@@ -18,6 +18,9 @@ A dashboard is validated when both of these hold:
    confidence, fewer than 5% of filter combinations of 10 or more students
    differ."
 
+A published sheet the dashboard file does not list, as a check or as a skip with
+its reason, blocks validated: the claim covers every sheet.
+
 ## How a check works
 
 - **One query, both sides.** Cube's SQL and the dashboard's SQL run in the same

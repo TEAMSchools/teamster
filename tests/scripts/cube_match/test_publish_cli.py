@@ -108,6 +108,7 @@ def _wire(monkeypatch, tmp_path, validated):
     monkeypatch.setattr(
         cli, "workbook_published", lambda d: datetime(2026, 12, 16, tzinfo=UTC)
     )
+    monkeypatch.setattr(cli, "published_sheets", lambda d: ["BAN 1"])
     monkeypatch.setattr(cli.run_mod, "run", _fake_run(validated))
     return path
 
@@ -158,15 +159,32 @@ def test_tableau_failure_still_runs_and_reports(monkeypatch, tmp_path, capsys):
         raise RuntimeError("Tableau refused the sign-in: 401")
 
     monkeypatch.setattr(cli, "workbook_published", boom)
+    monkeypatch.setattr(cli, "published_sheets", boom)
     seen = {}
 
-    def fake(d, cube, wh, published, target, budget_s=900, seed=None, **_):
+    def fake(d, cube, wh, published, target, budget_s=900, seed=None, **kw):
         seen["published"] = published
+        seen["sheets"] = kw.get("published_sheets", "missing")
         return RunResult(d.key, target, "2026-12-17T16:00:00+00:00", steps_reached=7)
 
     monkeypatch.setattr(cli.run_mod, "run", fake)
     assert cli.main(["check", str(path), "--target", "b"]) == 0
     assert seen["published"] is None
+    assert seen["sheets"] is None
+
+
+def test_check_hands_the_published_sheets_to_the_run(monkeypatch, tmp_path):
+    path = _wire(monkeypatch, tmp_path, validated=True)
+    monkeypatch.setattr(cli, "published_sheets", lambda d: ["BAN 1", "Roster"])
+    seen = {}
+
+    def fake(d, cube, wh, published, target, budget_s=900, seed=None, **kw):
+        seen["sheets"] = kw.get("published_sheets")
+        return RunResult(d.key, target, "2026-12-17T16:00:00+00:00", steps_reached=7)
+
+    monkeypatch.setattr(cli.run_mod, "run", fake)
+    assert cli.main(["check", str(path), "--target", "b"]) == 0
+    assert seen["sheets"] == ["BAN 1", "Roster"]
 
 
 def test_check_one_sheet_runs_only_it_and_writes_no_result(

@@ -61,6 +61,13 @@ def workbook_published(d: dashfile.Dashboard) -> datetime:
     return make_tableau().published_at(d.workbook)
 
 
+def published_sheets(d: dashfile.Dashboard) -> list[str]:
+    """Read the names of every sheet the workbook publishes, from Tableau."""
+    from . import workbook
+
+    return [s.name for s in workbook.read(make_tableau().download(d.workbook))]
+
+
 def _load(path: str) -> dashfile.Dashboard | None:
     d = dashfile.load(Path(path))
     problems = dashfile.validate(d)
@@ -135,6 +142,14 @@ def _check(args) -> int:
     except Exception as exc:  # noqa: BLE001 - the run reports it instead
         print(f"Could not read the workbook date from Tableau: {exc}", file=sys.stderr)
         published = None
+    if partial:
+        sheets: list[str] | None = []  # a partial run never validates
+    else:
+        try:
+            sheets = published_sheets(d)
+        except Exception as exc:  # noqa: BLE001 - the run reports it instead
+            print(f"Could not read the published sheets: {exc}", file=sys.stderr)
+            sheets = None
     r = run_mod.run(
         d,
         make_cube(args),
@@ -143,6 +158,7 @@ def _check(args) -> int:
         args.target,
         budget_s=args.budget,
         seed=args.seed,
+        published_sheets=sheets,
     )
     print(report.render(r))
     if partial:

@@ -86,8 +86,10 @@ with a local Cube started from the branch (the `cube-ops` skill shows how).
    scratchpad), then run `workbook <twb>` to list the published sheets, their
    filters, parameters and calculations.
 2. Copy the builder's sheet map (sheet, measure, Cube view) from the dashboard's
-   build issue. Each published sheet becomes a `sheets:` entry, or
-   `Sheet.skipped` with a one-line reason.
+   build issue. Each published sheet becomes a `sheets:` entry, or a skip with a
+   one-line reason, under its exact published name (trailing spaces included).
+   `check` names every published sheet the file does not list, and any such
+   sheet blocks validated.
 3. For each sheet, draft with the analyst:
    - `sql`: the dashboard side at the sheet's grain over its `rpt_tableau__*`
      source, returning `keys` plus `value`, with the `{where}` and `{dims}`

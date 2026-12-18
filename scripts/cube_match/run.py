@@ -260,6 +260,7 @@ def run(
     clock: Callable[[], float] = time.monotonic,
     seed: int | None = None,
     workers: int = 12,
+    published_sheets: list[str] | None = None,
 ) -> RunResult:
     """Check one dashboard; see the module docstring for the steps.
 
@@ -274,6 +275,10 @@ def run(
         clock: Seconds, monotonic; replaced in tests.
         seed: Fixes the sample, for a rerun of the same draw.
         workers: Checks run at once; BigQuery handles them in parallel.
+        published_sheets: Every sheet the workbook publishes, from Tableau; None
+            when Tableau could not be read. A sheet the file does not list, as
+            an entry or a skip, blocks validation: the promise covers every
+            published sheet.
     """
     start = clock()
     r = RunResult(d.key, target, datetime.now(UTC).isoformat(timespec="seconds"))
@@ -296,6 +301,14 @@ def run(
             r.not_checked.append(("formulas", "Tableau error: workbook date not read"))
     except Exception as exc:  # noqa: BLE001
         r.not_checked.append(("formulas", str(exc)))
+
+    if published_sheets is None:
+        r.not_checked.append(("sheets", "Tableau error: published sheets not read"))
+    else:
+        listed = {s.name for s in d.sheets} | {s.worksheet for s in d.sheets}
+        for name in published_sheets:
+            if name not in listed:
+                r.not_checked.append((name, "not in the dashboard file"))
 
     r.skipped = [(s.name, s.skip) for s in d.sheets if s.skip]
     r.no_formulas = [s.name for s in _live(d) if not s.formulas]

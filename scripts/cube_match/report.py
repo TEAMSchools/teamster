@@ -22,6 +22,8 @@ def category(why: str) -> str:
     terminal report.
     """
     text = why.lower()
+    if text == "not in the dashboard file":
+        return text
     if "rollup" in text:
         return "Cube used a rollup"
     if "cube" in text:
