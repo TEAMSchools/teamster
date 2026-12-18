@@ -2546,6 +2546,322 @@ sheets:
     parameters:
       Admin Benchmark Tracker Selector Parameter: School
 
+  - name: Region Overview BM - Demographics
+    measure: count_students
+    cube_query:
+      measures:
+        - student_assessment_scores_view.count_students
+      dimensions:
+        - student_assessment_scores_view.region_name
+        - student_assessment_scores_view.abbreviation
+        - student_assessment_scores_view.proficiency_level
+      filters:
+        - member: student_assessment_scores_view.assessment_type
+          operator: equals
+          values:
+            - dibels
+        - member: student_assessment_scores_view.test_type
+          operator: equals
+          values:
+            - Benchmark
+        - member: student_assessment_scores_view.response_type
+          operator: equals
+          values:
+            - overall
+        - member: student_assessment_scores_view.proficiency_level
+          operator: set
+    sql: |-
+      SELECT region, school, measure_standard_level{dims},
+        COUNT(DISTINCT schedule_student_number) AS value
+      FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
+      WHERE model_type = 'BM' AND measure_standard = 'Composite' AND measure_standard_level IS NOT NULL AND {where}
+      GROUP BY region, school, measure_standard_level{dims}
+    keys:
+      - region
+      - school
+      - measure_standard_level
+    decimals: 0
+    percent: false
+    export_names:
+      region: "Region Overview BM - Hierarchy Column #1"
+      school: "Region Overview BM - Hierarchy Column #2"
+      measure_standard_level: Measure Standard Grouping
+      value: Distinct count of Schedule Student Number
+    export_aliases: {}
+    filters:
+      - caption: Academic Year
+        column: academic_year
+        member: student_assessment_scores_view.academic_year
+        values:
+          - "2026"
+      - caption: Expected Test
+        column: expected_test
+        member: student_assessment_scores_view.administration_period
+        values:
+          - BOY->MOY
+          - MOY->EOY
+          - null
+        exclude: true
+      - caption: Region
+        column: region
+        member: student_assessment_scores_view.region_name
+      - caption: School Name
+        column: school
+        member: student_assessment_scores_view.abbreviation
+      - caption: "Grade Level "
+        column: grade_level
+        member: student_assessment_scores_view.grade_level
+      - caption: Is SIPPS
+        column: is_sipps
+        member: student_assessment_scores_view.is_sipps
+      - caption: Tutoring NJ
+        column: tutoring_nj
+        member: student_assessment_scores_view.is_tutoring
+      - caption: Standard mClass Measure Level
+        column: null
+        member: null
+      - caption: Measure (copy)
+        column: null
+        member: null
+      - caption: Admin Window
+        column: null
+        member: null
+      - caption: Grade Level
+        column: null
+        member: null
+      - caption: SIPPS
+        column: null
+        member: null
+      - caption: "Region Overview BM - Hierarchy Column #3"
+        column: null
+        member: null
+      - caption: Region Overview BM - Hierarchy Demographics Column
+        column: null
+        member: null
+      - caption: Enroll Status
+        column: enroll_status
+        member: null
+      - caption: GT
+        column: gifted_and_talented
+        member: null
+      - caption: Measure Standard
+        column: measure_standard
+        member: null
+      - caption: Model Type
+        column: model_type
+        member: null
+      - caption: MTSS Enrollment
+        column: mtss_enrollment
+        member: null
+      - caption: School Level
+        column: school_level
+        member: null
+    formulas:
+      - number: Distinct count of Schedule Student Number
+        dashboard:
+          Distinct scheduled students at each Benchmark composite level, per
+          region and school, across the year's windows, at the published column
+          choices (Region, then School; demographics column All). The bar shows
+          them as a share; the check compares the count behind it.
+        cube:
+          count_students on DIBELS Benchmark overall rows with a composite
+          level, per region_name, abbreviation, proficiency_level.
+        confirmed_on: draft
+        workbook_published: "2026-12-17T10:13:53+00:00"
+        member_fingerprints:
+          student_assessment_scores_view.count_students: ""
+    rows_sql: |-
+      SELECT region, school, measure_standard_level, schedule_student_number{dims}
+      FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
+      WHERE model_type = 'BM' AND measure_standard = 'Composite' AND measure_standard_level IS NOT NULL AND {where}
+    student_column: schedule_student_number
+    cube_rows_query:
+      dimensions:
+        - student_assessment_scores_view.region_name
+        - student_assessment_scores_view.abbreviation
+        - student_assessment_scores_view.proficiency_level
+        - student_assessment_scores_view.lea_student_identifier
+      filters:
+        - member: student_assessment_scores_view.assessment_type
+          operator: equals
+          values:
+            - dibels
+        - member: student_assessment_scores_view.test_type
+          operator: equals
+          values:
+            - Benchmark
+        - member: student_assessment_scores_view.response_type
+          operator: equals
+          values:
+            - overall
+        - member: student_assessment_scores_view.proficiency_level
+          operator: set
+    student_member: student_assessment_scores_view.lea_student_identifier
+
+  - name: School Overview BM - Performance
+    measure: count_students
+    cube_query:
+      measures:
+        - student_assessment_scores_view.count_students
+      dimensions:
+        - student_assessment_scores_view.grade_level
+        - student_assessment_scores_view.administration_period
+        - student_assessment_scores_view.proficiency_level
+      filters:
+        - member: student_assessment_scores_view.assessment_type
+          operator: equals
+          values:
+            - dibels
+        - member: student_assessment_scores_view.test_type
+          operator: equals
+          values:
+            - Benchmark
+        - member: student_assessment_scores_view.response_type
+          operator: equals
+          values:
+            - overall
+        - member: student_assessment_scores_view.proficiency_level
+          operator: set
+    sql: |-
+      SELECT grade_level, expected_test, measure_standard_level{dims},
+        COUNT(DISTINCT schedule_student_number) AS value
+      FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
+      WHERE model_type = 'BM' AND measure_standard = 'Composite' AND measure_standard_level IS NOT NULL AND {where}
+      GROUP BY grade_level, expected_test, measure_standard_level{dims}
+    keys:
+      - grade_level
+      - expected_test
+      - measure_standard_level
+    decimals: 0
+    percent: false
+    export_names:
+      grade_level: "Grade Level "
+      expected_test: Testing Window
+      measure_standard_level: Measure Standard Grouping
+      value: Distinct count of Schedule Student Number
+    export_aliases:
+      grade_level:
+        K: "0"
+    filters:
+      - caption: Academic Year
+        column: academic_year
+        member: student_assessment_scores_view.academic_year
+        values:
+          - "2026"
+      - caption: School Name
+        column: school
+        member: student_assessment_scores_view.abbreviation
+        values:
+          - BOLD
+      - caption: Expected Test (copy)
+        column: expected_test
+        member: student_assessment_scores_view.administration_period
+        values:
+          - BOY
+          - EOY
+          - MOY
+      - caption: "Grade Level "
+        column: grade_level
+        member: student_assessment_scores_view.grade_level
+      - caption: Section
+        column: section_number
+        member: student_assessment_scores_view.identifier
+      - caption: "504"
+        column: is_504
+        member: student_assessment_scores_view.is_504
+      - caption: NJ Student Tier
+        column: nj_student_tier
+        member: student_assessment_scores_view.bucket
+      - caption: HOS
+        column: hos
+        member: student_assessment_scores_view.staff_head_of_school_full_name
+      - caption: Measure Standard Level
+        column: measure_standard_level
+        member: student_assessment_scores_view.proficiency_level
+      - caption: Measure (copy)
+        column: null
+        member: null
+      - caption: Admin Window
+        column: null
+        member: null
+      - caption: SIPPS
+        column: null
+        member: null
+      - caption: "School Overview - Benchmark Column #1"
+        column: null
+        member: null
+      - caption: "School Overview - Benchmark Column #2"
+        column: null
+        member: null
+      - caption: "School Overview - Benchmark Column #3"
+        column: null
+        member: null
+      - caption: "School Overview - Benchmark Column #4"
+        column: null
+        member: null
+      - caption: Enroll Status
+        column: enroll_status
+        member: null
+      - caption: GT
+        column: gifted_and_talented
+        member: null
+      - caption: Has IEP
+        column: iep_status
+        member: null
+      - caption: LEP
+        column: lep_status
+        member: null
+      - caption: Measure Standard
+        column: measure_standard
+        member: null
+      - caption: Model Type
+        column: model_type
+        member: null
+      - caption: MTSS Enrollment
+        column: mtss_enrollment
+        member: null
+    formulas:
+      - number: Distinct count of Schedule Student Number
+        dashboard:
+          Distinct scheduled students at each Benchmark composite level, per
+          grade and window, one school, at the published column choices (Grade
+          Level, Measure, Admin). The bar shows them as a share; the check
+          compares the count behind it.
+        cube:
+          count_students on DIBELS Benchmark overall rows with a composite
+          level, per grade_level, administration_period, proficiency_level.
+        confirmed_on: draft
+        workbook_published: "2026-12-17T10:13:53+00:00"
+        member_fingerprints:
+          student_assessment_scores_view.count_students: ""
+    rows_sql: |-
+      SELECT grade_level, expected_test, measure_standard_level, schedule_student_number{dims}
+      FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
+      WHERE model_type = 'BM' AND measure_standard = 'Composite' AND measure_standard_level IS NOT NULL AND {where}
+    student_column: schedule_student_number
+    cube_rows_query:
+      dimensions:
+        - student_assessment_scores_view.grade_level
+        - student_assessment_scores_view.administration_period
+        - student_assessment_scores_view.proficiency_level
+        - student_assessment_scores_view.lea_student_identifier
+      filters:
+        - member: student_assessment_scores_view.assessment_type
+          operator: equals
+          values:
+            - dibels
+        - member: student_assessment_scores_view.test_type
+          operator: equals
+          values:
+            - Benchmark
+        - member: student_assessment_scores_view.response_type
+          operator: equals
+          values:
+            - overall
+        - member: student_assessment_scores_view.proficiency_level
+          operator: set
+    student_member: student_assessment_scores_view.lea_student_identifier
+
   - name: "Region Overview BM - Title"
     skip: Title, video and text sheets show no number
   - name: "Region Overview PM - Title"
