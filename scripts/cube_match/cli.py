@@ -18,7 +18,6 @@ import functools
 import json
 import os
 import sys
-import urllib.parse
 from datetime import datetime
 from pathlib import Path
 
@@ -98,10 +97,10 @@ def _load(path: str) -> dashfile.Dashboard | None:
 
 def _members(args) -> int:
     """Write Cube's members, with the host they came from, for asana_sync's --members."""
-    members = make_cube(args).members()
-    url = getattr(args, "cube_url", None) or os.environ.get("CUBE_REST_URL", "")
+    cube = make_cube(args)
+    members = cube.members()
     out = {
-        "cube_host": urllib.parse.urlparse(url).hostname,
+        "cube_host": cube.host,
         "members": [
             {
                 "name": n,

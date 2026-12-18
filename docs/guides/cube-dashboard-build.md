@@ -11,7 +11,7 @@ guide covers the validator in depth.
 [2 checks](#2-checks-build-check-and-validation) · [Kickoff](#kickoff) ·
 [Plan](#plan) · [Build](#build) · [Midway check](#midway-check) ·
 [Validate](#validate) ·
-[Verdicts and the Asana sync](#verdicts-and-the-asana-sync) ·
+[Results and the Asana sync](#results-and-the-asana-sync) ·
 [What you will see in GitHub](#what-you-will-see-in-github) ·
 [What you will see in Asana](#what-you-will-see-in-asana) ·
 [Commands you run yourself](#commands-you-run-yourself)
@@ -38,8 +38,8 @@ guide covers the validator in depth.
   holds the synced task of each PR. The owner's questions are approval subtasks
   under a decisions task.
 - Git: the validation files in `src/cube/validation/`, 1 per Cube view the
-  dashboard reads, and their committed verdicts in
-  `src/cube/validation/verdicts/`.
+  dashboard reads, and the result file cube-match commits for the dashboard in
+  `src/cube/match/results/`.
 - The semantic layer status page counts the rows "ready" in Cube (ticked done)
   and shades the ready metrics tagged `validated` as "Ready and validated".
 
@@ -49,17 +49,17 @@ under 10 reads `<10`.
 
 ## The process at a glance
 
-| Step                           | What Claude does                                                                                                                             | What you decide or approve                                               | What it creates or changes                                                                                      |
-| ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------- |
-| 1. Kickoff                     | Finds the dashboard's Asana task and any open build or validate issue, and drafts the missing ones                                           | The issue drafts                                                         | The build and validate issues, and their Asana tasks under the dashboard task                                   |
-| 2. Inventory and duplicates    | Lists every field the workbook uses, has a fresh reviewer check the list, matches each field to Cube, and searches Cube for look-alikes      | Each disagreement in the inventory, and each duplicate verdict           | Working files in `~/.cache/cube-validation/<slug>/`, never in git                                               |
-| 3. Sheet map                   | Maps each published sheet to the Cube view it reads, its validation file and its state                                                       | Each sheet marked `needs a decision`                                     | A table for the build issue                                                                                     |
-| 4. Plan                        | Sorts the missing pieces into tiers, adopts open issues and PRs, and splits the rest into planned PRs                                        | The whole plan: tiers, planned PRs with owners and due dates, Asana rows | The build issue body, approval subtasks for open questions, and rows under the build task                       |
-| 5. Build                       | Opens 1 PR per planned PR, dbt before Cube, checks each piece against a local Cube, and checks it again in production after it merges        | Each PR before it opens                                                  | PRs that ref the build issue, and comparisons and verdicts on the dashboard's validation branch                 |
-| 6. Sweep                       | Lists every issue and PR tied to the build and validate issues, and proposes a parent and blocked-by links for each Asana task               | The placements and blocked-by links                                      | Asana parents and blocked-by links                                                                              |
-| 7. Validate                    | Runs `validate` against production once, after the last build PR merges, explains each difference with you, and drafts the owner's questions | Each explanation, each batch of decisions, and the owner review comment  | Explanations and decisions in the validation file, an owner review comment, and 1 approval subtask per question |
-| 8. Verdicts and the Asana sync | Commits the verdicts with the decisions, and refreshes the member list from production Cube                                                  | You merge the validation work, then preview and apply the sync           | Rows ticked done and tagged `validated` in Asana                                                                |
-| 9. Close-out and finish        | Proposes completing finished tasks, updates the sheet map, reports the dashboard ready to validate, and records the result                   | Each completion, and the final result on the dashboard task              | Completed Asana tasks, an updated build issue, and a closed validate issue                                      |
+| Step                          | What Claude does                                                                                                                             | What you decide or approve                                               | What it creates or changes                                                                                      |
+| ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------- |
+| 1. Kickoff                    | Finds the dashboard's Asana task and any open build or validate issue, and drafts the missing ones                                           | The issue drafts                                                         | The build and validate issues, and their Asana tasks under the dashboard task                                   |
+| 2. Inventory and duplicates   | Lists every field the workbook uses, has a fresh reviewer check the list, matches each field to Cube, and searches Cube for look-alikes      | Each disagreement in the inventory, and each duplicate verdict           | Working files in `~/.cache/cube-validation/<slug>/`, never in git                                               |
+| 3. Sheet map                  | Maps each published sheet to the Cube view it reads, its validation file and its state                                                       | Each sheet marked `needs a decision`                                     | A table for the build issue                                                                                     |
+| 4. Plan                       | Sorts the missing pieces into tiers, adopts open issues and PRs, and splits the rest into planned PRs                                        | The whole plan: tiers, planned PRs with owners and due dates, Asana rows | The build issue body, approval subtasks for open questions, and rows under the build task                       |
+| 5. Build                      | Opens 1 PR per planned PR, dbt before Cube, checks each piece against a local Cube, and checks it again in production after it merges        | Each PR before it opens                                                  | PRs that ref the build issue, and comparisons and verdicts on the dashboard's validation branch                 |
+| 6. Sweep                      | Lists every issue and PR tied to the build and validate issues, and proposes a parent and blocked-by links for each Asana task               | The placements and blocked-by links                                      | Asana parents and blocked-by links                                                                              |
+| 7. Validate                   | Runs `validate` against production once, after the last build PR merges, explains each difference with you, and drafts the owner's questions | Each explanation, each batch of decisions, and the owner review comment  | Explanations and decisions in the validation file, an owner review comment, and 1 approval subtask per question |
+| 8. Results and the Asana sync | Commits cube-match's result file, and refreshes the member list from production Cube                                                         | You merge the validation work, then preview and apply the sync           | Rows ticked done and tagged `validated` in Asana                                                                |
+| 9. Close-out and finish       | Proposes completing finished tasks, updates the sheet map, reports the dashboard ready to validate, and records the result                   | Each completion, and the final result on the dashboard task              | Completed Asana tasks, an updated build issue, and a closed validate issue                                      |
 
 ## 2 checks: build check and validation
 
@@ -390,38 +390,36 @@ has the details.
 Commands that need Tableau or Cube credentials run through a short test file
 that Claude writes in the main checkout and deletes. You do not run them.
 
-## Verdicts and the Asana sync
+## Results and the Asana sync
 
-A verdict is a pass or a fail for a Cube member. `sort`, `decide`,
-`record-answers` and `reapply` write the verdicts to
-`src/cube/validation/verdicts/<key>.json`. The file holds member names,
-comparison ids and decision calls, never rows.
+The sync tags a row `validated` from cube-match's result files. A production
+`check` writes `src/cube/match/results/<dashboard>.json`: counts only, the
+dashboard's Asana task, the Cube members its sheets check, and whether the
+dashboard is validated. A partial run (`--sheet`) and a branch run write
+nothing. The sync no longer reads the verdict files in
+`src/cube/validation/verdicts/`.
 
-- Only a production run writes the file. A dev build or a local Cube does not
-  change it.
-- A production `compare` marks the file out of date until the next `sort`, and
-  an out-of-date file fails every member. `validate` runs the `sort` after its
-  `compare`.
-- The validation file needs an `asana_dashboard: <gid>` key, the dashboard
-  task's gid. The sync tags rows only from files that have it.
-- How a member passes or fails is in
-  [the validator's steps](cube-validation.md#the-steps).
+- The cube-match dashboard file needs `asana_task: <gid>`, the dashboard task's
+  gid. The sync tags rows only from results that name one.
+- When the result says validated, every member it lists passes; otherwise every
+  member it lists fails.
+- What validated means is in [cube-match](cube-match.md).
 
 The steps run in this order:
 
-1. Claude commits the verdict file on the validation branch: with the decisions
-   after validation, or alone after a piece's production check.
-2. You merge the validation work. The sync reads verdicts from `origin/main`
-   only.
-3. Claude runs `members` against production Cube.
+1. Claude commits the result file with the dashboard file.
+2. You merge it. The sync reads results from `origin/main` only.
+3. Claude runs cube-match's `members` against production Cube.
 4. You run the sync with `--members` as a preview. Claude shows you its report.
 5. You run it again with `--apply`.
 
 The sync ticks a row done when every member the row names is on a view in
-production Cube. It tags the row `validated` when the verdicts show Cube matches
-the dashboard. A row shared by several dashboards stays untagged while any of
-their comparisons on it fail. Claude never ticks a row through Asana itself:
-that rule lives only in `scripts/asana_sync.py`.
+production Cube. It tags the row `validated` when a dashboard the row serves is
+validated and no dashboard the row serves has a result that is not. Until the
+first result file names a dashboard, the sync leaves every `validated` tag as it
+is; after that, a row no validated result covers loses the tag, including tags
+the old validator set. Claude never ticks a row through Asana itself: that rule
+lives only in `scripts/asana_sync.py`.
 
 ## Close-out and finish
 
@@ -547,12 +545,13 @@ uv run --with requests python scripts/asana_sync.py --only <dashboard gid>
 uv run --with requests python scripts/asana_sync.py --only <dashboard gid> --apply
 ```
 
-At close-out and after verdicts merge, Claude first runs `members` against
-production Cube. Then preview and apply with the member list it wrote:
+At close-out and after a result file merges, Claude first runs cube-match's
+`members` against production Cube. Then preview and apply with the member list
+it wrote:
 
 ```bash
-uv run --with requests python scripts/asana_sync.py --only <dashboard gid> --members ~/.cache/cube-validation/members.json
-uv run --with requests python scripts/asana_sync.py --only <dashboard gid> --members ~/.cache/cube-validation/members.json --apply
+uv run --with requests python scripts/asana_sync.py --only <dashboard gid> --members <members.json>
+uv run --with requests python scripts/asana_sync.py --only <dashboard gid> --members <members.json> --apply
 ```
 
 The `--members` run stops before any change when the member list came from a

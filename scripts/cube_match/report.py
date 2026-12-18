@@ -191,6 +191,7 @@ def result_json(r: RunResult) -> dict:
     return {
         "dashboard": r.dashboard,
         "asana_dashboard": r.asana_task,
+        "cube_host": r.cube_host,
         "members": r.members,
         "target": r.target,
         "checked_at": r.started,

@@ -42,6 +42,7 @@ class RunResult:
     target: str
     started: str
     asana_task: str = ""
+    cube_host: str = ""
     members: list[str] = field(default_factory=list)
     seconds: float = 0.0
     bytes_billed: int = 0
@@ -345,6 +346,7 @@ def run(
         r.not_checked += freshness.filter_drift(d, published_filters)
 
     r.asana_task = d.asana_task
+    r.cube_host = getattr(cube, "host", "")
     r.members = sorted(
         {
             m
@@ -352,6 +354,12 @@ def run(
             for m in [
                 *s.cube_query.get("measures", []),
                 *s.cube_query.get("dimensions", []),
+                *[t["dimension"] for t in s.cube_query.get("timeDimensions", [])],
+                *[
+                    f["member"]
+                    for f in s.cube_query.get("filters", [])
+                    if "member" in f
+                ],
                 *[f.member for f in s.filters if f.member],
             ]
         }

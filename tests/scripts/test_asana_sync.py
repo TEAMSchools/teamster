@@ -875,6 +875,7 @@ def test_open_rows_under_a_work_issue_list_the_members_they_miss(
 # ---------------------------------------------------------------- 5. validated
 D2 = "1213823922716099"
 RESULTS = "src/cube/match/results"
+PRODUCTION_HOST = "safe-hollsopple.gcp-us-central1.cubecloudapp.dev"
 
 
 def _result(key, dashboard, members, *, validated=True, target="production"):
@@ -887,6 +888,7 @@ def _result(key, dashboard, members, *, validated=True, target="production"):
         "asana_dashboard": dashboard,
         "members": sorted(members),
         "target": target,
+        "cube_host": PRODUCTION_HOST,
         "checked_at": "2026-12-08T12:00:00Z",
         "validated": validated,
     }
@@ -949,6 +951,8 @@ def test_read_results_lists_a_file_naming_no_dashboard_as_unlinked(mod, dashboar
         {"members": [1]},
         {"members": ["pct_tier"]},
         {"asana_dashboard": 1213823922716082},
+        {"cube_host": "dev.cube.example"},
+        {"cube_host": None},
     ],
 )
 def test_read_results_marks_an_unreadable_file(mod, change):

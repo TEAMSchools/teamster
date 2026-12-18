@@ -213,3 +213,7 @@ def test_members_mark_which_sit_on_a_view():
     members = _client(fetch).members()
     assert members["v.m"]["view"] is True
     assert members["c.m"]["view"] is False
+
+
+def test_client_names_the_host_it_queries():
+    assert _client(FakeFetch([])).host == "cube.example"

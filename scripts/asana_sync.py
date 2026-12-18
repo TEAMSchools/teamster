@@ -384,8 +384,8 @@ def read_results(files):
     `files` is `(path, text)` of each cube-match result file. Each `<view>.<member>` it lists is filed under its
     part (`member`) and view with the verdict `pass` when the file's `validated` is true, else `fail`; across
     files on one dashboard a `fail` wins. `validated` already requires every published sheet checked, so there is
-    no separate coverage test. A file whose `target` is not `production`, or that lacks `members` or `validated`,
-    is unreadable.
+    no separate coverage test. A file whose `target` is not `production`, whose `cube_host` is not
+    PRODUCTION_CUBE_HOST, or that lacks `members` or `validated`, is unreadable.
     """
     by_dash, unlinked, malformed, named = {}, [], [], []
     for path, text in files:
@@ -393,6 +393,10 @@ def read_results(files):
             data = json.loads(text)
             if data["target"] != "production":
                 raise ValueError(f"target must be production, not {data['target']!r}")
+            if data.get("cube_host") != PRODUCTION_CUBE_HOST:
+                raise ValueError(
+                    f"cube_host must be production's, not {data.get('cube_host')!r}"
+                )
             ok = data["validated"]
             if not isinstance(ok, bool):
                 raise ValueError(f"validated must be true or false, not {ok!r}")

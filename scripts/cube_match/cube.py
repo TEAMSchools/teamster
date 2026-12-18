@@ -198,6 +198,11 @@ class Cube:
         self._fetch = fetch
         self._sleep = sleep
 
+    @property
+    def host(self) -> str:
+        """The host this client queries, as the result and members files record it."""
+        return urllib.parse.urlparse(self._base).hostname or ""
+
     def _call(self, method: str, path: str, body: dict | None = None) -> Any:
         deadline = time.monotonic() + TIMEOUT_SECONDS
         while True:

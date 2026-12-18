@@ -246,6 +246,8 @@ def test_check_hands_sheet_fingerprints_to_the_run(monkeypatch, tmp_path):
 
 def test_members_file_records_the_cube_host_and_view_members(monkeypatch, tmp_path):
     class FakeMembersCube:
+        host = "example.cubecloudapp.dev"
+
         def members(self):
             return {
                 "v.m": {
@@ -257,9 +259,7 @@ def test_members_file_records_the_cube_host_and_view_members(monkeypatch, tmp_pa
             }
 
     monkeypatch.setattr(cli, "make_cube", lambda args: FakeMembersCube())
-    monkeypatch.setenv(
-        "CUBE_REST_URL", "https://example.cubecloudapp.dev/cubejs-api/v1"
-    )
+    monkeypatch.setenv("CUBE_REST_URL", "https://elsewhere.example/cubejs-api/v1")
     out = tmp_path / "members.json"
     assert cli.main(["members", "--out", str(out)]) == 0
     data = json.loads(out.read_text())

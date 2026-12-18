@@ -57,6 +57,8 @@ def _dashboard(sheets=None, rules=None):
 
 
 class FakeCube:
+    host = "fake.cube"
+
     def __init__(self, fail=False, member_text="X", capped=False):
         self.fail = fail
         self.member_text = member_text
@@ -943,3 +945,30 @@ def test_result_file_names_the_asana_dashboard_and_the_members_checked():
     expected = {*sheet.cube_query["measures"], *sheet.cube_query["dimensions"]}
     expected |= {f.member for f in sheet.filters if f.member}
     assert out["members"] == sorted(expected)
+
+
+def test_result_file_records_the_cube_host_it_checked():
+    r = run.run(
+        _dashboard(), FakeCube(), FakeWarehouse(), PUBLISHED, "production", seed=1
+    )
+    assert report.result_json(r)["cube_host"] == "fake.cube"
+
+
+def test_result_members_include_time_dimensions_and_query_filters():
+    sheet = _sheet()
+    sheet.cube_query = {
+        **sheet.cube_query,
+        "timeDimensions": [{"dimension": f"{V}.assessment_date"}],
+        "filters": [
+            {"member": f"{V}.assessment_type", "operator": "equals", "values": ["x"]}
+        ],
+    }
+    r = run.run(
+        _dashboard(sheets=[sheet]),
+        FakeCube(),
+        FakeWarehouse(),
+        PUBLISHED,
+        "production",
+        seed=1,
+    )
+    assert {f"{V}.assessment_date", f"{V}.assessment_type"} <= set(r.members)
