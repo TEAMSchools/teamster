@@ -201,3 +201,21 @@ def test_true_false_values_are_written_the_way_bigquery_casts_them():
 def test_tableau_total_rows_are_skipped():
     rows = [{"Region": "Camden", "Rate": "50%"}, {"Region": "All", "Rate": "48%"}]
     assert setup_sheets._from_export(_sheet(), rows) == {("Camden",): 50.0}
+
+
+def test_an_empty_default_export_is_not_a_match():
+    class EmptyTableau(FakeTableau):
+        def export(self, copy, sheet, filters):
+            return []
+
+    class EmptyWarehouse(FakeWarehouse):
+        def run(self, sql):
+            if "SELECT DISTINCT" in sql:
+                return super().run(sql)
+            return QueryResult([], 0, 0.0)
+
+    out = setup_sheets.setup(
+        _dashboard([_sheet()]), EmptyTableau(), EmptyWarehouse(), seed=1
+    )
+    assert out[0].matched is False
+    assert "default: the export is empty, so nothing was compared" in out[0].mismatches

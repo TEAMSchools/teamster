@@ -132,6 +132,11 @@ def setup(
                 )
                 computed = _from_sql(sheet, wh.run(fill(sheet, where)).rows)
                 result.exports += 1
+                if not filters and not exported:
+                    # Nothing to compare: an empty sheet would "reproduce" anything.
+                    result.mismatches.append(
+                        "default: the export is empty, so nothing was compared"
+                    )
                 differing = sum(
                     1
                     for k in set(exported) | set(computed)
