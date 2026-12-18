@@ -1610,14 +1610,14 @@ sheets:
             WHEN d = 1 THEN '1 Level Growth' WHEN d = 0 THEN 'No Change' ELSE '1+ Negative Growth' END AS growth
         FROM s
       )
-      SELECT region, school, schedule_student_number{dims}, growth AS value_1 FROM c
+      SELECT region, school, growth, schedule_student_number{dims} FROM c
     student_column: schedule_student_number
     cube_rows_query:
       dimensions:
         - student_assessment_scores_view.region_name
         - student_assessment_scores_view.abbreviation
-        - student_assessment_scores_view.lea_student_identifier
         - student_assessment_scores_view.proficiency_level_growth_since_first_period
+        - student_assessment_scores_view.lea_student_identifier
       filters:
         - member: student_assessment_scores_view.assessment_type
           operator: equals
@@ -2229,14 +2229,14 @@ sheets:
             WHEN d = 1 THEN '1 Level Growth' WHEN d = 0 THEN 'No Change' ELSE '1+ Negative Growth' END AS growth
         FROM s
       )
-      SELECT grade_level, section_number, schedule_student_number{dims}, growth AS value_1 FROM c
+      SELECT grade_level, section_number, growth, schedule_student_number{dims} FROM c
     student_column: schedule_student_number
     cube_rows_query:
       dimensions:
         - student_assessment_scores_view.grade_level
         - student_assessment_scores_view.identifier
-        - student_assessment_scores_view.lea_student_identifier
         - student_assessment_scores_view.proficiency_level_growth_since_first_period
+        - student_assessment_scores_view.lea_student_identifier
       filters:
         - member: student_assessment_scores_view.assessment_type
           operator: equals
