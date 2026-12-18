@@ -1,0 +1,106 @@
+models:
+  - name: rpt_tableau__recruitment_interview_events
+    description: >-
+      Recruiting meetings from recruiter calendars, 1 row per meeting, for the
+      Recruitment Dashboard's meeting detail and "Needs a school" views. Times
+      are Eastern wall-clock times.
+    columns:
+      - name: event_id
+        data_type: string
+        description:
+          Meeting id from the recruitment skill, built from the organizer's
+          email and the meeting's start time.
+        config:
+          meta:
+            contains_pii: true
+        data_tests:
+          - unique:
+              config:
+                severity: error
+      - name: source
+        data_type: string
+        description: Calendar system the meeting came from (outlook, calendly).
+      - name: event_type
+        data_type: string
+        description:
+          Demo, Interview, Performance Task, Final Interview, or Phone
+          Interview.
+      - name: start_time
+        data_type: datetime
+        description: Meeting start, Eastern time.
+      - name: end_time
+        data_type: datetime
+        description: Meeting end, Eastern time.
+      - name: week_start
+        data_type: date
+        description: Monday on or before the meeting's start date.
+      - name: school
+        data_type: string
+        description: School short name; null when the skill could not match one.
+      - name: region
+        data_type: string
+        description: Region of the matched school.
+      - name: school_match
+        data_type: string
+        description: How the skill matched the school (title, none).
+      - name: candidate_name
+        data_type: string
+        description: Applicant name.
+        config:
+          meta:
+            contains_pii: true
+      - name: role
+        data_type: string
+        description: Role or subject the applicant is interviewing for.
+      - name: organizer
+        data_type: string
+        description: Name of the staff member who owns the meeting.
+        config:
+          meta:
+            contains_pii: true
+      - name: subject
+        data_type: string
+        description: Calendar meeting title, which names the applicant.
+        config:
+          meta:
+            contains_pii: true
+      - name: is_canceled
+        data_type: boolean
+        description: Whether the meeting was canceled.
+      - name: canceled_at
+        data_type: datetime
+        description: When the meeting was canceled, Eastern time.
+      - name: created_at
+        data_type: datetime
+        description: When the meeting was created, Eastern time.
+      - name: last_modified_at
+        data_type: datetime
+        description: When the meeting was last changed, Eastern time.
+      - name: logged_at
+        data_type: datetime
+        description: When the recruitment skill wrote this row, Eastern time.
+      - name: candidate_key
+        data_type: string
+        description:
+          Applicant name and school, used by the skill to find duplicates.
+        config:
+          meta:
+            contains_pii: true
+      - name: counts_as_demo
+        data_type: boolean
+        description:
+          Whether the meeting counts as a completed demo. The skill already
+          excludes cancellations, phone interviews, duplicates, and future
+          meetings, so consumers apply no other filter.
+      - name: logged_by
+        data_type: string
+        description: Email of the staff member whose skill run wrote the row.
+        config:
+          meta:
+            contains_pii: true
+      - name: is_missing_school
+        data_type: boolean
+        description:
+          True when the meeting has no school and is not a phone interview.
+          These rows feed the "Needs a school" table, so recruiters can fix the
+          meeting title or the school_aliases tab.
