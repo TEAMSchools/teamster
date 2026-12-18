@@ -75,11 +75,6 @@ models:
       # verified against a partitioned table, bare and CAST-wrapped predicates
       # both read 34,224 bytes against 38,659,756 unfiltered -- which is why
       # attendance_date's CAST(date_key AS TIMESTAMP) is still prunable.
-      #
-      # The 63 MiB that survives is almost entirely dim_dates: reading its
-      # date_key, date_timestamp and academic_year costs 67 MiB on its own,
-      # because the spine runs to 9999 (#5094). Bounding it there takes this
-      # query the rest of the way down; nothing else here will.
       partition_by:
         field: date_key
         data_type: date

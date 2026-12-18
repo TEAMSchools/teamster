@@ -1,13 +1,12 @@
 with
     date_spine as (
-        -- generate_date_array cannot produce the full 2000-9999 range in a single
-        -- array call (BigQuery element limit). Cross-join year × day-of-year instead.
-        select date_add(date(yr, 1, 1), interval off day) as date_value,
-        from unnest(generate_array(2000, 9999)) as yr
-        cross join unnest(generate_array(0, 365)) as off
-        where
-            off
-            < if(mod(yr, 400) = 0 or (mod(yr, 4) = 0 and mod(yr, 100) != 0), 366, 365)
+        select date_value,
+        from unnest(generate_date_array('2000-01-01', '2100-12-31')) as date_value
+
+        union all
+
+        -- open-ended end date that effective-dated facts carry
+        select cast('9999-12-31' as date) as date_value,
     )
 
 select
