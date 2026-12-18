@@ -1137,13 +1137,15 @@ sheets:
       measures: [student_assessment_expectations_view.pct_tested]
       dimensions:
         - student_assessment_expectations_view.region_name
-      filters:
-        - member: student_assessment_expectations_view.enrollment_status
-          operator: equals
-          values: [Currently Enrolled]
-        - member: student_assessment_expectations_view.administration_period
-          operator: equals
-          values: [BOY]
+      export_aliases:
+      region: { CAM: Camden, NEW: Newark, MIA: Miami, PAT: Paterson }
+    filters:
+      - member: student_assessment_expectations_view.enrollment_status
+        operator: equals
+        values: [Currently Enrolled]
+      - member: student_assessment_expectations_view.administration_period
+        operator: equals
+        values: [BOY]
     sql: |-
       SELECT region{dims},
         SUM(n_done) / NULLIF(SUM(n_all), 0) AS value
@@ -1236,13 +1238,15 @@ sheets:
       dimensions:
         - student_assessment_expectations_view.abbreviation
         - student_assessment_expectations_view.grade_level
-      filters:
-        - member: student_assessment_expectations_view.enrollment_status
-          operator: equals
-          values: [Currently Enrolled]
-        - member: student_assessment_expectations_view.administration_period
-          operator: equals
-          values: [BOY]
+      export_aliases:
+      grade_level: { K: "0" }
+    filters:
+      - member: student_assessment_expectations_view.enrollment_status
+        operator: equals
+        values: [Currently Enrolled]
+      - member: student_assessment_expectations_view.administration_period
+        operator: equals
+        values: [BOY]
     sql: |-
       SELECT school, grade_level{dims},
         SUM(n_done) / NULLIF(SUM(n_all), 0) AS value
@@ -1331,13 +1335,15 @@ sheets:
       measures: [student_assessment_expectations_view.pct_pm_tested]
       dimensions:
         - student_assessment_expectations_view.region_name
-      filters:
-        - member: student_assessment_expectations_view.enrollment_status
-          operator: equals
-          values: [Currently Enrolled]
-        - member: student_assessment_expectations_view.is_current_administration
-          operator: equals
-          values: ["true"]
+      export_aliases:
+      region: { CAM: Camden, NEW: Newark, MIA: Miami, PAT: Paterson }
+    filters:
+      - member: student_assessment_expectations_view.enrollment_status
+        operator: equals
+        values: [Currently Enrolled]
+      - member: student_assessment_expectations_view.is_current_administration
+        operator: equals
+        values: ["true"]
     sql: |-
       SELECT region{dims},
         SUM(n_done) / NULLIF(SUM(n_all), 0) AS value
@@ -1429,13 +1435,15 @@ sheets:
       dimensions:
         - student_assessment_expectations_view.abbreviation
         - student_assessment_expectations_view.grade_level
-      filters:
-        - member: student_assessment_expectations_view.enrollment_status
-          operator: equals
-          values: [Currently Enrolled]
-        - member: student_assessment_expectations_view.is_current_administration
-          operator: equals
-          values: ["true"]
+      export_aliases:
+      grade_level: { K: "0" }
+    filters:
+      - member: student_assessment_expectations_view.enrollment_status
+        operator: equals
+        values: [Currently Enrolled]
+      - member: student_assessment_expectations_view.is_current_administration
+        operator: equals
+        values: ["true"]
     sql: |-
       SELECT school, grade_level{dims},
         SUM(n_done) / NULLIF(SUM(n_all), 0) AS value
