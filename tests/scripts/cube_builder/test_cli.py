@@ -154,3 +154,21 @@ def test_inventory_workbook_refuses_a_file_that_is_not_text(tmp_path, capsys):
 
     assert cli.main(["inventory-workbook", str(path)]) == 2
     assert ".twbx must be unzipped" in capsys.readouterr().err
+
+
+def test_members_names_a_bad_cube_url_in_one_line(monkeypatch, tmp_path, capsys):
+    monkeypatch.setenv("CUBE_API_SECRET", "not-a-secret")
+    monkeypatch.setenv("CUBE_MATCH_EMAIL", "analyst@example.org")
+
+    code = cli.main(
+        [
+            "members",
+            "--out",
+            str(tmp_path / "m.json"),
+            "--cube-url",
+            "localhost:4000/cubejs-api/v1",
+        ]
+    )
+
+    assert code == 2
+    assert capsys.readouterr().err.strip()

@@ -504,7 +504,8 @@ validation; take it to the analyst first.
 
 1. Run cube-match's `members` (the `cube-match` skill's runner) against
    production Cube: it writes the member list, with the Cube host it came from,
-   to the file `--out` names.
+   to the file `--out` names. Use cube-match's command here, not the builder's
+   `members`, whose file is for the inventory.
 2. Ask the analyst to preview
    `uv run --with requests python scripts/asana_sync.py --only <dashboard gid> --members <that file>`,
    show them its report, then run it again with `--apply`. It ticks a row done

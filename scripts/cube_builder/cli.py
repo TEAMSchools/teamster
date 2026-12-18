@@ -50,9 +50,9 @@ def _members(args: argparse.Namespace) -> int:
     """Write every Cube member to `--out` and print measures that share SQL."""
     out = Path(args.out).expanduser()
     out.parent.mkdir(parents=True, exist_ok=True)
-    cube = make_cube(args)
     skipped: list[dict] = []
     try:
+        cube = make_cube(args)
         found = members_mod.members(cube, skipped)
     except CubeError as exc:
         raise _Refusal(str(exc)) from exc
