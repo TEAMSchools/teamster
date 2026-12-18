@@ -16,6 +16,16 @@ models:
       marked to leave out of goals gives none, and so does a goal for a grade,
       round and measure the DIBELS expected assessments sheet does not test,
       since only the internal method sets PM goals.
+    config:
+      materialized: table
+      meta:
+        dagster:
+          # A table so the expectation bridges can stay views over it. Same
+          # tick as int_assessments__expected_tests_union's other table
+          # parents (int_assessments__score_anchors) so ~any_deps_in_progress
+          # orders it first in one pass. Refs #6829
+          automation_condition:
+            cron_schedule: 30 0,10,13,15,17 * * *
     data_tests:
       - dbt_utils.unique_combination_of_columns:
           arguments:
