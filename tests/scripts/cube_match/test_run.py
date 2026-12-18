@@ -758,3 +758,36 @@ def test_report_breaks_cost_down_by_step():
     )
     assert set(r.cost_by) >= {"default cells", "filters", "combinations"}
     assert "Cost by step" in report.render(r)
+
+
+def _clean_run():
+    return run.run(
+        _dashboard(),
+        FakeCube(),
+        FakeWarehouse(),
+        PUBLISHED,
+        "production",
+        seed=1,
+        published_sheets=["BAN 1"],
+    )
+
+
+def test_a_no_cube_rows_sheet_a_rule_fully_explains_still_validates():
+    r = _clean_run()
+    r.default["BAN 1"].update(match=0, dashboard_only=2, no_cube_rows=1)
+    r.unexplained["BAN 1"] = 0
+    assert report.validated(r) is True
+
+
+def test_a_no_cube_rows_sheet_nothing_explains_does_not_validate():
+    r = _clean_run()
+    r.default["BAN 1"].update(match=0, dashboard_only=2, no_cube_rows=1)
+    r.unexplained["BAN 1"] = 2
+    assert report.validated(r) is False
+
+
+def test_an_empty_sheet_on_both_sides_does_not_validate():
+    r = _clean_run()
+    r.default["BAN 1"].update(match=0, no_cube_rows=1, no_dashboard_rows=1)
+    r.unexplained["BAN 1"] = 0
+    assert report.validated(r) is False

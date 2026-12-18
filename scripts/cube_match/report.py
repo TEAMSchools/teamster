@@ -35,11 +35,25 @@ def category(why: str) -> str:
     return "error"
 
 
+def _rows_ok(name: str, s: dict, r: RunResult) -> bool:
+    """An empty side passes only when a rule explains every one of its cells.
+
+    Cube can rightly have no rows (no student has the measure yet) while the
+    dashboard shows a group Cube lacks; a recorded rule covers that. A sheet
+    empty on both sides compared nothing, so it never passes.
+    """
+    if not s["no_dashboard_rows"] and not s["no_cube_rows"]:
+        return True
+    if s["no_dashboard_rows"] and s["no_cube_rows"]:
+        return False
+    return r.unexplained.get(name, 1) == 0
+
+
 def validated(r: RunResult) -> bool:
     """Whether the run supports "validated": nothing unexplained, nothing stale."""
     served_ok = all(s.differing == 0 or s.lag_explains for s in r.served)
     rows_ok = bool(r.default) and all(
-        not s["no_dashboard_rows"] and not s["no_cube_rows"] for s in r.default.values()
+        _rows_ok(name, s, r) for name, s in r.default.items()
     )
     return (
         r.steps_reached == 7
