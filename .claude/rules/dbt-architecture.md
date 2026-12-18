@@ -230,6 +230,22 @@ an extract holds, move that logic into the domain `int_` both read.
   reads that `int_`.
 - Enforced by: `dbt-layer-check`, with a baseline.
 
+#### A13. Single-source logic sits upstream of the domain `int_`
+
+A filter, decode, or reshape that reads 1 source system's columns only goes in
+that source's `stg_` or source `int_`. A domain `int_` joins sources, resolves
+identity, and conforms values to a shared set; mapping 1 source's values to that
+set (i-Ready's `Reading` to discipline `ELA`) is conforming and may stay there.
+
+- Why: logic about 1 source belongs where every reader of that source gets it;
+  inside a domain `int_` it is hidden from the next model that reads the source.
+- Good: an `iready` source `int_` filters the summary to
+  `date_range = 'Weekly'`, and the domain `int_` joins its output to
+  enrollments.
+- Bad: the domain `int_` reads `stg_iready__personalized_instruction_summary`
+  and applies the `Weekly` filter in its join.
+- Enforced by: review.
+
 <!-- --8<-- [end:architecture] -->
 
 ## Claude-only notes
@@ -272,7 +288,20 @@ Unless the user says they are the data model owner:
   "Owner decisions" the same way.
 - Before treating a choice as open, read the latest comments on its issue. A
   decision recorded there settles it, even while the issue stays open.
+- A new mart is the exception to the first bullet: write no mart code, stacked
+  PR included, until the owner answers. Post its grain, name, keys, and FK edges
+  as a comment on its issue, tagging `@TEAMSchools/data-model`. The PR then
+  lists only what changed since that answer.
+
+In every session, owner or not: a filter that decides which rows a mart holds (a
+grade band, a date cutoff, dropping rows outside a calendar) is a business rule.
+List each one in the PR for the domain owner to confirm; a code comment (S20)
+names it but does not approve it. A fixed year where a source's data starts or a
+system cutover happens is not one of these: its S20 comment is enough.
 
 The label decides who approves a choice, not whether it is checked. Author and
 reviewer still test each owner-scoped choice against the A, S, and R rules and
-_Grain_ in `.claude/rules/dbt-marts.md`, and report a violation as a finding.
+_Grain_ in `.claude/rules/dbt-marts.md`, and report a violation as a finding. An
+owner decision cannot waive a rule. A choice that breaks one blocks the merge
+until the choice changes or a separate PR changes the rule. Its size (a handful
+of rows) and models that already break the same rule do not make it acceptable.

@@ -85,7 +85,7 @@ jobs:
             .claude/rules/dbt-sql.md with the Read tool, plus src/dbt/CLAUDE.md
             and the nearest per-project CLAUDE.md; for a mart change, also read
             .claude/rules/dbt-marts.md. Check the changed models against every
-            rule (A1-A12, S1-S18, and R1-R4, R6-R10 for marts) and the review
+            rule (A1-A13, S1-S20, and R1-R4, R6-R10 for marts) and the review
             rubric in dbt-sql.md. Cite the rule ID (for example "S10") in every
             SQL or dbt finding. Do not report a violation of a rule enforced
             only by sqlfluff, sql-banned-syntax, or dbt-layer-check; the Trunk
@@ -109,12 +109,23 @@ jobs:
             against the A, S, and R rules and "Grain" in dbt-marts.md like any
             other change, and report a violation as a finding.
 
+            Order and blocking: a violation of a written rule (an A, S, or R ID,
+            "Grain" in dbt-marts.md, or a section of a rule file) is a required
+            change, whatever the code-reviewer.md scale would call it, and the
+            verdict is "Ready to merge: No" while one stands. Listing it as an
+            owner decision, its size (a handful of rows), or existing models
+            breaking the same rule does not lower it; an owner decision cannot
+            waive a rule. Give rule violations no severity tier. Number all
+            findings in the order they must be settled: a finding whose answer
+            changes other findings first, a fix to the PR body last.
+
             For each mart column the PR adds, name the consumer that reads it (a
-            Cube member, an rpt_ model, an exposure). Report a column with no
-            reader, or one a consumer can derive through an FK or a fixed
-            mapping from another column on the same row ("Grain" in
-            dbt-marts.md). Report a column whose value differs from the key
-            input it stands for.
+            Cube member, an rpt_ model, an exposure) and confirm it exists on
+            the base branch or in this PR; a reader planned for a later PR is no
+            reader. Report a column with no reader, or one a consumer can derive
+            through an FK or a fixed mapping from another column on the same row
+            ("Grain" in dbt-marts.md). Report a column whose value differs from
+            the key input it stands for.
 
             For a model the PR adds, an rpt_ model it modifies, or a properties
             file whose tests it changes, also read .claude/rules/dbt-models.md
@@ -123,12 +134,12 @@ jobs:
             "Choosing a test", "Test severity" and "Tests on marts and rpt_
             models" in dbt-yaml.md: uniqueness test, its severity, explicit
             severity on every staging test, not_null on natural-key grain
-            columns the model's own SQL does not keep non-null, no test the
-            model's own SQL already guarantees (the grain uniqueness test
-            excepted), and only error tests on marts and rpt_ models. Severity
-            resolves from the folder defaults in dbt_project.yml as well as the
-            test's own config. These rules have no IDs, so cite the file and
-            section name.
+            columns of a mart or rpt_ model whose own SQL does not keep them
+            non-null, no test the model's own SQL already guarantees (the grain
+            uniqueness test excepted), and only error tests on marts and rpt_
+            models. Severity resolves from the folder defaults in
+            dbt_project.yml as well as the test's own config. These rules have
+            no IDs, so cite the file and section name.
 
             For each int_ or rpt_ model the PR adds, write a ledger in the
             fold-out: one line per rule below, even when the answer is "none". A
@@ -136,9 +147,37 @@ jobs:
             This ledger replaces a free-form "checked and fine" note for added
             models.
 
-            A4 line: the model's grain, and every model in the same folder at
-            that grain, including one whose grain columns carry different names
-            (assessment_subject vs subject).
+            A4 line: the model's grain, and every model in the same folder and
+            in every other domain folder at that grain, including one whose
+            grain columns carry different names (assessment_subject vs subject).
+
+            A13 line: every filter, decode, or reshape in a domain int_ that
+            reads 1 source system's columns only.
+
+            For each fct_, dim_, or bridge_ model the PR adds, write a ledger in
+            the fold-out too: one line per item below, even when the answer is
+            "none".
+
+            Grain line: the existing marts checked for the same grain, and why
+            each does not hold it ("1 fact per grain" in dbt-marts.md).
+
+            Source line: any source-system name in the model or column names
+            (R1), and whether the mart reads a vendor's pre-aggregated export
+            where the source's event rows exist.
+
+            Null rows line: rows whose measures are null by design. Report each
+            as a finding: an expected population belongs in an expectations
+            bridge ("Grain").
+
+            Goals line: every threshold students are held to, whether it is
+            KTAF's goal (a goals row, never a literal) or a vendor's own level
+            on the score (a decode, read from a sheet when KTAF keeps the cut in
+            one), and where its per-student verdict is computed and stored
+            ("Grain").
+
+            Population line: every filter that decides which rows the mart
+            holds, for the domain owner ("Data model owner decisions" in
+            dbt-architecture.md).
 
             A5 line: every row-pick (dbt_utils.deduplicate, or row_number()
             filtered to 1) and every collapse to 1 agreed value (a group by or
@@ -171,24 +210,27 @@ jobs:
             Review what is checkable statically: SQL and Jinja logic,
             ref()/source() wiring, incremental and materialization config, join
             grain inferred from schema, test coverage, and PII exposure. A rule
-            with an ID in the rule files is the authority even where existing
-            models break it. For any other convention, confirm it against
-            existing models with the Grep tool before reporting it; do not
-            invent naming or style rules the codebase does not already follow.
-            Report every issue you find, including ones you are uncertain about;
-            do not withhold lower-severity findings. Include a confidence level
-            and a severity label for each finding so a human can rank them.
+            written in a rule file or CLAUDE.md, with an ID or without, is the
+            authority even where existing models break it. For a convention no
+            file states, confirm it against existing models with the Grep tool
+            before reporting it; do not invent naming or style rules the
+            codebase does not already follow. Report every issue you find,
+            including ones you are uncertain about; do not withhold any. Include
+            a confidence level for each finding. A finding that breaks no
+            written rule (a likely bug, a risk) also gets a severity label
+            (Important or Minor); a rule violation does not.
 
             Response format: lead the comment with a short, plain-language
             summary for human skimming — the overall verdict and only the
-            highest-severity findings, no jargon. Then add a collapsed
+            findings to settle first, no jargon. Then add a collapsed
             <details><summary>Full findings</summary> fold-out listing every
-            finding, including lower-severity and uncertain ones, each with
-            file:line, confidence, severity, and the specific convention or
-            citation. Leave a blank line after <summary>Full findings</summary>
-            before the findings list, or GitHub renders the list as inert HTML
-            instead of markdown. This mirrors this repo's PR/issue template
-            pattern: human-readable content first, denser context folded below.
+            finding in the order above, including uncertain ones, each with
+            file:line, confidence, a severity label only for a finding outside
+            the rules, and the specific convention or citation. Leave a blank
+            line after <summary>Full findings</summary> before the findings
+            list, or GitHub renders the list as inert HTML instead of markdown.
+            This mirrors this repo's PR/issue template pattern: human-readable
+            content first, denser context folded below.
 
             Execution model: this job is a single non-interactive turn sequence.
             There is no wake-up and no second invocation — when you stop
