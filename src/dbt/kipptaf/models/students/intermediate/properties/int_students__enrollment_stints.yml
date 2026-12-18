@@ -478,8 +478,6 @@ unit_tests:
         rows: []
       - input: ref('int_focus__students')
         rows: []
-      - input: ref('int_focus__advisory')
-        rows: []
     expect:
       rows:
         - { student_number: 1, last_enrolled_date: 2026-01-15 }

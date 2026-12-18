@@ -73,10 +73,9 @@ with
             enr.year_in_network,
             enr.is_enrolled_fdos,
             enr.school_abbreviation,
-
-            adv.advisory_section_number,
-            adv.advisory_name,
-            adv.advisor_lastfirst,
+            enr.advisory_section_number,
+            enr.advisory_name,
+            enr.advisor_lastfirst,
 
             stu.is_504,
 
@@ -149,12 +148,6 @@ with
             focus_students as stu
             on enr.network_student_number = stu.student_number
             and enr._dbt_source_project = stu._dbt_source_project
-        left join
-            {{ ref("int_focus__advisory") }} as adv
-            on enr.student_number = adv.student_number
-            and enr.academic_year = adv.academic_year
-            and enr.schoolid = adv.schoolid
-            and enr._dbt_source_project = adv._dbt_source_project
         left join
             focus_school_year_end as sye
             on enr.academic_year = sye.academic_year
