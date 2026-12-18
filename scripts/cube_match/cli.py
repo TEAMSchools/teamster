@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import argparse
 import dataclasses
+import functools
 import json
 import os
 import sys
@@ -61,11 +62,21 @@ def workbook_published(d: dashfile.Dashboard) -> datetime:
     return make_tableau().published_at(d.workbook)
 
 
-def published_sheets(d: dashfile.Dashboard) -> list[str]:
-    """Read the names of every sheet the workbook publishes, from Tableau."""
+@functools.cache
+def _workbook_sheets(workbook_id: str) -> tuple:
     from . import workbook
 
-    return [s.name for s in workbook.read(make_tableau().download(d.workbook))]
+    return tuple(workbook.read(make_tableau().download(workbook_id)))
+
+
+def published_sheets(d: dashfile.Dashboard) -> list[str]:
+    """Read the names of every sheet the workbook publishes, from Tableau."""
+    return [s.name for s in _workbook_sheets(d.workbook)]
+
+
+def sheet_fingerprints(d: dashfile.Dashboard) -> dict[str, str]:
+    """Read each published sheet's calculation fingerprint, from Tableau."""
+    return {s.name: s.fingerprint for s in _workbook_sheets(d.workbook)}
 
 
 def _load(path: str) -> dashfile.Dashboard | None:
@@ -150,6 +161,10 @@ def _check(args) -> int:
         except Exception as exc:  # noqa: BLE001 - the run reports it instead
             print(f"Could not read the published sheets: {exc}", file=sys.stderr)
             sheets = None
+    try:
+        fps: dict[str, str] | None = sheet_fingerprints(d)
+    except Exception:  # noqa: BLE001 - freshness falls back to the publish date
+        fps = None
     r = run_mod.run(
         d,
         make_cube(args),
@@ -159,6 +174,7 @@ def _check(args) -> int:
         budget_s=args.budget,
         seed=args.seed,
         published_sheets=sheets,
+        sheet_fingerprints=fps,
     )
     print(report.render(r))
     if partial:

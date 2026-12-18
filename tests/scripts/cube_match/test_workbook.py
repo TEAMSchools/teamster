@@ -45,3 +45,26 @@ def test_exclusive_filter_is_marked_and_null_read_as_none():
     assert f["values"] == ["BOY->MOY", None]
     region = {x["caption"]: x for x in sheet.filters}["Region"]
     assert region["exclude"] is False
+
+
+def _fingerprint(twb):
+    return next(s.fingerprint for s in workbook.read(twb) if s.name == "BAN 1")
+
+
+def test_sheet_fingerprint_changes_with_a_calculation_the_sheet_uses():
+    changed = TWB.replace(
+        "<calculation class='tableau' formula='COUNTD(IF [met]",
+        "<calculation class='tableau' formula='COUNT(IF [met]",
+    )
+    assert _fingerprint(TWB) and _fingerprint(changed) != _fingerprint(TWB)
+
+
+def test_sheet_fingerprint_ignores_a_calculation_the_sheet_does_not_use():
+    unrelated = TWB.replace(
+        "<column caption='Region' datatype='string'",
+        "<column caption='Other' datatype='real' name='[Calculation_9]' role='measure'"
+        " type='quantitative'><calculation class='tableau' formula='1' /></column>"
+        "<column caption='Region' datatype='string'",
+        1,
+    )
+    assert _fingerprint(unrelated) == _fingerprint(TWB)

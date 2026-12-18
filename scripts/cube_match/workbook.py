@@ -3,6 +3,7 @@ and calculations."""
 
 from __future__ import annotations
 
+import hashlib
 import re
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass, field
@@ -32,6 +33,9 @@ class SheetInfo:
         fields: Field captions on the sheet's shelves.
         calcs: Calculated fields the sheet's datasources define, caption to
             formula.
+        fingerprint: The sha256 of every calculation and parameter value the
+            sheet itself depends on (its `datasource-dependencies`), so a
+            republish that leaves the sheet's logic alone changes nothing.
     """
 
     name: str
@@ -40,6 +44,7 @@ class SheetInfo:
     parameters: list[str] = field(default_factory=list)
     fields: list[str] = field(default_factory=list)
     calcs: dict[str, str] = field(default_factory=dict)
+    fingerprint: str = ""
 
 
 def _bare(name: str) -> str:
@@ -119,6 +124,23 @@ def _filters(ws: ET.Element, columns: dict) -> list[dict]:
     return out
 
 
+def _fingerprint(ws) -> str:
+    parts = sorted(
+        "|".join(
+            [
+                deps.get("datasource", ""),
+                col.get("name", ""),
+                col.get("value", ""),
+                " ".join((calc.get("formula", "") if calc is not None else "").split()),
+            ]
+        )
+        for deps in ws.iter("datasource-dependencies")
+        for col in deps.iterfind("column")
+        if (calc := col.find("calculation")) is not None or col.get("value")
+    )
+    return hashlib.sha256("\n".join(parts).encode()).hexdigest()[:16]
+
+
 def read(twb_xml: str) -> list[SheetInfo]:
     """Return the worksheets that sit on a published dashboard, in workbook order."""
     root = SafeET.fromstring(twb_xml)
@@ -154,6 +176,7 @@ def read(twb_xml: str) -> list[SheetInfo]:
                 parameters=parameters,
                 fields=fields,
                 calcs=calcs,
+                fingerprint=_fingerprint(ws),
             )
         )
     return sheets

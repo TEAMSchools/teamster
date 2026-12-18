@@ -20,6 +20,11 @@
           <datasources>
             <datasource caption='rpt_tableau__dibels_dashboard' name='federated.abc' />
           </datasources>
+          <datasource-dependencies datasource='federated.abc'>
+            <column caption='Rate' datatype='real' name='[Calculation_1]' role='measure' type='quantitative'>
+              <calculation class='tableau' formula='COUNTD(IF [met] THEN [student_number] END) / COUNTD([student_number])' />
+            </column>
+          </datasource-dependencies>
           <filter class='categorical' column='[federated.abc].[none:region:nk]'>
             <groupfilter function='union' user:ui-domain='database' user:ui-enumeration='inclusive' xmlns:user='http://www.tableausoftware.com/xml/user'>
               <groupfilter function='member' level='[none:region:nk]' member='&quot;Camden&quot;' />

@@ -104,9 +104,10 @@ with a local Cube started from the branch (the `cube-ops` skill shows how).
      students behind each cell (`rules.py`'s docstring has the column names);
    - `formulas`: each number's two definitions in plain words, confirmed by the
      analyst, with the workbook's last-published time and each Cube member it
-     uses under `member_fingerprints`, first with an empty value: the first
-     `check` lists the formula to reconfirm and prints the fingerprint to copy
-     in.
+     uses under `member_fingerprints`, first with an empty value, and an empty
+     `workbook_fingerprint`: the first `check` lists the formula to reconfirm
+     and prints both fingerprints to copy in. Once recorded, a republish asks
+     again only for sheets whose own calculations changed.
    - Parameters: a workbook parameter that changes the number (a start or end
      window) gets one sheet entry per value that matters, named for it ("Growth
      by School (BOY to MOY)"), each with its own `sql` and `cube_query`,
@@ -119,8 +120,10 @@ with a local Cube started from the branch (the `cube-ops` skill shows how).
 
 1. Run `check`. Read the report top to bottom with the analyst.
 2. **Formulas to reconfirm:** re-read each pair with the analyst and update its
-   `confirmed_on`, `workbook_published` and `member_fingerprints` from the
-   fingerprints the report prints.
+   `confirmed_on`, `workbook_published`, `member_fingerprints` and
+   `workbook_fingerprint` from the fingerprints the report prints. A known
+   dashboard bug does not make a pair stale; only a change to the sheet's own
+   calculations or the Cube member's SQL does.
 3. **Default cells and filters:** "Cube can't filter by X" lines are Cube gaps:
    a builder task, or the analyst's call that nobody uses the filter.
 4. **Unexplained clusters:** one cluster at a time, with the drill counts and

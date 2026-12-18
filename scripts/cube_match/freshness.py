@@ -1,7 +1,8 @@
 """Whether confirmed formulas still hold, and whether Cube serves what its logic gives.
 
-A formula is reconfirmed only when its own inputs changed: the workbook was
-published again, or the SQL Cube compiles for a member it uses changed. Cube's
+A formula is reconfirmed only when its own inputs changed: the sheet's own
+calculations changed (or, with no recorded sheet fingerprint, the workbook was
+published again), or the SQL Cube compiles for a member it uses changed. Cube's
 model list returns no member definitions, so each member is fingerprinted by
 its compiled SQL. An unrelated Cube change touches nothing.
 """
@@ -17,7 +18,10 @@ from .dashfile import Dashboard, Formula, Sheet
 
 
 def to_reconfirm(
-    d: Dashboard, published: datetime | None, fingerprints: dict[str, str]
+    d: Dashboard,
+    published: datetime | None,
+    fingerprints: dict[str, str],
+    sheet_fingerprints: dict[str, str] | None = None,
 ) -> list[Formula]:
     """Return the confirmed formulas whose workbook or Cube members changed since.
 
@@ -27,16 +31,23 @@ def to_reconfirm(
             not be read, which leaves only the member check.
         fingerprints: Each member's current fingerprint; a missing or empty one
             counts as changed.
+        sheet_fingerprints: Each worksheet's current calculation fingerprint;
+            where a formula recorded one, it decides instead of the publish date.
     """
     stale = []
     for sheet in d.sheets:
         for f in sheet.formulas:
             confirmed = datetime.fromisoformat(f.workbook_published)
+            current = (sheet_fingerprints or {}).get(sheet.worksheet or sheet.name)
+            if f.workbook_fingerprint and current:
+                workbook_changed = current != f.workbook_fingerprint
+            else:
+                workbook_changed = published is not None and published > confirmed
             changed = any(
                 not fingerprints.get(m) or fingerprints.get(m) != fp
                 for m, fp in f.member_fingerprints.items()
             )
-            if (published is not None and published > confirmed) or changed:
+            if workbook_changed or changed:
                 stale.append(f)
     return stale
 

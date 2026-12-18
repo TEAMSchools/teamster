@@ -112,3 +112,43 @@ def test_unknown_fact_time_never_explains():
     out = _served(datetime(2026, 12, 17, 8, 0, tzinfo=UTC), None, 0.2)
     assert out.differing == 1
     assert out.lag_explains is False
+
+
+def _formula_sheet(workbook_fingerprint):
+    f = dashfile.Formula(
+        "Rate",
+        "d",
+        "c",
+        "2026-12-17",
+        "2026-12-17T10:00:00+00:00",
+        {"v.pct": "fp1"},
+        workbook_fingerprint=workbook_fingerprint,
+    )
+    return dashfile.Dashboard(
+        key="lit",
+        workbook="wb",
+        views=["v"],
+        owner_role="Teaching & Learning",
+        asana_task="1",
+        sheets=[dashfile.Sheet(name="BAN 1", formulas=[f])],
+    )
+
+
+LATER = datetime(2026, 12, 18, 10, 0, tzinfo=UTC)
+
+
+def test_republished_with_the_sheets_calculations_unchanged_needs_no_reconfirm():
+    d = _formula_sheet("wbfp")
+    assert freshness.to_reconfirm(d, LATER, {"v.pct": "fp1"}, {"BAN 1": "wbfp"}) == []
+
+
+def test_republished_with_a_changed_calculation_needs_reconfirm():
+    d = _formula_sheet("wbfp")
+    stale = freshness.to_reconfirm(d, LATER, {"v.pct": "fp1"}, {"BAN 1": "other"})
+    assert [f.number for f in stale] == ["Rate"]
+
+
+def test_no_recorded_workbook_fingerprint_falls_back_to_the_publish_date():
+    d = _formula_sheet("")
+    stale = freshness.to_reconfirm(d, LATER, {"v.pct": "fp1"}, {"BAN 1": "wbfp"})
+    assert [f.number for f in stale] == ["Rate"]

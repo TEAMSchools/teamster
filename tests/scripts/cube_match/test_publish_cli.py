@@ -109,6 +109,7 @@ def _wire(monkeypatch, tmp_path, validated):
         cli, "workbook_published", lambda d: datetime(2026, 12, 16, tzinfo=UTC)
     )
     monkeypatch.setattr(cli, "published_sheets", lambda d: ["BAN 1"])
+    monkeypatch.setattr(cli, "sheet_fingerprints", lambda d: {"BAN 1": "fp"})
     monkeypatch.setattr(cli.run_mod, "run", _fake_run(validated))
     return path
 
@@ -225,3 +226,17 @@ def test_setup_one_sheet_publishes_and_exports_only_it(monkeypatch, tmp_path, ca
     monkeypatch.setattr(cli, "make_tableau", lambda: object())
     assert cli.main(["setup", str(path), "--sheet", "Other Sheet"]) == 0
     assert seen["live"] == ["Other Sheet"]
+
+
+def test_check_hands_sheet_fingerprints_to_the_run(monkeypatch, tmp_path):
+    path = _wire(monkeypatch, tmp_path, validated=True)
+    monkeypatch.setattr(cli, "sheet_fingerprints", lambda d: {"BAN 1": "abc"})
+    seen = {}
+
+    def fake(d, cube, wh, published, target, budget_s=900, seed=None, **kw):
+        seen["fps"] = kw.get("sheet_fingerprints")
+        return RunResult(d.key, target, "2026-12-17T16:00:00+00:00", steps_reached=7)
+
+    monkeypatch.setattr(cli.run_mod, "run", fake)
+    assert cli.main(["check", str(path), "--target", "b"]) == 0
+    assert seen["fps"] == {"BAN 1": "abc"}

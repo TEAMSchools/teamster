@@ -93,6 +93,8 @@ def render(r: RunResult) -> str:
         lines += [f"- {f.number}: {f.dashboard} / {f.cube}" for f in r.to_reconfirm]
         lines.append("Current member fingerprints, to record once reconfirmed:")
         lines += [f"- {m}: {fp}" for m, fp in sorted(r.fingerprints.items())]
+        lines.append("Current sheet fingerprints, to record as workbook_fingerprint:")
+        lines += [f"- {n}: {fp}" for n, fp in sorted(r.sheet_fingerprints.items())]
         lines.append("")
     lines.append("## Default cells")
     for sheet, s in r.default.items():

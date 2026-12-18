@@ -45,6 +45,7 @@ class RunResult:
     bytes_billed: int = 0
     to_reconfirm: list[Formula] = field(default_factory=list)
     fingerprints: dict[str, str] = field(default_factory=dict)
+    sheet_fingerprints: dict[str, str] = field(default_factory=dict)
     default: dict[str, dict[str, int]] = field(default_factory=dict)
     filters: dict[str, dict[str, int]] = field(default_factory=dict)
     cube_gaps: dict[str, list[str]] = field(default_factory=dict)
@@ -261,6 +262,7 @@ def run(
     seed: int | None = None,
     workers: int = 12,
     published_sheets: list[str] | None = None,
+    sheet_fingerprints: dict[str, str] | None = None,
 ) -> RunResult:
     """Check one dashboard; see the module docstring for the steps.
 
@@ -279,6 +281,9 @@ def run(
             when Tableau could not be read. A sheet the file does not list, as
             an entry or a skip, blocks validation: the promise covers every
             published sheet.
+        sheet_fingerprints: Each worksheet's calculation fingerprint, from
+            Tableau; a formula whose sheet fingerprint still matches needs no
+            reconfirmation after a republish.
     """
     start = clock()
     r = RunResult(d.key, target, datetime.now(UTC).isoformat(timespec="seconds"))
@@ -296,7 +301,10 @@ def run(
             if m in kinds:
                 fingerprints[m] = cube.member_fingerprint(m, kinds[m])
         r.fingerprints = fingerprints
-        r.to_reconfirm = freshness.to_reconfirm(d, published, fingerprints)
+        r.sheet_fingerprints = dict(sheet_fingerprints or {})
+        r.to_reconfirm = freshness.to_reconfirm(
+            d, published, fingerprints, r.sheet_fingerprints
+        )
         if published is None:
             r.not_checked.append(("formulas", "Tableau error: workbook date not read"))
     except Exception as exc:  # noqa: BLE001

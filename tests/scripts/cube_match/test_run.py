@@ -791,3 +791,21 @@ def test_an_empty_sheet_on_both_sides_does_not_validate():
     r.default["BAN 1"].update(match=0, no_cube_rows=1, no_dashboard_rows=1)
     r.unexplained["BAN 1"] = 0
     assert report.validated(r) is False
+
+
+def test_sheet_fingerprints_reach_freshness_and_the_report():
+    d = _dashboard()
+    for f in d.sheets[0].formulas:
+        f.workbook_fingerprint = "same"
+    r = run.run(
+        d,
+        FakeCube(),
+        FakeWarehouse(),
+        datetime(2030, 1, 1, tzinfo=UTC),
+        "production",
+        seed=1,
+        published_sheets=["BAN 1"],
+        sheet_fingerprints={"BAN 1": "same"},
+    )
+    assert r.to_reconfirm == []
+    assert r.sheet_fingerprints == {"BAN 1": "same"}

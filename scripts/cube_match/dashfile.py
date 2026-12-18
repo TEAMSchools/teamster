@@ -57,6 +57,9 @@ class Formula:
         workbook_published: The workbook's last-published time at confirmation.
         member_fingerprints: Each Cube member's compiled-SQL fingerprint at
             confirmation (`Cube.member_fingerprint`).
+        workbook_fingerprint: The sheet's calculation fingerprint at
+            confirmation (`SheetInfo.fingerprint`). With it, a republish only
+            asks for reconfirmation when the sheet's own logic changed.
     """
 
     number: str
@@ -65,6 +68,7 @@ class Formula:
     confirmed_on: str
     workbook_published: str
     member_fingerprints: dict[str, str] = field(default_factory=dict)
+    workbook_fingerprint: str = ""
 
 
 @dataclass
