@@ -18,33 +18,10 @@ with
         from {{ ref("int_assessments__state_expected_tests") }}
     ),
 
-    -- int_assessments__goals' rows, keyed as dim_assessment_goals keys them. A
-    -- lookup_ column a scope does not match on holds 0, '' or null (module_type,
-    -- matched with is not distinct from), as the expectations' lookup_ columns
-    -- do for that scope, so it always matches. Change these if() calls and that
-    -- family's lookup_ columns in expectations together.
+    -- int_assessments__goals' rows, keyed as dim_assessment_goals keys them,
+    -- with the lookup key each family's expectations join on
     goals as (
         select
-            goal_scope,
-            academic_year,
-
-            if(goal_scope = 'dibels_pm', 0, school_id) as lookup_school_id,
-            if(goal_scope = 'state', 0, grade_level) as lookup_grade_level,
-            if(
-                goal_scope = 'internal', illuminate_subject_area, ''
-            ) as lookup_subject_area,
-            if(goal_scope = 'internal', module_type, null) as lookup_module_type,
-            if(
-                goal_scope in ('dibels', 'dibels_pm'), administration_period, ''
-            ) as lookup_administration_period,
-            if(
-                goal_scope = 'state', state_assessment_code, ''
-            ) as lookup_state_assessment_code,
-            if(goal_scope = 'dibels_pm', region, '') as lookup_region,
-            if(
-                goal_scope = 'dibels_pm', response_type_code, ''
-            ) as lookup_response_type_code,
-
             {{
                 assessment_goal_key(
                     "goal_scope",
@@ -59,6 +36,55 @@ with
                     "response_type_code",
                 )
             }} as assessment_goal_key,
+
+            case
+                goal_scope
+                when 'internal'
+                then
+                    {{
+                        assessment_goal_lookup_key(
+                            "internal",
+                            "academic_year",
+                            school_id="school_id",
+                            grade_level="grade_level",
+                            subject_area="illuminate_subject_area",
+                            module_type="module_type",
+                        )
+                    }}
+                when 'dibels'
+                then
+                    {{
+                        assessment_goal_lookup_key(
+                            "dibels",
+                            "academic_year",
+                            school_id="school_id",
+                            grade_level="grade_level",
+                            administration_period="administration_period",
+                        )
+                    }}
+                when 'state'
+                then
+                    {{
+                        assessment_goal_lookup_key(
+                            "state",
+                            "academic_year",
+                            school_id="school_id",
+                            state_assessment_code="state_assessment_code",
+                        )
+                    }}
+                when 'dibels_pm'
+                then
+                    {{
+                        assessment_goal_lookup_key(
+                            "dibels_pm",
+                            "academic_year",
+                            region="region",
+                            grade_level="grade_level",
+                            administration_period="administration_period",
+                            response_type_code="response_type_code",
+                        )
+                    }}
+            end as goal_lookup_key,
         from {{ ref("int_assessments__goals") }}
     ),
 
@@ -109,7 +135,7 @@ with
             aimline_cohort_level
     ),
 
-    -- each family's rows with the goal inputs its rule matches on (lookup_)
+    -- each family's rows with the goal lookup key its rule matches on
     expectations as (
         -- The expected internal tests are the score anchors' internal rows: 1
         -- per student and canonical test, replacements and undated tests
@@ -160,15 +186,17 @@ with
             -- the goal for the student's grade and the test's module type; a
             -- module with no type takes the goal row with no module type
             true as is_goal_expected,
-            rs.enrollment_academic_year as lookup_academic_year,
-            rs.powerschool_school_id as lookup_school_id,
-            rs.grade_level as lookup_grade_level,
-            rs.subject_area as lookup_subject_area,
-            c.module_type as lookup_module_type,
-            '' as lookup_administration_period,
-            '' as lookup_state_assessment_code,
-            '' as lookup_region,
-            '' as lookup_response_type_code,
+
+            {{
+                assessment_goal_lookup_key(
+                    "internal",
+                    "rs.enrollment_academic_year",
+                    school_id="rs.powerschool_school_id",
+                    grade_level="rs.grade_level",
+                    subject_area="rs.subject_area",
+                    module_type="c.module_type",
+                )
+            }} as goal_lookup_key,
         from {{ ref("int_assessments__score_anchors") }} as s
         inner join
             {{ ref("int_assessments__assessments_canonical") }} as c
@@ -224,15 +252,16 @@ with
 
             -- DIBELS goals are set per school, grade and benchmark window
             true as is_goal_expected,
-            w.academic_year as lookup_academic_year,
-            rs.powerschool_school_id as lookup_school_id,
-            rs.grade_level as lookup_grade_level,
-            '' as lookup_subject_area,
-            cast(null as string) as lookup_module_type,
-            w.expected_test as lookup_administration_period,
-            '' as lookup_state_assessment_code,
-            '' as lookup_region,
-            '' as lookup_response_type_code,
+
+            {{
+                assessment_goal_lookup_key(
+                    "dibels",
+                    "w.academic_year",
+                    school_id="rs.powerschool_school_id",
+                    grade_level="rs.grade_level",
+                    administration_period="w.expected_test",
+                )
+            }} as goal_lookup_key,
         from {{ ref("int_assessments__benchmark_expected_tests") }} as w
         left join
             {{ ref("int_assessments__resolved_section_enrollments") }} as rs
@@ -280,15 +309,15 @@ with
             -- state goals are keyed on the state test code, not on subject and
             -- grade
             true as is_goal_expected,
-            rs.enrollment_academic_year as lookup_academic_year,
-            rs.powerschool_school_id as lookup_school_id,
-            0 as lookup_grade_level,
-            '' as lookup_subject_area,
-            cast(null as string) as lookup_module_type,
-            '' as lookup_administration_period,
-            e.module_code as lookup_state_assessment_code,
-            '' as lookup_region,
-            '' as lookup_response_type_code,
+
+            {{
+                assessment_goal_lookup_key(
+                    "state",
+                    "rs.enrollment_academic_year",
+                    school_id="rs.powerschool_school_id",
+                    state_assessment_code="e.module_code",
+                )
+            }} as goal_lookup_key,
         from state_tests as e
         -- the resolver keys state scores on the Illuminate subject, not module
         -- code
@@ -345,15 +374,17 @@ with
             -- PM goals are set per region, grade, round and measure, and only
             -- the internal method sets them
             p.is_internal_expected as is_goal_expected,
-            p.academic_year as lookup_academic_year,
-            0 as lookup_school_id,
-            rs.grade_level as lookup_grade_level,
-            '' as lookup_subject_area,
-            cast(null as string) as lookup_module_type,
-            p.expected_round_label as lookup_administration_period,
-            '' as lookup_state_assessment_code,
-            p.region as lookup_region,
-            p.response_type_code as lookup_response_type_code,
+
+            {{
+                assessment_goal_lookup_key(
+                    "dibels_pm",
+                    "p.academic_year",
+                    region="p.region",
+                    grade_level="rs.grade_level",
+                    administration_period="p.expected_round_label",
+                    response_type_code="p.response_type_code",
+                )
+            }} as goal_lookup_key,
         from dibels_pm as p
         -- a round with no resolved section is dropped, not sent to the
         -- student-scoped bridge
@@ -395,17 +426,5 @@ select
     e.is_aimline_expected,
     e.aimline_cohort_level,
 from expectations as e
--- goals read once for all 4 families: each family matches on its lookup_
--- columns, and the rest hold the same constant on both sides
-left join
-    goals as g
-    on e.expectation_family = g.goal_scope
-    and e.lookup_academic_year = g.academic_year
-    and e.lookup_school_id = g.lookup_school_id
-    and e.lookup_grade_level = g.lookup_grade_level
-    and e.lookup_subject_area = g.lookup_subject_area
-    and e.lookup_module_type is not distinct from g.lookup_module_type
-    and e.lookup_administration_period = g.lookup_administration_period
-    and e.lookup_state_assessment_code = g.lookup_state_assessment_code
-    and e.lookup_region = g.lookup_region
-    and e.lookup_response_type_code = g.lookup_response_type_code
+-- goals read once for all 4 families; the key hashes the family name
+left join goals as g on e.goal_lookup_key = g.goal_lookup_key
