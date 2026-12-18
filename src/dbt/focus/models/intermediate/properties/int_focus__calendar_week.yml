@@ -47,6 +47,14 @@ models:
         description: Monday of the school year's last week, per school.
       - name: last_day_school_year
         description: Last in-session day of the school year, per school.
+      - name: first_in_session_day_school_year
+        description: >-
+          First day on the school's Focus calendar for the year, counting days
+          outside quarter marking periods, unlike the week columns.
+      - name: last_in_session_day_school_year
+        description: >-
+          Last day on the school's Focus calendar for the year, counting days
+          outside quarter marking periods, unlike the week columns.
       - name: school_week_start_date_lead
         description: First in-session day of the following week.
       - name: week_number_academic_year
