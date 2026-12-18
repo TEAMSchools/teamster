@@ -44,7 +44,6 @@ kipptaf.dim_job_candidates	A1	kipptaf.stg_smartrecruiters__applications	#5809
 kipptaf.dim_job_postings	A1	kipptaf.stg_smartrecruiters__applications	#5809
 kipptaf.dim_locations	A1	kipptaf.stg_google_sheets__people__campus_crosswalk	#5806
 kipptaf.dim_locations	A1	kipptaf.stg_google_sheets__people__locations	#5806
-kipptaf.dim_regions	A1	kipptaf.int_adp_workforce_now__workers__work_assignments__organizational_units__pivot	#5809
 kipptaf.dim_staff	A1	kipptaf.stg_people__employee_numbers	#5809
 kipptaf.dim_staff_cube_access	A1	kipptaf.stg_google_directory__users	#5806
 kipptaf.dim_staff_cube_access	A1	kipptaf.stg_google_sheets__people__cube_access_department_override	#5806

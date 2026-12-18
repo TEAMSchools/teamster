@@ -58,8 +58,8 @@ and diagnostics are in the `cube-ops` skill.
   join relies on must be test-enforced upstream in dbt.
 - **Bound a range join's input, not its ON clause.** Cube emits every join as a
   `LEFT JOIN`, and BigQuery does not push an ON-clause bound into the joined
-  side of a range join, so it scans all of `dim_dates` to 9999. Bound the input
-  with a cube that `extends` the join-less target and sets
+  side of a range join, so it scans every `dim_dates` row. Bound the input with
+  a cube that `extends` the join-less target and sets
   `sql: SELECT * FROM <mart> WHERE <bound>`
   (`staff/staff_work_history_dates.yml`). That filtered single-table select is
   the one exception to the rule above: it reads 1 model, and its `*` cannot
@@ -183,15 +183,15 @@ and diagnostics are in the `cube-ops` skill.
 - **Partitioned pre-aggregations need explicit `build_range_start` /
   `build_range_end`.** Without them Cube derives the range from the
   `time_dimension` min/max — and a `dates.date_day` anchor routes through
-  `dim_dates` (calendar spine to 9999), so the refresh worker enumerates
-  thousands of empty yearly partitions on the post-merge prod redeploy. Bound to
-  real data, and end the range at the latest date a row can carry, not
-  `CURRENT_DATE`: rows past the end are missing from every query the rollup
-  serves, with no fallback to the fact. A refresh-key window must reach the same
-  end, or future partitions never rebuild. Cube rebuilds a changed pre-agg on
-  merge to `main`, so validate the build stays bounded on a branch staging
-  deployment FIRST — confirm the partition count via `JOBS_BY_PROJECT` for
-  `cube-cloud@teamster-332318`.
+  `dim_dates` (its last row is the 9999-12-31 open end date), so the refresh
+  worker enumerates thousands of empty yearly partitions on the post-merge prod
+  redeploy. Bound to real data, and end the range at the latest date a row can
+  carry, not `CURRENT_DATE`: rows past the end are missing from every query the
+  rollup serves, with no fallback to the fact. A refresh-key window must reach
+  the same end, or future partitions never rebuild. Cube rebuilds a changed
+  pre-agg on merge to `main`, so validate the build stays bounded on a branch
+  staging deployment FIRST — confirm the partition count via `JOBS_BY_PROJECT`
+  for `cube-cloud@teamster-332318`.
 - **Measure Cube's own overhead before proposing a pre-aggregation.** Cube's
   per-query overhead usually exceeds BigQuery time, so a pre-agg saves little.
   Also check additivity first: `count_distinct` is non-additive as a **rollup**
