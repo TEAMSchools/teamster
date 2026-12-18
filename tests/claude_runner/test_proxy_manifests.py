@@ -529,7 +529,7 @@ def test_proxies_read_prod_field_names(deployments):
     assert by_secret == {
         "op-claude-renlearn-sftp": {"username", "password", "host_key"},
         "op-claude-illuminate-pg": {"username", "password"},
-        "op-claude-ldap": {"username", "password"},
+        "op-claude-ldap": {"bind_dn", "password"},
         "op-claude-ps-tunnel": {"username", "password"},
         "op-claude-ssh-known-hosts": {"known_hosts.txt"},
     }

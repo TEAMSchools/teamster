@@ -42,13 +42,14 @@ spec:
             - name: LDAP_PORT
               # trunk-ignore(yamllint/quoted-strings): the filled-in port is an integer; Kubernetes needs a string here
               value: "REPLACE_ME_LDAP_PORT"
-            # prod's NTLM user, in DOMAIN\user form; AD accepts that form in a
-            # simple bind too ([MS-ADTS] Simple Authentication)
+            # the service account's full DN, a pilot-only field: slapd's
+            # idassert-bind parses binddn as a DN and rejects prod's
+            # DOMAIN\user form
             - name: LDAP_BIND_DN
               valueFrom:
                 secretKeyRef:
                   name: op-claude-ldap
-                  key: username
+                  key: bind_dn
             - name: LDAP_BIND_PASSWORD_FILE
               value: /etc/ldap-proxy-secret/password
           volumeMounts:
