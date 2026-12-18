@@ -141,6 +141,995 @@ sheets:
           values: ["true"]
     student_member: student_assessment_expectations_view.lea_student_identifier
 
+  - name: Region Overview PM Aim - BAN 2
+    measure: pct_aimline_below
+    # Model Type, Enroll Status and Expected Round Selection have no Cube
+    # member that takes the same values, so their published defaults are fixed
+    # logic on each side: the SQL's WHERE, and the Cube query's filters.
+    cube_query:
+      measures: [student_assessment_expectations_view.pct_aimline_below]
+      filters:
+        - member: student_assessment_expectations_view.enrollment_status
+          operator: equals
+          values: [Currently Enrolled]
+        - member: student_assessment_expectations_view.is_current_administration
+          operator: equals
+          values: ["true"]
+    sql: |-
+      SELECT 'all' AS __all{dims},
+        COUNT(DISTINCT IF(aimline_category = 'Below Aimline', student_number, NULL))
+          / NULLIF(COUNT(DISTINCT student_number), 0) AS value
+      FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
+      WHERE model_type = 'Aimline' AND enroll_status = 0
+        AND expected_round_selection = 'Current' AND {where}
+      GROUP BY __all{dims}
+    keys: []
+    decimals: 1
+    percent: true
+    export_names: { value: BAN 2 - Rate }
+    filters:
+      - {
+          caption: Academic Year,
+          column: academic_year,
+          member: student_assessment_expectations_view.academic_year,
+          values: ["2026"],
+        }
+      - {
+          caption: "Grade Level ",
+          column: grade_level,
+          member: student_assessment_expectations_view.grade_level,
+          values: ["3", "4", "5", "6", "7", "8"],
+        }
+      - {
+          caption: Granularity Options,
+          column: expected_measure_standard,
+          member: student_assessment_expectations_view.response_type_code,
+          values: [Reading Accuracy (ORF-Accu)],
+        }
+      - {
+          caption: Expected Test (copy),
+          column: expected_test,
+          member: student_assessment_expectations_view.pm_season,
+          values: [BOY->MOY, MOY->EOY],
+        }
+      - {
+          caption: Region,
+          column: region,
+          member: student_assessment_expectations_view.region_name,
+        }
+      - {
+          caption: "School  ",
+          column: school,
+          member: student_assessment_expectations_view.abbreviation,
+        }
+      - {
+          caption: "504",
+          column: is_504,
+          member: student_assessment_expectations_view.is_504,
+        }
+      - {
+          caption: NJ Student Tier,
+          column: nj_student_tier,
+          member: student_assessment_expectations_view.bucket,
+        }
+      - {
+          caption: Aimline Cohort Level,
+          column: aimline_cohort_level,
+          member: student_assessment_expectations_view.progress_goal_cohort_level,
+        }
+      - { caption: Model Type, column: model_type, member: null }
+      - { caption: Enroll Status, column: enroll_status, member: null }
+      - {
+          caption: Expected Round Selection,
+          column: expected_round_selection,
+          member: null,
+        }
+      - { caption: SIPPS, column: null, member: null }
+      - { caption: ML, column: null, member: null }
+      - { caption: Advisory, column: advisory, member: null }
+      - { caption: GT, column: gifted_and_talented, member: null }
+      - { caption: Has IEP, column: iep_status, member: null }
+      - { caption: MTSS Enrollment, column: mtss_enrollment, member: null }
+    formulas:
+      - number: BAN 2 - Rate
+        dashboard: >-
+          Aimline students whose measure standard reads Below Aimline, over
+          aimline students expected in the current round.
+        cube: >-
+          pct_aimline_below: count_aimline_below over count_aimline_students.
+        confirmed_on: draft
+        workbook_published: "2026-12-17T10:13:53+00:00"
+        member_fingerprints:
+          student_assessment_expectations_view.pct_aimline_below: ""
+    rows_sql: |-
+      SELECT student_number, aimline_category AS value_1
+      FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
+      WHERE model_type = 'Aimline' AND enroll_status = 0
+        AND expected_round_selection = 'Current' AND {where}
+    student_column: student_number
+    cube_rows_query:
+      dimensions:
+        - student_assessment_expectations_view.lea_student_identifier
+        - student_assessment_expectations_view.progress_goal_category
+      filters:
+        - member: student_assessment_expectations_view.enrollment_status
+          operator: equals
+          values: [Currently Enrolled]
+        - member: student_assessment_expectations_view.is_current_administration
+          operator: equals
+          values: ["true"]
+        - member: student_assessment_expectations_view.is_progress_goal_expected
+          operator: equals
+          values: ["true"]
+    student_member: student_assessment_expectations_view.lea_student_identifier
+
+  - name: Region Overview PM Aim - BAN 3
+    measure: pct_aimline_two_rounds_below
+    # Model Type, Enroll Status and Expected Round Selection have no Cube
+    # member that takes the same values, so their published defaults are fixed
+    # logic on each side: the SQL's WHERE, and the Cube query's filters.
+    cube_query:
+      measures:
+        [student_assessment_expectations_view.pct_aimline_two_rounds_below]
+      filters:
+        - member: student_assessment_expectations_view.enrollment_status
+          operator: equals
+          values: [Currently Enrolled]
+        - member: student_assessment_expectations_view.is_current_administration
+          operator: equals
+          values: ["true"]
+    sql: |-
+      SELECT 'all' AS __all{dims},
+        COUNT(DISTINCT IF(missed_aimline_consecutive = 1, student_number, NULL))
+          / NULLIF(COUNT(DISTINCT student_number), 0) AS value
+      FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
+      WHERE model_type = 'Aimline' AND enroll_status = 0
+        AND expected_round_selection = 'Current' AND {where}
+      GROUP BY __all{dims}
+    keys: []
+    decimals: 1
+    percent: true
+    export_names: { value: BAN 3 - Rate }
+    filters:
+      - {
+          caption: Academic Year,
+          column: academic_year,
+          member: student_assessment_expectations_view.academic_year,
+          values: ["2026"],
+        }
+      - {
+          caption: "Grade Level ",
+          column: grade_level,
+          member: student_assessment_expectations_view.grade_level,
+          values: ["3", "4", "5", "6", "7", "8"],
+        }
+      - {
+          caption: Granularity Options,
+          column: expected_measure_standard,
+          member: student_assessment_expectations_view.response_type_code,
+          values: [Reading Accuracy (ORF-Accu)],
+        }
+      - {
+          caption: Expected Test (copy),
+          column: expected_test,
+          member: student_assessment_expectations_view.pm_season,
+          values: [BOY->MOY, MOY->EOY],
+        }
+      - {
+          caption: Region,
+          column: region,
+          member: student_assessment_expectations_view.region_name,
+        }
+      - {
+          caption: "School  ",
+          column: school,
+          member: student_assessment_expectations_view.abbreviation,
+        }
+      - {
+          caption: "504",
+          column: is_504,
+          member: student_assessment_expectations_view.is_504,
+        }
+      - {
+          caption: NJ Student Tier,
+          column: nj_student_tier,
+          member: student_assessment_expectations_view.bucket,
+        }
+      - {
+          caption: Aimline Cohort Level,
+          column: aimline_cohort_level,
+          member: student_assessment_expectations_view.progress_goal_cohort_level,
+        }
+      - { caption: Model Type, column: model_type, member: null }
+      - { caption: Enroll Status, column: enroll_status, member: null }
+      - {
+          caption: Expected Round Selection,
+          column: expected_round_selection,
+          member: null,
+        }
+      - { caption: SIPPS, column: null, member: null }
+      - { caption: ML, column: null, member: null }
+      - { caption: Advisory, column: advisory, member: null }
+      - { caption: GT, column: gifted_and_talented, member: null }
+      - { caption: Has IEP, column: iep_status, member: null }
+      - { caption: MTSS Enrollment, column: mtss_enrollment, member: null }
+    formulas:
+      - number: BAN 3 - Rate
+        dashboard: >-
+          Aimline students who missed the aimline two rounds in a row
+          (missed_aimline_consecutive = 1), over aimline students expected in
+          the current round.
+        cube: >-
+          pct_aimline_two_rounds_below: count_aimline_two_rounds_below
+          (measure-standard rows) over count_aimline_students.
+        confirmed_on: draft
+        workbook_published: "2026-12-17T10:13:53+00:00"
+        member_fingerprints:
+          student_assessment_expectations_view.pct_aimline_two_rounds_below: ""
+    rows_sql: |-
+      SELECT student_number, CAST(missed_aimline_consecutive = 1 AS STRING) AS value_1
+      FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
+      WHERE model_type = 'Aimline' AND enroll_status = 0
+        AND expected_round_selection = 'Current' AND {where}
+    student_column: student_number
+    cube_rows_query:
+      dimensions:
+        - student_assessment_expectations_view.lea_student_identifier
+        - student_assessment_expectations_view.is_two_rounds_below_progress_goal
+      filters:
+        - member: student_assessment_expectations_view.enrollment_status
+          operator: equals
+          values: [Currently Enrolled]
+        - member: student_assessment_expectations_view.is_current_administration
+          operator: equals
+          values: ["true"]
+        - member: student_assessment_expectations_view.is_progress_goal_expected
+          operator: equals
+          values: ["true"]
+    student_member: student_assessment_expectations_view.lea_student_identifier
+
+  - name: Region Overview PM Aim - BAN 4
+    measure: pct_aimline_meeting_not_yet_benchmark
+    # Model Type, Enroll Status and Expected Round Selection have no Cube
+    # member that takes the same values, so their published defaults are fixed
+    # logic on each side: the SQL's WHERE, and the Cube query's filters.
+    cube_query:
+      measures:
+        [
+          student_assessment_expectations_view.pct_aimline_meeting_not_yet_benchmark,
+        ]
+      filters:
+        - member: student_assessment_expectations_view.enrollment_status
+          operator: equals
+          values: [Currently Enrolled]
+        - member: student_assessment_expectations_view.is_current_administration
+          operator: equals
+          values: ["true"]
+    sql: |-
+      SELECT 'all' AS __all{dims},
+        COUNT(DISTINCT IF(aimline_category = 'Meeting Aimline, Not Yet at Benchmark', student_number, NULL))
+          / NULLIF(COUNT(DISTINCT student_number), 0) AS value
+      FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
+      WHERE model_type = 'Aimline' AND enroll_status = 0
+        AND expected_round_selection = 'Current' AND {where}
+      GROUP BY __all{dims}
+    keys: []
+    decimals: 1
+    percent: true
+    export_names: { value: BAN 4 - Rate }
+    filters:
+      - {
+          caption: Academic Year,
+          column: academic_year,
+          member: student_assessment_expectations_view.academic_year,
+          values: ["2026"],
+        }
+      - {
+          caption: "Grade Level ",
+          column: grade_level,
+          member: student_assessment_expectations_view.grade_level,
+          values: ["3", "4", "5", "6", "7", "8"],
+        }
+      - {
+          caption: Granularity Options,
+          column: expected_measure_standard,
+          member: student_assessment_expectations_view.response_type_code,
+          values: [Reading Accuracy (ORF-Accu)],
+        }
+      - {
+          caption: Expected Test (copy),
+          column: expected_test,
+          member: student_assessment_expectations_view.pm_season,
+          values: [BOY->MOY, MOY->EOY],
+        }
+      - {
+          caption: Region,
+          column: region,
+          member: student_assessment_expectations_view.region_name,
+        }
+      - {
+          caption: "School  ",
+          column: school,
+          member: student_assessment_expectations_view.abbreviation,
+        }
+      - {
+          caption: "504",
+          column: is_504,
+          member: student_assessment_expectations_view.is_504,
+        }
+      - {
+          caption: NJ Student Tier,
+          column: nj_student_tier,
+          member: student_assessment_expectations_view.bucket,
+        }
+      - {
+          caption: Aimline Cohort Level,
+          column: aimline_cohort_level,
+          member: student_assessment_expectations_view.progress_goal_cohort_level,
+        }
+      - { caption: Model Type, column: model_type, member: null }
+      - { caption: Enroll Status, column: enroll_status, member: null }
+      - {
+          caption: Expected Round Selection,
+          column: expected_round_selection,
+          member: null,
+        }
+      - { caption: SIPPS, column: null, member: null }
+      - { caption: ML, column: null, member: null }
+      - { caption: Advisory, column: advisory, member: null }
+      - { caption: GT, column: gifted_and_talented, member: null }
+      - { caption: Has IEP, column: iep_status, member: null }
+      - { caption: MTSS Enrollment, column: mtss_enrollment, member: null }
+    formulas:
+      - number: BAN 4 - Rate
+        dashboard: >-
+          Aimline students whose measure standard reads Meeting Aimline, Not Yet
+          at Benchmark, over aimline students expected in the current round.
+        cube: >-
+          pct_aimline_meeting_not_yet_benchmark:
+          count_aimline_meeting_not_yet_benchmark over count_aimline_students.
+        confirmed_on: draft
+        workbook_published: "2026-12-17T10:13:53+00:00"
+        member_fingerprints:
+          student_assessment_expectations_view.pct_aimline_meeting_not_yet_benchmark: ""
+    rows_sql: |-
+      SELECT student_number, aimline_category AS value_1
+      FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
+      WHERE model_type = 'Aimline' AND enroll_status = 0
+        AND expected_round_selection = 'Current' AND {where}
+    student_column: student_number
+    cube_rows_query:
+      dimensions:
+        - student_assessment_expectations_view.lea_student_identifier
+        - student_assessment_expectations_view.progress_goal_category
+      filters:
+        - member: student_assessment_expectations_view.enrollment_status
+          operator: equals
+          values: [Currently Enrolled]
+        - member: student_assessment_expectations_view.is_current_administration
+          operator: equals
+          values: ["true"]
+        - member: student_assessment_expectations_view.is_progress_goal_expected
+          operator: equals
+          values: ["true"]
+    student_member: student_assessment_expectations_view.lea_student_identifier
+
+  - name: Region Overview PM Aim - BAN 5
+    measure: pct_aimline_round_incomplete
+    # Model Type, Enroll Status and Expected Round Selection have no Cube
+    # member that takes the same values, so their published defaults are fixed
+    # logic on each side: the SQL's WHERE, and the Cube query's filters.
+    cube_query:
+      measures:
+        [student_assessment_expectations_view.pct_aimline_round_incomplete]
+      filters:
+        - member: student_assessment_expectations_view.enrollment_status
+          operator: equals
+          values: [Currently Enrolled]
+        - member: student_assessment_expectations_view.is_current_administration
+          operator: equals
+          values: ["true"]
+    sql: |-
+      SELECT 'all' AS __all{dims},
+        COUNT(DISTINCT IF(round_test_status = 'Round Incomplete' AND measure_test_status = 'Tested', student_number, NULL))
+          / NULLIF(COUNT(DISTINCT student_number), 0) AS value
+      FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
+      WHERE model_type = 'Aimline' AND enroll_status = 0
+        AND expected_round_selection = 'Current' AND {where}
+      GROUP BY __all{dims}
+    keys: []
+    decimals: 1
+    percent: true
+    export_names: { value: BAN 5 - Rate }
+    filters:
+      - {
+          caption: Academic Year,
+          column: academic_year,
+          member: student_assessment_expectations_view.academic_year,
+          values: ["2026"],
+        }
+      - {
+          caption: "Grade Level ",
+          column: grade_level,
+          member: student_assessment_expectations_view.grade_level,
+          values: ["3", "4", "5", "6", "7", "8"],
+        }
+      - {
+          caption: Granularity Options,
+          column: expected_measure_standard,
+          member: student_assessment_expectations_view.response_type_code,
+          values: [Reading Accuracy (ORF-Accu)],
+        }
+      - {
+          caption: Expected Test (copy),
+          column: expected_test,
+          member: student_assessment_expectations_view.pm_season,
+          values: [BOY->MOY, MOY->EOY],
+        }
+      - {
+          caption: Region,
+          column: region,
+          member: student_assessment_expectations_view.region_name,
+        }
+      - {
+          caption: "School  ",
+          column: school,
+          member: student_assessment_expectations_view.abbreviation,
+        }
+      - {
+          caption: "504",
+          column: is_504,
+          member: student_assessment_expectations_view.is_504,
+        }
+      - {
+          caption: NJ Student Tier,
+          column: nj_student_tier,
+          member: student_assessment_expectations_view.bucket,
+        }
+      - {
+          caption: Aimline Cohort Level,
+          column: aimline_cohort_level,
+          member: student_assessment_expectations_view.progress_goal_cohort_level,
+        }
+      - { caption: Model Type, column: model_type, member: null }
+      - { caption: Enroll Status, column: enroll_status, member: null }
+      - {
+          caption: Expected Round Selection,
+          column: expected_round_selection,
+          member: null,
+        }
+      - { caption: SIPPS, column: null, member: null }
+      - { caption: ML, column: null, member: null }
+      - { caption: Advisory, column: advisory, member: null }
+      - { caption: GT, column: gifted_and_talented, member: null }
+      - { caption: Has IEP, column: iep_status, member: null }
+      - { caption: MTSS Enrollment, column: mtss_enrollment, member: null }
+    formulas:
+      - number: BAN 5 - Rate
+        dashboard: >-
+          Aimline students who tested the measure standard but have not finished
+          the round, over aimline students expected in the current round.
+        cube: >-
+          pct_aimline_round_incomplete: count_aimline_round_incomplete (round
+          rows) over count_aimline_students.
+        confirmed_on: draft
+        workbook_published: "2026-12-17T10:13:53+00:00"
+        member_fingerprints:
+          student_assessment_expectations_view.pct_aimline_round_incomplete: ""
+    rows_sql: |-
+      SELECT student_number
+      FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
+      WHERE model_type = 'Aimline' AND enroll_status = 0
+        AND expected_round_selection = 'Current' AND {where}
+    student_column: student_number
+    cube_rows_query:
+      dimensions:
+        - student_assessment_expectations_view.lea_student_identifier
+      filters:
+        - member: student_assessment_expectations_view.enrollment_status
+          operator: equals
+          values: [Currently Enrolled]
+        - member: student_assessment_expectations_view.is_current_administration
+          operator: equals
+          values: ["true"]
+        - member: student_assessment_expectations_view.is_progress_goal_expected
+          operator: equals
+          values: ["true"]
+    student_member: student_assessment_expectations_view.lea_student_identifier
+
+  - name: Region Overview PM Aim - BAN 7
+    measure: pct_aimline_not_tested
+    # Model Type, Enroll Status and Expected Round Selection have no Cube
+    # member that takes the same values, so their published defaults are fixed
+    # logic on each side: the SQL's WHERE, and the Cube query's filters.
+    cube_query:
+      measures: [student_assessment_expectations_view.pct_aimline_not_tested]
+      filters:
+        - member: student_assessment_expectations_view.enrollment_status
+          operator: equals
+          values: [Currently Enrolled]
+        - member: student_assessment_expectations_view.is_current_administration
+          operator: equals
+          values: ["true"]
+    sql: |-
+      SELECT 'all' AS __all{dims},
+        COUNT(DISTINCT IF(aimline_category = 'Not Tested', student_number, NULL))
+          / NULLIF(COUNT(DISTINCT student_number), 0) AS value
+      FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
+      WHERE model_type = 'Aimline' AND enroll_status = 0
+        AND expected_round_selection = 'Current' AND {where}
+      GROUP BY __all{dims}
+    keys: []
+    decimals: 1
+    percent: true
+    export_names: { value: BAN 7 - Rate }
+    filters:
+      - {
+          caption: Academic Year,
+          column: academic_year,
+          member: student_assessment_expectations_view.academic_year,
+          values: ["2026"],
+        }
+      - {
+          caption: "Grade Level ",
+          column: grade_level,
+          member: student_assessment_expectations_view.grade_level,
+          values: ["3", "4", "5", "6", "7", "8"],
+        }
+      - {
+          caption: Granularity Options,
+          column: expected_measure_standard,
+          member: student_assessment_expectations_view.response_type_code,
+          values: [Reading Accuracy (ORF-Accu)],
+        }
+      - {
+          caption: Expected Test (copy),
+          column: expected_test,
+          member: student_assessment_expectations_view.pm_season,
+          values: [BOY->MOY, MOY->EOY],
+        }
+      - {
+          caption: Region,
+          column: region,
+          member: student_assessment_expectations_view.region_name,
+        }
+      - {
+          caption: "School  ",
+          column: school,
+          member: student_assessment_expectations_view.abbreviation,
+        }
+      - {
+          caption: "504",
+          column: is_504,
+          member: student_assessment_expectations_view.is_504,
+        }
+      - {
+          caption: NJ Student Tier,
+          column: nj_student_tier,
+          member: student_assessment_expectations_view.bucket,
+        }
+      - {
+          caption: Aimline Cohort Level,
+          column: aimline_cohort_level,
+          member: student_assessment_expectations_view.progress_goal_cohort_level,
+        }
+      - { caption: Model Type, column: model_type, member: null }
+      - { caption: Enroll Status, column: enroll_status, member: null }
+      - {
+          caption: Expected Round Selection,
+          column: expected_round_selection,
+          member: null,
+        }
+      - { caption: SIPPS, column: null, member: null }
+      - { caption: ML, column: null, member: null }
+      - { caption: Advisory, column: advisory, member: null }
+      - { caption: GT, column: gifted_and_talented, member: null }
+      - { caption: Has IEP, column: iep_status, member: null }
+      - { caption: MTSS Enrollment, column: mtss_enrollment, member: null }
+    formulas:
+      - number: BAN 7 - Rate
+        dashboard: >-
+          Aimline students whose measure standard reads Not Tested, over aimline
+          students expected in the current round.
+        cube: >-
+          pct_aimline_not_tested: count_aimline_not_tested over
+          count_aimline_students.
+        confirmed_on: draft
+        workbook_published: "2026-12-17T10:13:53+00:00"
+        member_fingerprints:
+          student_assessment_expectations_view.pct_aimline_not_tested: ""
+    rows_sql: |-
+      SELECT student_number, aimline_category AS value_1
+      FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
+      WHERE model_type = 'Aimline' AND enroll_status = 0
+        AND expected_round_selection = 'Current' AND {where}
+    student_column: student_number
+    cube_rows_query:
+      dimensions:
+        - student_assessment_expectations_view.lea_student_identifier
+        - student_assessment_expectations_view.progress_goal_category
+      filters:
+        - member: student_assessment_expectations_view.enrollment_status
+          operator: equals
+          values: [Currently Enrolled]
+        - member: student_assessment_expectations_view.is_current_administration
+          operator: equals
+          values: ["true"]
+        - member: student_assessment_expectations_view.is_progress_goal_expected
+          operator: equals
+          values: ["true"]
+    student_member: student_assessment_expectations_view.lea_student_identifier
+
+  - name: Region Overview PM Aim - Bars
+    measure: count_aimline_students
+    cube_query:
+      measures: [student_assessment_expectations_view.count_aimline_students]
+      dimensions:
+        - student_assessment_expectations_view.progress_goal_category
+        - student_assessment_expectations_view.abbreviation
+      filters:
+        - member: student_assessment_expectations_view.enrollment_status
+          operator: equals
+          values: [Currently Enrolled]
+        - member: student_assessment_expectations_view.is_current_administration
+          operator: equals
+          values: ["true"]
+    sql: |-
+      SELECT aimline_category, school{dims},
+        COUNT(DISTINCT student_number) AS value
+      FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
+      WHERE model_type = 'Aimline' AND enroll_status = 0
+        AND expected_round_selection = 'Current' AND {where}
+      GROUP BY aimline_category, school{dims}
+    keys: [aimline_category, school]
+    decimals: 0
+    percent: false
+    export_names:
+      aimline_category: Category Status
+      school: School (AIM)
+      value: Distinct count of Student Number
+    filters:
+      - {
+          caption: Academic Year,
+          column: academic_year,
+          member: student_assessment_expectations_view.academic_year,
+          values: ["2026"],
+        }
+      - {
+          caption: "Grade Level ",
+          column: grade_level,
+          member: student_assessment_expectations_view.grade_level,
+          values: ["3", "4", "5", "6", "7", "8"],
+        }
+      - {
+          caption: Granularity Options,
+          column: expected_measure_standard,
+          member: student_assessment_expectations_view.response_type_code,
+          values: [Reading Accuracy (ORF-Accu)],
+        }
+      - {
+          caption: Expected Test (copy),
+          column: expected_test,
+          member: student_assessment_expectations_view.pm_season,
+          values: [BOY->MOY, MOY->EOY],
+        }
+      - {
+          caption: Region,
+          column: region,
+          member: student_assessment_expectations_view.region_name,
+        }
+      - {
+          caption: "School  ",
+          column: school,
+          member: student_assessment_expectations_view.abbreviation,
+        }
+      - {
+          caption: "504",
+          column: is_504,
+          member: student_assessment_expectations_view.is_504,
+        }
+      - {
+          caption: NJ Student Tier,
+          column: nj_student_tier,
+          member: student_assessment_expectations_view.bucket,
+        }
+      - {
+          caption: Aimline Cohort Level,
+          column: aimline_cohort_level,
+          member: student_assessment_expectations_view.progress_goal_cohort_level,
+        }
+      - { caption: Model Type, column: model_type, member: null }
+      - { caption: Enroll Status, column: enroll_status, member: null }
+      - {
+          caption: Expected Round Selection,
+          column: expected_round_selection,
+          member: null,
+        }
+      - { caption: SIPPS, column: null, member: null }
+      - { caption: ML, column: null, member: null }
+      - { caption: Advisory, column: advisory, member: null }
+      - { caption: GT, column: gifted_and_talented, member: null }
+      - { caption: Has IEP, column: iep_status, member: null }
+      - { caption: MTSS Enrollment, column: mtss_enrollment, member: null }
+    formulas:
+      - number: Bars
+        dashboard: >-
+          Aimline students expected in the current round, per aimline category
+          of the measure standard and school.
+        cube: >-
+          count_aimline_students grouped by progress_goal_category and
+          abbreviation.
+        confirmed_on: draft
+        workbook_published: "2026-12-17T10:13:53+00:00"
+        member_fingerprints:
+          student_assessment_expectations_view.count_aimline_students: ""
+    rows_sql: |-
+      SELECT aimline_category, school, student_number
+      FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
+      WHERE model_type = 'Aimline' AND enroll_status = 0
+        AND expected_round_selection = 'Current' AND {where}
+    student_column: student_number
+    cube_rows_query:
+      dimensions:
+        - student_assessment_expectations_view.progress_goal_category
+        - student_assessment_expectations_view.abbreviation
+        - student_assessment_expectations_view.lea_student_identifier
+      filters:
+        - member: student_assessment_expectations_view.enrollment_status
+          operator: equals
+          values: [Currently Enrolled]
+        - member: student_assessment_expectations_view.is_current_administration
+          operator: equals
+          values: ["true"]
+        - member: student_assessment_expectations_view.is_progress_goal_expected
+          operator: equals
+          values: ["true"]
+    student_member: student_assessment_expectations_view.lea_student_identifier
+
+  - name: Region Overview PM Aim - Repeat Misses
+    measure: pct_aimline_two_rounds_below
+    cube_query:
+      measures:
+        [student_assessment_expectations_view.pct_aimline_two_rounds_below]
+      dimensions:
+        - student_assessment_expectations_view.response_type_code
+      filters:
+        - member: student_assessment_expectations_view.enrollment_status
+          operator: equals
+          values: [Currently Enrolled]
+        - member: student_assessment_expectations_view.is_current_administration
+          operator: equals
+          values: ["true"]
+        - member: student_assessment_expectations_view.response_type_code
+          operator: set
+        - member: student_assessment_expectations_view.pct_aimline_two_rounds_below
+          operator: gte
+          values: ["0.01"]
+    sql: |-
+      SELECT expected_measure_standard{dims},
+        COUNT(DISTINCT IF(missed_aimline_consecutive = 1, student_number, NULL)) / NULLIF(COUNT(DISTINCT student_number), 0) AS value
+      FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
+      WHERE model_type = 'Aimline' AND enroll_status = 0
+        AND expected_round_selection = 'Current' AND {where}
+      GROUP BY expected_measure_standard{dims}
+      HAVING value >= 0.01
+    keys: [expected_measure_standard]
+    decimals: 2
+    percent: true
+    export_names:
+      expected_measure_standard: Expected Measure Standard
+      value: AL Repeat Miss Share
+    filters:
+      - {
+          caption: Academic Year,
+          column: academic_year,
+          member: student_assessment_expectations_view.academic_year,
+          values: ["2026"],
+        }
+      - {
+          caption: "Grade Level ",
+          column: grade_level,
+          member: student_assessment_expectations_view.grade_level,
+          values: ["3", "4", "5", "6", "7", "8"],
+        }
+      - {
+          caption: Expected Test (copy),
+          column: expected_test,
+          member: student_assessment_expectations_view.pm_season,
+          values: [BOY->MOY, MOY->EOY],
+        }
+      - {
+          caption: Region,
+          column: region,
+          member: student_assessment_expectations_view.region_name,
+        }
+      - {
+          caption: "School  ",
+          column: school,
+          member: student_assessment_expectations_view.abbreviation,
+        }
+      - {
+          caption: "504",
+          column: is_504,
+          member: student_assessment_expectations_view.is_504,
+        }
+      - {
+          caption: NJ Student Tier,
+          column: nj_student_tier,
+          member: student_assessment_expectations_view.bucket,
+        }
+      - {
+          caption: Aimline Cohort Level,
+          column: aimline_cohort_level,
+          member: student_assessment_expectations_view.progress_goal_cohort_level,
+        }
+      - { caption: Model Type, column: model_type, member: null }
+      - { caption: Enroll Status, column: enroll_status, member: null }
+      - {
+          caption: Expected Round Selection,
+          column: expected_round_selection,
+          member: null,
+        }
+      - { caption: SIPPS, column: null, member: null }
+      - { caption: ML, column: null, member: null }
+      - { caption: Advisory, column: advisory, member: null }
+      - { caption: GT, column: gifted_and_talented, member: null }
+      - { caption: Has IEP, column: iep_status, member: null }
+      - { caption: MTSS Enrollment, column: mtss_enrollment, member: null }
+    formulas:
+      - number: Repeat Misses
+        dashboard: >-
+          Per measure standard, aimline students below the aimline this round
+          and the one before, over aimline students expected; standards at 1% or
+          more.
+        cube: >-
+          pct_aimline_two_rounds_below per response_type_code, standards at 1%
+          or more.
+        confirmed_on: draft
+        workbook_published: "2026-12-17T10:13:53+00:00"
+        member_fingerprints:
+          student_assessment_expectations_view.pct_aimline_two_rounds_below: ""
+    rows_sql: |-
+      SELECT expected_measure_standard, student_number, CAST(missed_aimline_consecutive = 1 AS STRING) AS value_1
+      FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
+      WHERE model_type = 'Aimline' AND enroll_status = 0
+        AND expected_round_selection = 'Current' AND {where}
+    student_column: student_number
+    cube_rows_query:
+      dimensions:
+        - student_assessment_expectations_view.response_type_code
+        - student_assessment_expectations_view.lea_student_identifier
+        - student_assessment_expectations_view.is_two_rounds_below_progress_goal
+      filters:
+        - member: student_assessment_expectations_view.enrollment_status
+          operator: equals
+          values: [Currently Enrolled]
+        - member: student_assessment_expectations_view.is_current_administration
+          operator: equals
+          values: ["true"]
+        - member: student_assessment_expectations_view.is_progress_goal_expected
+          operator: equals
+          values: ["true"]
+    student_member: student_assessment_expectations_view.lea_student_identifier
+
+  - name: Region Overview PM Aim - Trend
+    measure: count_aimline_students
+    cube_query:
+      measures: [student_assessment_expectations_view.count_aimline_students]
+      dimensions:
+        - student_assessment_expectations_view.progress_goal_category
+        - student_assessment_expectations_view.pm_round_number
+      filters:
+        - member: student_assessment_expectations_view.enrollment_status
+          operator: equals
+          values: [Currently Enrolled]
+    sql: |-
+      SELECT aimline_category, expected_round_number{dims},
+        COUNT(DISTINCT student_number) AS value
+      FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
+      WHERE model_type = 'Aimline' AND enroll_status = 0 AND {where}
+      GROUP BY aimline_category, expected_round_number{dims}
+    keys: [aimline_category, expected_round_number]
+    decimals: 0
+    percent: false
+    export_names:
+      aimline_category: Category Status
+      expected_round_number: Expected Round
+      value: Distinct count of Student Number
+    filters:
+      - {
+          caption: Academic Year,
+          column: academic_year,
+          member: student_assessment_expectations_view.academic_year,
+          values: ["2026"],
+        }
+      - {
+          caption: "Grade Level ",
+          column: grade_level,
+          member: student_assessment_expectations_view.grade_level,
+          values: ["3", "4", "5", "6", "7", "8"],
+        }
+      - {
+          caption: Granularity Options,
+          column: expected_measure_standard,
+          member: student_assessment_expectations_view.response_type_code,
+          values: [Reading Accuracy (ORF-Accu)],
+        }
+      - {
+          caption: Region,
+          column: region,
+          member: student_assessment_expectations_view.region_name,
+        }
+      - {
+          caption: "School  ",
+          column: school,
+          member: student_assessment_expectations_view.abbreviation,
+        }
+      - {
+          caption: "504",
+          column: is_504,
+          member: student_assessment_expectations_view.is_504,
+        }
+      - {
+          caption: NJ Student Tier,
+          column: nj_student_tier,
+          member: student_assessment_expectations_view.bucket,
+        }
+      - {
+          caption: Aimline Cohort Level,
+          column: aimline_cohort_level,
+          member: student_assessment_expectations_view.progress_goal_cohort_level,
+        }
+      - { caption: Model Type, column: model_type, member: null }
+      - { caption: Enroll Status, column: enroll_status, member: null }
+      - {
+          caption: Expected Round Selection,
+          column: expected_round_selection,
+          member: null,
+        }
+      - { caption: SIPPS, column: null, member: null }
+      - { caption: ML, column: null, member: null }
+      - { caption: Advisory, column: advisory, member: null }
+      - { caption: GT, column: gifted_and_talented, member: null }
+      - { caption: Has IEP, column: iep_status, member: null }
+      - { caption: MTSS Enrollment, column: mtss_enrollment, member: null }
+      - {
+          caption: Expected Test,
+          column: expected_test,
+          member: student_assessment_expectations_view.pm_season,
+          values: [BOY->MOY],
+        }
+    formulas:
+      - number: Trend
+        dashboard: >-
+          Aimline students expected in each round of the season, per aimline
+          category of the measure standard.
+        cube: >-
+          count_aimline_students grouped by progress_goal_category and
+          pm_round_number.
+        confirmed_on: draft
+        workbook_published: "2026-12-17T10:13:53+00:00"
+        member_fingerprints:
+          student_assessment_expectations_view.count_aimline_students: ""
+    rows_sql: |-
+      SELECT aimline_category, expected_round_number, student_number
+      FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
+      WHERE model_type = 'Aimline' AND enroll_status = 0 AND {where}
+    student_column: student_number
+    cube_rows_query:
+      dimensions:
+        - student_assessment_expectations_view.progress_goal_category
+        - student_assessment_expectations_view.pm_round_number
+        - student_assessment_expectations_view.lea_student_identifier
+      filters:
+        - member: student_assessment_expectations_view.enrollment_status
+          operator: equals
+          values: [Currently Enrolled]
+        - member: student_assessment_expectations_view.is_progress_goal_expected
+          operator: equals
+          values: ["true"]
+    student_member: student_assessment_expectations_view.lea_student_identifier
+
   - name: Region Overview BM - Admin Benchmark Student Mobility Report - Region
     measure: sum_region_students_needed
     # Assessment Type and Model Type keep Benchmark rows, and Benchmark Season
