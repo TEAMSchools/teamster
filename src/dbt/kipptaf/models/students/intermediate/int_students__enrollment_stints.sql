@@ -300,9 +300,8 @@ with
             exit_code_kf,
             exit_code_ts,
             is_self_contained,
-
-            /* Focus only */
-            cast(null as bool) as focus_is_504,
+            districtcoderesident_stint,
+            is_504,
         from powerschool_conformed
 
         union all
@@ -371,8 +370,10 @@ with
             cast(null as string) as exit_code_kf,
             cast(null as string) as exit_code_ts,
             cast(null as bool) as is_self_contained,
+            cast(null as string) as districtcoderesident_stint,
 
-            focus_is_504,
+            -- a Miami null means the Focus flag is unset, not a negative
+            focus_is_504 as is_504,
         from focus_final
     ),
 
@@ -408,33 +409,6 @@ with
                 order by academic_year desc, entrydate desc, exitdate desc, schoolid asc
             ) as rn_school_level,
         from with_region
-    ),
-
-    stint_windows as (
-        select
-            sf.*,
-
-            if(
-                sf.reenrollments_dcid is not null,
-                njr.districtcoderesident,
-                njs.districtcoderesident
-            ) as districtcoderesident_stint,
-
-            -- a Miami null means the Focus flag is unset, not a negative
-            if(
-                sf.region = 'Miami',
-                sf.focus_is_504,
-                coalesce(njr.pid_504_tf, njs.is_504, false)
-            ) as is_504,
-        from stint_flags as sf
-        left join
-            {{ ref("stg_powerschool__s_nj_stu_x") }} as njs
-            on sf.students_dcid = njs.studentsdcid
-            and sf._dbt_source_project = njs._dbt_source_project
-        left join
-            {{ ref("stg_powerschool__s_nj_ren_x") }} as njr
-            on sf.reenrollments_dcid = njr.reenrollmentsdcid
-            and sf._dbt_source_project = njr._dbt_source_project
     )
 
 select
@@ -521,4 +495,4 @@ select
     max(is_enrolled_mar15_stint) over (
         partition by student_number, academic_year, _dbt_source_project
     ) as is_enrolled_mar15,
-from stint_windows
+from stint_flags
