@@ -7,17 +7,6 @@ with
             assignment_status__reason_code__code_value as reason_code,
             assignment_status__reason_code__name as reason_name,
             assignment_status__effective_date as effective_date_start,
-
-            coalesce(
-                date_sub(
-                    lead(assignment_status__effective_date) over (
-                        partition by item_id
-                        order by assignment_status__effective_date asc
-                    ),
-                    interval 1 day
-                ),
-                date '9999-12-31'
-            ) as effective_date_end,
         from {{ ref("int_adp_workforce_now__workers__work_assignments") }}
         where
             rn_assignment_status_effective_date = 1
@@ -88,16 +77,6 @@ with
             job_function_code__code_value as job_function_code,
 
             coalesce(job_code__long_name, job_code__short_name) as job_code_name,
-
-            coalesce(
-                date_sub(
-                    lead(effective_date_start) over (
-                        partition by item_id order by effective_date_start asc
-                    ),
-                    interval 1 day
-                ),
-                date '9999-12-31'
-            ) as effective_date_end,
         from assignment_lags
         where job_hash != job_hash_lag
     ),
@@ -109,54 +88,18 @@ with
             worker_type_code__code_value as worker_type_code,
             worker_type_code__name as worker_type_name,
             benefits_eligibility_class__group_code__name as benefits_eligibility_class,
-
-            coalesce(
-                date_sub(
-                    lead(effective_date_start) over (
-                        partition by item_id order by effective_date_start asc
-                    ),
-                    interval 1 day
-                ),
-                date '9999-12-31'
-            ) as effective_date_end,
         from assignment_lags
         where type_hash != type_hash_lag
     ),
 
     location_changes as (
-        select
-            item_id,
-            effective_date_start,
-            location_key,
-
-            coalesce(
-                date_sub(
-                    lead(effective_date_start) over (
-                        partition by item_id order by effective_date_start asc
-                    ),
-                    interval 1 day
-                ),
-                date '9999-12-31'
-            ) as effective_date_end,
+        select item_id, effective_date_start, location_key,
         from assignment_lags
-        where coalesce(location_key, '') != coalesce(location_key_lag, '')
+        where location_key is distinct from location_key_lag
     ),
 
     primary_changes as (
-        select
-            item_id,
-            effective_date_start,
-            primary_indicator,
-
-            coalesce(
-                date_sub(
-                    lead(effective_date_start) over (
-                        partition by item_id order by effective_date_start asc
-                    ),
-                    interval 1 day
-                ),
-                date '9999-12-31'
-            ) as effective_date_end,
+        select item_id, effective_date_start, primary_indicator,
         from assignment_lags
         where primary_hash != primary_hash_lag
     ),
@@ -244,17 +187,6 @@ with
             department_name,
             cost_number_code,
             cost_number_name,
-
-            coalesce(
-                date_sub(
-                    lead(effective_date_start) over (
-                        partition by item_id, assignment_type
-                        order by effective_date_start asc
-                    ),
-                    interval 1 day
-                ),
-                date '9999-12-31'
-            ) as effective_date_end,
         from org_unit_lags
         where attribute_hash != attribute_hash_lag
     ),
@@ -289,16 +221,6 @@ with
             rt.effective_date_start,
 
             en.employee_number as manager_employee_number,
-
-            coalesce(
-                date_sub(
-                    lead(rt.effective_date_start) over (
-                        partition by rt.item_id order by rt.effective_date_start asc
-                    ),
-                    interval 1 day
-                ),
-                date '9999-12-31'
-            ) as effective_date_end,
         from reports_to_lags as rt
         left join
             {{ ref("stg_adp_workforce_now__workers") }} as w
@@ -309,219 +231,257 @@ with
             on w.worker_id__id_value = en.adp_associate_id
             and en.is_active
         where rt.attribute_hash != rt.attribute_hash_lag
+    ),
+
+    periods as (
+        select
+            'status' as period_type,
+            item_id,
+            cast(null as string) as assignment_type,
+            effective_date_start,
+            status_code,
+            status_name,
+            reason_code,
+            reason_name,
+            cast(null as string) as job_title,
+            cast(null as string) as job_code,
+            cast(null as string) as job_code_name,
+            cast(null as string) as job_function_code,
+            cast(null as string) as job_function_description,
+            cast(null as string) as worker_type_code,
+            cast(null as string) as worker_type_name,
+            cast(null as string) as benefits_eligibility_class,
+            cast(null as string) as business_unit_code,
+            cast(null as string) as business_unit_name,
+            cast(null as string) as department_code,
+            cast(null as string) as department_name,
+            cast(null as string) as cost_number_code,
+            cast(null as string) as cost_number_name,
+            cast(null as string) as location_key,
+            cast(null as bool) as primary_indicator,
+            cast(null as int64) as manager_employee_number,
+        from status_changes
+
+        union all
+
+        select
+            'job' as period_type,
+            item_id,
+            cast(null as string) as assignment_type,
+            effective_date_start,
+            cast(null as string) as status_code,
+            cast(null as string) as status_name,
+            cast(null as string) as reason_code,
+            cast(null as string) as reason_name,
+            job_title,
+            job_code,
+            job_code_name,
+            job_function_code,
+            job_function_description,
+            cast(null as string) as worker_type_code,
+            cast(null as string) as worker_type_name,
+            cast(null as string) as benefits_eligibility_class,
+            cast(null as string) as business_unit_code,
+            cast(null as string) as business_unit_name,
+            cast(null as string) as department_code,
+            cast(null as string) as department_name,
+            cast(null as string) as cost_number_code,
+            cast(null as string) as cost_number_name,
+            cast(null as string) as location_key,
+            cast(null as bool) as primary_indicator,
+            cast(null as int64) as manager_employee_number,
+        from job_changes
+
+        union all
+
+        select
+            'worker_type' as period_type,
+            item_id,
+            cast(null as string) as assignment_type,
+            effective_date_start,
+            cast(null as string) as status_code,
+            cast(null as string) as status_name,
+            cast(null as string) as reason_code,
+            cast(null as string) as reason_name,
+            cast(null as string) as job_title,
+            cast(null as string) as job_code,
+            cast(null as string) as job_code_name,
+            cast(null as string) as job_function_code,
+            cast(null as string) as job_function_description,
+            worker_type_code,
+            worker_type_name,
+            benefits_eligibility_class,
+            cast(null as string) as business_unit_code,
+            cast(null as string) as business_unit_name,
+            cast(null as string) as department_code,
+            cast(null as string) as department_name,
+            cast(null as string) as cost_number_code,
+            cast(null as string) as cost_number_name,
+            cast(null as string) as location_key,
+            cast(null as bool) as primary_indicator,
+            cast(null as int64) as manager_employee_number,
+        from type_changes
+
+        union all
+
+        select
+            'organizational_unit' as period_type,
+            item_id,
+            assignment_type,
+            effective_date_start,
+            cast(null as string) as status_code,
+            cast(null as string) as status_name,
+            cast(null as string) as reason_code,
+            cast(null as string) as reason_name,
+            cast(null as string) as job_title,
+            cast(null as string) as job_code,
+            cast(null as string) as job_code_name,
+            cast(null as string) as job_function_code,
+            cast(null as string) as job_function_description,
+            cast(null as string) as worker_type_code,
+            cast(null as string) as worker_type_name,
+            cast(null as string) as benefits_eligibility_class,
+            business_unit_code,
+            business_unit_name,
+            department_code,
+            department_name,
+            cost_number_code,
+            cost_number_name,
+            cast(null as string) as location_key,
+            cast(null as bool) as primary_indicator,
+            cast(null as int64) as manager_employee_number,
+        from org_unit_changes
+
+        union all
+
+        select
+            'location' as period_type,
+            item_id,
+            cast(null as string) as assignment_type,
+            effective_date_start,
+            cast(null as string) as status_code,
+            cast(null as string) as status_name,
+            cast(null as string) as reason_code,
+            cast(null as string) as reason_name,
+            cast(null as string) as job_title,
+            cast(null as string) as job_code,
+            cast(null as string) as job_code_name,
+            cast(null as string) as job_function_code,
+            cast(null as string) as job_function_description,
+            cast(null as string) as worker_type_code,
+            cast(null as string) as worker_type_name,
+            cast(null as string) as benefits_eligibility_class,
+            cast(null as string) as business_unit_code,
+            cast(null as string) as business_unit_name,
+            cast(null as string) as department_code,
+            cast(null as string) as department_name,
+            cast(null as string) as cost_number_code,
+            cast(null as string) as cost_number_name,
+            location_key,
+            cast(null as bool) as primary_indicator,
+            cast(null as int64) as manager_employee_number,
+        from location_changes
+
+        union all
+
+        select
+            'primary' as period_type,
+            item_id,
+            cast(null as string) as assignment_type,
+            effective_date_start,
+            cast(null as string) as status_code,
+            cast(null as string) as status_name,
+            cast(null as string) as reason_code,
+            cast(null as string) as reason_name,
+            cast(null as string) as job_title,
+            cast(null as string) as job_code,
+            cast(null as string) as job_code_name,
+            cast(null as string) as job_function_code,
+            cast(null as string) as job_function_description,
+            cast(null as string) as worker_type_code,
+            cast(null as string) as worker_type_name,
+            cast(null as string) as benefits_eligibility_class,
+            cast(null as string) as business_unit_code,
+            cast(null as string) as business_unit_name,
+            cast(null as string) as department_code,
+            cast(null as string) as department_name,
+            cast(null as string) as cost_number_code,
+            cast(null as string) as cost_number_name,
+            cast(null as string) as location_key,
+            primary_indicator,
+            cast(null as int64) as manager_employee_number,
+        from primary_changes
+
+        union all
+
+        select
+            'reporting_relationship' as period_type,
+            item_id,
+            cast(null as string) as assignment_type,
+            effective_date_start,
+            cast(null as string) as status_code,
+            cast(null as string) as status_name,
+            cast(null as string) as reason_code,
+            cast(null as string) as reason_name,
+            cast(null as string) as job_title,
+            cast(null as string) as job_code,
+            cast(null as string) as job_code_name,
+            cast(null as string) as job_function_code,
+            cast(null as string) as job_function_description,
+            cast(null as string) as worker_type_code,
+            cast(null as string) as worker_type_name,
+            cast(null as string) as benefits_eligibility_class,
+            cast(null as string) as business_unit_code,
+            cast(null as string) as business_unit_name,
+            cast(null as string) as department_code,
+            cast(null as string) as department_name,
+            cast(null as string) as cost_number_code,
+            cast(null as string) as cost_number_name,
+            cast(null as string) as location_key,
+            cast(null as bool) as primary_indicator,
+            manager_employee_number,
+        from reporting_changes
+    ),
+
+    periods_next as (
+        select
+            *,
+
+            lead(effective_date_start) over (
+                partition by period_type, item_id, assignment_type
+                order by effective_date_start asc
+            ) as next_effective_date_start,
+        from periods
     )
 
 select
-    'status' as period_type,
+    period_type,
     item_id,
-    cast(null as string) as assignment_type,
+    assignment_type,
     effective_date_start,
-    effective_date_end,
     status_code,
     status_name,
     reason_code,
     reason_name,
-    cast(null as string) as job_title,
-    cast(null as string) as job_code,
-    cast(null as string) as job_code_name,
-    cast(null as string) as job_function_code,
-    cast(null as string) as job_function_description,
-    cast(null as string) as worker_type_code,
-    cast(null as string) as worker_type_name,
-    cast(null as string) as benefits_eligibility_class,
-    cast(null as string) as business_unit_code,
-    cast(null as string) as business_unit_name,
-    cast(null as string) as department_code,
-    cast(null as string) as department_name,
-    cast(null as string) as cost_number_code,
-    cast(null as string) as cost_number_name,
-    cast(null as string) as location_key,
-    cast(null as bool) as primary_indicator,
-    cast(null as int64) as manager_employee_number,
-from status_changes
-
-union all
-
-select
-    'job' as period_type,
-    item_id,
-    cast(null as string) as assignment_type,
-    effective_date_start,
-    effective_date_end,
-    cast(null as string) as status_code,
-    cast(null as string) as status_name,
-    cast(null as string) as reason_code,
-    cast(null as string) as reason_name,
     job_title,
     job_code,
     job_code_name,
     job_function_code,
     job_function_description,
-    cast(null as string) as worker_type_code,
-    cast(null as string) as worker_type_name,
-    cast(null as string) as benefits_eligibility_class,
-    cast(null as string) as business_unit_code,
-    cast(null as string) as business_unit_name,
-    cast(null as string) as department_code,
-    cast(null as string) as department_name,
-    cast(null as string) as cost_number_code,
-    cast(null as string) as cost_number_name,
-    cast(null as string) as location_key,
-    cast(null as bool) as primary_indicator,
-    cast(null as int64) as manager_employee_number,
-from job_changes
-
-union all
-
-select
-    'worker_type' as period_type,
-    item_id,
-    cast(null as string) as assignment_type,
-    effective_date_start,
-    effective_date_end,
-    cast(null as string) as status_code,
-    cast(null as string) as status_name,
-    cast(null as string) as reason_code,
-    cast(null as string) as reason_name,
-    cast(null as string) as job_title,
-    cast(null as string) as job_code,
-    cast(null as string) as job_code_name,
-    cast(null as string) as job_function_code,
-    cast(null as string) as job_function_description,
     worker_type_code,
     worker_type_name,
     benefits_eligibility_class,
-    cast(null as string) as business_unit_code,
-    cast(null as string) as business_unit_name,
-    cast(null as string) as department_code,
-    cast(null as string) as department_name,
-    cast(null as string) as cost_number_code,
-    cast(null as string) as cost_number_name,
-    cast(null as string) as location_key,
-    cast(null as bool) as primary_indicator,
-    cast(null as int64) as manager_employee_number,
-from type_changes
-
-union all
-
-select
-    'organizational_unit' as period_type,
-    item_id,
-    assignment_type,
-    effective_date_start,
-    effective_date_end,
-    cast(null as string) as status_code,
-    cast(null as string) as status_name,
-    cast(null as string) as reason_code,
-    cast(null as string) as reason_name,
-    cast(null as string) as job_title,
-    cast(null as string) as job_code,
-    cast(null as string) as job_code_name,
-    cast(null as string) as job_function_code,
-    cast(null as string) as job_function_description,
-    cast(null as string) as worker_type_code,
-    cast(null as string) as worker_type_name,
-    cast(null as string) as benefits_eligibility_class,
     business_unit_code,
     business_unit_name,
     department_code,
     department_name,
     cost_number_code,
     cost_number_name,
-    cast(null as string) as location_key,
-    cast(null as bool) as primary_indicator,
-    cast(null as int64) as manager_employee_number,
-from org_unit_changes
-
-union all
-
-select
-    'location' as period_type,
-    item_id,
-    cast(null as string) as assignment_type,
-    effective_date_start,
-    effective_date_end,
-    cast(null as string) as status_code,
-    cast(null as string) as status_name,
-    cast(null as string) as reason_code,
-    cast(null as string) as reason_name,
-    cast(null as string) as job_title,
-    cast(null as string) as job_code,
-    cast(null as string) as job_code_name,
-    cast(null as string) as job_function_code,
-    cast(null as string) as job_function_description,
-    cast(null as string) as worker_type_code,
-    cast(null as string) as worker_type_name,
-    cast(null as string) as benefits_eligibility_class,
-    cast(null as string) as business_unit_code,
-    cast(null as string) as business_unit_name,
-    cast(null as string) as department_code,
-    cast(null as string) as department_name,
-    cast(null as string) as cost_number_code,
-    cast(null as string) as cost_number_name,
     location_key,
-    cast(null as bool) as primary_indicator,
-    cast(null as int64) as manager_employee_number,
-from location_changes
-
-union all
-
-select
-    'primary' as period_type,
-    item_id,
-    cast(null as string) as assignment_type,
-    effective_date_start,
-    effective_date_end,
-    cast(null as string) as status_code,
-    cast(null as string) as status_name,
-    cast(null as string) as reason_code,
-    cast(null as string) as reason_name,
-    cast(null as string) as job_title,
-    cast(null as string) as job_code,
-    cast(null as string) as job_code_name,
-    cast(null as string) as job_function_code,
-    cast(null as string) as job_function_description,
-    cast(null as string) as worker_type_code,
-    cast(null as string) as worker_type_name,
-    cast(null as string) as benefits_eligibility_class,
-    cast(null as string) as business_unit_code,
-    cast(null as string) as business_unit_name,
-    cast(null as string) as department_code,
-    cast(null as string) as department_name,
-    cast(null as string) as cost_number_code,
-    cast(null as string) as cost_number_name,
-    cast(null as string) as location_key,
     primary_indicator,
-    cast(null as int64) as manager_employee_number,
-from primary_changes
-
-union all
-
-select
-    'reporting_relationship' as period_type,
-    item_id,
-    cast(null as string) as assignment_type,
-    effective_date_start,
-    effective_date_end,
-    cast(null as string) as status_code,
-    cast(null as string) as status_name,
-    cast(null as string) as reason_code,
-    cast(null as string) as reason_name,
-    cast(null as string) as job_title,
-    cast(null as string) as job_code,
-    cast(null as string) as job_code_name,
-    cast(null as string) as job_function_code,
-    cast(null as string) as job_function_description,
-    cast(null as string) as worker_type_code,
-    cast(null as string) as worker_type_name,
-    cast(null as string) as benefits_eligibility_class,
-    cast(null as string) as business_unit_code,
-    cast(null as string) as business_unit_name,
-    cast(null as string) as department_code,
-    cast(null as string) as department_name,
-    cast(null as string) as cost_number_code,
-    cast(null as string) as cost_number_name,
-    cast(null as string) as location_key,
-    cast(null as bool) as primary_indicator,
     manager_employee_number,
-from reporting_changes
+
+    coalesce(
+        date_sub(next_effective_date_start, interval 1 day), cast('9999-12-31' as date)
+    ) as effective_date_end,
+from periods_next
