@@ -2894,11 +2894,21 @@ sheets:
             - "1"
             - "2"
     sql: |-
-      SELECT academic_year, state, expected_test, grade_level, expected_measure_standard{dims},
-        AVG(measure_standard_score) AS value
-      FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
-      WHERE model_type = 'BM' AND grade_level IN (0, 1, 2) AND region IS NOT NULL
-        AND expected_measure_standard != 'Composite' AND {where}
+      WITH v AS (
+        -- A FIXED average: Tableau computes it before the sheet's filters, over every row of its grain.
+        SELECT academic_year, state, expected_test, expected_round_number, expected_grade_level, expected_measure_standard,
+          AVG(measure_standard_score) AS value
+        FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
+        GROUP BY academic_year, state, expected_test, expected_round_number, expected_grade_level, expected_measure_standard
+      ),
+      shown AS (
+        SELECT DISTINCT academic_year, state, expected_test, grade_level, expected_measure_standard, expected_round_number, expected_grade_level{dims}
+        FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
+        WHERE model_type = 'BM' AND grade_level IN (0, 1, 2) AND region IS NOT NULL
+          AND expected_measure_standard != 'Composite' AND {where}
+      )
+      SELECT shown.academic_year, shown.state, shown.expected_test, shown.grade_level, shown.expected_measure_standard{dims}, ANY_VALUE(v.value) AS value
+      FROM shown JOIN v USING (academic_year, state, expected_test, expected_round_number, expected_grade_level, expected_measure_standard)
       GROUP BY academic_year, state, expected_test, grade_level, expected_measure_standard{dims}
     keys:
       - academic_year
@@ -2910,12 +2920,17 @@ sheets:
     percent: false
     export_names:
       academic_year: Academic Year
-      state: State
+      state: Region
       expected_test: Expected Test
       grade_level: Expected Grade Level
       expected_measure_standard: Expected Measure Standard
       value: Measure Values
     export_aliases:
+      state:
+        NEW: NJ
+        CAM: NJ
+        PAT: NJ
+        MIA: FL
       academic_year:
         2020-2021: "2020"
         2021-2022: "2021"
@@ -3050,11 +3065,21 @@ sheets:
             - "1"
             - "2"
     sql: |-
-      SELECT academic_year, region, expected_test, grade_level, expected_measure_standard{dims},
-        AVG(measure_standard_score) AS value
-      FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
-      WHERE model_type = 'BM' AND grade_level IN (0, 1, 2) AND region IS NOT NULL
-        AND expected_measure_standard != 'Composite' AND {where}
+      WITH v AS (
+        -- A FIXED average: Tableau computes it before the sheet's filters, over every row of its grain.
+        SELECT academic_year, region, expected_test, expected_round_number, expected_grade_level, expected_measure_standard,
+          AVG(measure_standard_score) AS value
+        FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
+        GROUP BY academic_year, region, expected_test, expected_round_number, expected_grade_level, expected_measure_standard
+      ),
+      shown AS (
+        SELECT DISTINCT academic_year, region, expected_test, grade_level, expected_measure_standard, expected_round_number, expected_grade_level{dims}
+        FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
+        WHERE model_type = 'BM' AND grade_level IN (0, 1, 2) AND region IS NOT NULL
+          AND expected_measure_standard != 'Composite' AND {where}
+      )
+      SELECT shown.academic_year, shown.region, shown.expected_test, shown.grade_level, shown.expected_measure_standard{dims}, ANY_VALUE(v.value) AS value
+      FROM shown JOIN v USING (academic_year, region, expected_test, expected_round_number, expected_grade_level, expected_measure_standard)
       GROUP BY academic_year, region, expected_test, grade_level, expected_measure_standard{dims}
     keys:
       - academic_year
@@ -3210,11 +3235,21 @@ sheets:
             - "1"
             - "2"
     sql: |-
-      SELECT academic_year, school, expected_test, grade_level, expected_measure_standard{dims},
-        AVG(measure_standard_score) AS value
-      FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
-      WHERE model_type = 'BM' AND grade_level IN (0, 1, 2) AND region IS NOT NULL
-        AND expected_measure_standard != 'Composite' AND {where}
+      WITH v AS (
+        -- A FIXED average: Tableau computes it before the sheet's filters, over every row of its grain.
+        SELECT academic_year, school, expected_test, expected_round_number, expected_grade_level, expected_measure_standard,
+          AVG(measure_standard_score) AS value
+        FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
+        GROUP BY academic_year, school, expected_test, expected_round_number, expected_grade_level, expected_measure_standard
+      ),
+      shown AS (
+        SELECT DISTINCT academic_year, school, expected_test, grade_level, expected_measure_standard, expected_round_number, expected_grade_level{dims}
+        FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
+        WHERE model_type = 'BM' AND grade_level IN (0, 1, 2) AND region IS NOT NULL
+          AND expected_measure_standard != 'Composite' AND {where}
+      )
+      SELECT shown.academic_year, shown.school, shown.expected_test, shown.grade_level, shown.expected_measure_standard{dims}, ANY_VALUE(v.value) AS value
+      FROM shown JOIN v USING (academic_year, school, expected_test, expected_round_number, expected_grade_level, expected_measure_standard)
       GROUP BY academic_year, school, expected_test, grade_level, expected_measure_standard{dims}
     keys:
       - academic_year
@@ -3341,6 +3376,7 @@ sheets:
         - student_assessment_scores_view.avg_scale_score
       dimensions:
         - student_assessment_scores_view.academic_year
+        - student_assessment_scores_view.abbreviation
         - student_assessment_scores_view.homeroom_name
         - student_assessment_scores_view.administration_period
         - student_assessment_scores_view.grade_level
@@ -3365,14 +3401,26 @@ sheets:
             - "1"
             - "2"
     sql: |-
-      SELECT academic_year, advisory, expected_test, grade_level, expected_measure_standard{dims},
-        AVG(measure_standard_score) AS value
-      FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
-      WHERE model_type = 'BM' AND grade_level IN (0, 1, 2) AND region IS NOT NULL
-        AND expected_measure_standard != 'Composite' AND {where}
-      GROUP BY academic_year, advisory, expected_test, grade_level, expected_measure_standard{dims}
+      WITH v AS (
+        -- A FIXED average: Tableau computes it before the sheet's filters, over every row of its grain.
+        -- A school sits in one region, so the join leaves region out.
+        SELECT academic_year, region, school, IFNULL(advisory, '') AS advisory, expected_test, expected_round_number, expected_grade_level, expected_measure_standard,
+          AVG(measure_standard_score) AS value
+        FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
+        GROUP BY academic_year, region, school, IFNULL(advisory, ''), expected_test, expected_round_number, expected_grade_level, expected_measure_standard
+      ),
+      shown AS (
+        SELECT DISTINCT academic_year, school, IFNULL(advisory, '') AS advisory, expected_test, grade_level, expected_measure_standard, expected_round_number, expected_grade_level{dims}
+        FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
+        WHERE model_type = 'BM' AND grade_level IN (0, 1, 2) AND region IS NOT NULL
+          AND expected_measure_standard != 'Composite' AND {where}
+      )
+      SELECT shown.academic_year, shown.school, shown.advisory, shown.expected_test, shown.grade_level, shown.expected_measure_standard{dims}, ANY_VALUE(v.value) AS value
+      FROM shown JOIN v USING (academic_year, school, advisory, expected_test, expected_round_number, expected_grade_level, expected_measure_standard)
+      GROUP BY academic_year, school, advisory, expected_test, grade_level, expected_measure_standard{dims}
     keys:
       - academic_year
+      - school
       - advisory
       - expected_test
       - grade_level
@@ -3381,6 +3429,7 @@ sheets:
     percent: false
     export_names:
       academic_year: Academic Year
+      school: School
       advisory: Advisory
       expected_test: Expected Test
       grade_level: Expected Grade Level
@@ -3454,7 +3503,7 @@ sheets:
         member_fingerprints:
           student_assessment_scores_view.avg_scale_score: ""
     rows_sql: |-
-      SELECT academic_year, advisory, expected_test, grade_level, expected_measure_standard, schedule_student_number{dims}
+      SELECT academic_year, school, advisory, expected_test, grade_level, expected_measure_standard, schedule_student_number{dims}
       FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
       WHERE model_type = 'BM' AND grade_level IN (0, 1, 2) AND region IS NOT NULL
         AND expected_measure_standard != 'Composite' AND {where} AND measure_standard_score IS NOT NULL
@@ -3462,6 +3511,7 @@ sheets:
     cube_rows_query:
       dimensions:
         - student_assessment_scores_view.academic_year
+        - student_assessment_scores_view.abbreviation
         - student_assessment_scores_view.homeroom_name
         - student_assessment_scores_view.administration_period
         - student_assessment_scores_view.grade_level
@@ -3488,6 +3538,39 @@ sheets:
             - "2"
     student_member: student_assessment_scores_view.lea_student_identifier
 
+  - name: "Region Overview PM - Met Growth"
+    skip:
+      "Kept in Tableau by the owner's decision: PM growth between 2 user-chosen
+      rounds (https://app.asana.com/0/0/1221487903689124)"
+  - name: "Region Overview PM Growth - Student Roster"
+    skip:
+      "Kept in Tableau by the owner's decision: PM growth between 2 user-chosen
+      rounds (https://app.asana.com/0/0/1221487903689124)"
+  - name: "LP - Participation Unscheduled Students"
+    skip:
+      "Kept in Tableau by the owner's decision
+      (https://app.asana.com/0/0/1221480824911102)"
+  - name: "LP - Participation Untested Students"
+    skip:
+      "Lists the students behind a click on Participation Rates by School, which
+      is checked student by student"
+  - name: "School Overview BM - Composite Performance Growth Over Time Roster"
+    skip:
+      "Lists the students behind a click on Growth by Teacher, which is checked
+      student by student"
+  - name: "School Overview BM - School-Grade Measure Level Roster"
+    skip:
+      "Lists the students behind a click on School Performance, which is checked
+      student by student"
+  - name: "Region Overview PM - Student Roster"
+    skip:
+      "Lists the students behind a click on Region Overview PM - Met Goal, a
+      Cube gap (#6817)"
+  - name: "School Overview PM Aim - Roster"
+    skip:
+      "Lists the students behind a click on School Overview PM Aim - Bars, the
+      twin of Region Overview PM Aim - Bars, which is checked student by
+      student; Aimline History stays out of Cube by the owner's decision"
   - name: "Region Overview BM - Title"
     skip: Title, video and text sheets show no number
   - name: "Region Overview PM - Title"
