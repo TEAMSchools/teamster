@@ -14,10 +14,14 @@
 !scripts/install-claude-managed-settings.sh
 
 # dbt deps. Re-include whole folders: BuildKit drops a wildcard re-include
-# (`!src/dbt/*/packages.yml`) under a folder `*` excluded. Local build output
-# stays out; wildcard excludes work.
+# (`!src/dbt/*/packages.yml`) under a folder `*` excluded. COPY keeps what it
+# sends in a layer of its own, so local dotfiles (dotenv files, virtualenvs) and
+# build output stay out; wildcard excludes work.
 !src/dbt
+src/dbt/**/.*
+src/dbt/**/*.log
 src/dbt/**/dbt_packages
+src/dbt/**/dbt_internal_packages
 src/dbt/**/target
 src/dbt/**/logs
 
