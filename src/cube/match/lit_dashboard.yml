@@ -3820,8 +3820,8 @@ rules:
     text: >-
       The dashboard puts a student with no Benchmark composite in the start or
       end window in a Missing Assessment growth group; Cube's growth groups
-      cover only students with both scores, so it has no such group. Recorded on
-      purpose; the share's denominator differs the same way.
+      cover only students with both scores, so it has no such group, and the
+      share's denominator differs the same way. Cube should match the dashboard.
     higher: dashboard
     students: |-
       SELECT DISTINCT CAST(schedule_student_number AS STRING) AS student
@@ -3831,8 +3831,8 @@ rules:
       HAVING COUNTIF(measure_standard = 'Composite' AND period = 'BOY') = 0
         OR COUNTIF(measure_standard = 'Composite' AND period = 'MOY') = 0
     expected: [8500, 11500]
-    kind: deliberate
-    task: null
+    kind: cube_fix
+    task: https://github.com/TEAMSchools/teamster/issues/6817#issuecomment-7843554715
     sheets:
       - Region Overview BM - Composite Performance Growth by School (BOY to MOY)
       - School Overview BM - Composite Performance Growth by Teacher (BOY to
