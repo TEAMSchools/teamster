@@ -244,3 +244,19 @@ def test_an_exclusive_filter_is_never_exported_with_one_value():
         )
     ]
     assert setup_sheets._candidates(sheet, FakeWarehouse(), random.Random(1), 3) == []
+
+
+def test_export_count_counts_a_rosters_rows_per_key():
+    sheet = _sheet()
+    sheet.percent = False
+    sheet.decimals = 0
+    sheet.export_count = True
+    rows = [
+        {"Region": "Camden", "Student Number": "1"},
+        {"Region": "Camden", "Student Number": "2"},
+        {"Region": "Newark", "Student Number": "3"},
+    ]
+    assert setup_sheets._from_export(sheet, rows) == {
+        ("Camden",): 2.0,
+        ("Newark",): 1.0,
+    }

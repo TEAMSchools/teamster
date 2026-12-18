@@ -95,6 +95,8 @@ class Sheet:
             `value`, for setup's check of `sql` against the export.
         export_aliases: Per key, the names the workbook displays mapped back to
             the stored values (`{"region": {"CAM": "Camden"}}`).
+        export_count: For a roster, which shows no number: each key's value is
+            the count of export rows with that key, and `sql` counts students.
         export_rows: Export column values a row must have to be read, for a
             sheet whose export holds several measures in one column
             (`{"Measure Names": "Avg Scores by Standard - School-Level"}`).
@@ -123,6 +125,7 @@ class Sheet:
     export_names: dict[str, str] = field(default_factory=dict)
     export_aliases: dict[str, dict[str, str]] = field(default_factory=dict)
     export_rows: dict[str, str] = field(default_factory=dict)
+    export_count: bool = False
     worksheet: str = ""
     parameters: dict[str, str] = field(default_factory=dict)
     skip: str | None = None

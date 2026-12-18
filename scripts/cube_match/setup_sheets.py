@@ -74,6 +74,10 @@ def _from_export(sheet: Sheet, rows: list[dict]) -> dict[tuple, float | None]:
             for k in sheet.keys
             for shown in [_text(r.get(names.get(k, k)))]
         )
+        if sheet.export_count:
+            # A roster shows no number: its value is how many rows share the key.
+            out[key] = (out.get(key) or 0) + 1.0
+            continue
         text = r.get(names.get("value", "value"))
         value = parse_number(text)
         if value is not None and sheet.percent and "%" not in str(text):
