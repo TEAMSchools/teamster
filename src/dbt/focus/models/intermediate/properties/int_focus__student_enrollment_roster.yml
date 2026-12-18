@@ -265,6 +265,10 @@ unit_tests:
         format: sql
         rows: |
           select 1 as student_number, 2025 as academic_year, 10 as schoolid, 'HR1' as advisory_section_number, 'HR1' as advisory_name, 'Teacher, A' as advisor_lastfirst
+          union all
+          select 1, 2025, 11, 'HR2', 'HR2', 'Teacher, B'
+          union all
+          select 1, 2024, 10, 'HR3', 'HR3', 'Teacher, C'
     expect:
       rows:
         - {
