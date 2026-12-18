@@ -63,6 +63,9 @@ class RunResult:
     skipped: list[tuple[str, str]] = field(default_factory=list)
     no_formulas: list[str] = field(default_factory=list)
     pruned: dict[str, bool] = field(default_factory=dict)
+    # Filter values and combinations that differ unexplained, cell by cell.
+    # Terminal only: they name schools and other cell keys.
+    details: list[dict] = field(default_factory=list)
     confidence_line: str = ""
     steps_reached: int = 0
 
@@ -127,7 +130,7 @@ class _Ctx:
         return compare.cells(self.query(sql), [k for k in cols if k != "value"])
 
     def student_diffs(
-        self, sheet: Sheet, values=None, testing=None
+        self, sheet: Sheet, values=None, testing=None, group_by=()
     ) -> list[rules.StudentDiff]:
         if not sheet.rows_sql:
             return []
@@ -138,12 +141,19 @@ class _Ctx:
             dataclasses.replace(sheet, cube_query=sheet.cube_rows_query),
             values=values,
             exclude=exclude,
+            group_by=group_by,
         )
         query.pop("measures", None)
         cube_sql = self.pruned_sql(sheet, self.compile(query), values)
         where = compare.dash_where(sheet, values, exclude)
-        rows = self.query(rules.rows_diff_sql(sheet, cube_sql, where=where)).rows
-        return rules.diffs_from(rows, sheet.keys)
+        rows = self.query(
+            rules.rows_diff_sql(sheet, cube_sql, where=where, group_by=group_by)
+        ).rows
+        keys = [
+            *sheet.keys,
+            *[f.column for f in compare.extra_groupings(sheet, group_by)],
+        ]
+        return rules.diffs_from(rows, keys)
 
     def students_of(self, rule) -> set[str]:
         if rule.id not in self.rule_students:
@@ -174,10 +184,34 @@ class _Ctx:
         """Count a filter check's differing cells no rule explains, value by value."""
         extra = idx >= len(sheet.keys)
         left_total = 0
+        # A blank group only Cube has is one the dashboard's filter cannot
+        # select, so it is not a difference a stakeholder could see.
+        off = [
+            c
+            for c in found
+            if c.status != "match"
+            and not (c.key[idx] is None and c.status == "cube_only")
+        ]
+        if off and (not extra or "{dims}" in sheet.rows_sql):
+            # One student comparison for the whole filter, its default dropped.
+            group = [f] if extra else []
+            diffs = self.student_diffs(sheet, testing=f.caption, group_by=group)
+            left, _ = self.explain(sheet, off, diffs)
+            with self.lock:
+                self.r.details += [
+                    {
+                        "sheet": sheet.name,
+                        "where": f"{f.caption} = {c.key[idx]}",
+                        "key": c.key[: len(sheet.keys)] if extra else c.key,
+                        "dashboard": c.dashboard,
+                        "cube": c.cube,
+                    }
+                    for c in left
+                ]
+            return len(left)
         by_value: dict = {}
-        for c in found:
-            if c.status != "match":
-                by_value.setdefault(c.key[idx], []).append(c)
+        for c in off:
+            by_value.setdefault(c.key[idx], []).append(c)
         for value, cells in by_value.items():
             diffs = self.student_diffs(sheet, {f.caption: [value]}, testing=f.caption)
             stripped = [
@@ -186,6 +220,17 @@ class _Ctx:
             ]
             left, _ = self.explain(sheet, stripped, diffs)
             left_total += len(left)
+            with self.lock:
+                self.r.details += [
+                    {
+                        "sheet": sheet.name,
+                        "where": f"{f.caption} = {value}",
+                        "key": c.key,
+                        "dashboard": c.dashboard,
+                        "cube": c.cube,
+                    }
+                    for c in left
+                ]
         return left_total
 
 
@@ -255,16 +300,24 @@ def run(
         def default():
             found = ctx.compare(sheet, force_prune=False)
             ctx.cells[sheet.name] = found
-            year = compare.year_in_effect(
-                compare.effective_values(sheet), d.year_filter
+            values = compare.effective_values(sheet)
+            year = compare.year_in_effect(values, d.year_filter)
+            default_sql = ctx.compile(
+                compare.cube_query(
+                    sheet, values=values, exclude=compare.effective_exclusions(sheet)
+                )
             )
-            if d.prune and year:
+            # The guard runs only where pruning would change Cube's SQL.
+            if (
+                d.prune
+                and year
+                and compare.prune(default_sql, d.prune, year) != default_sql
+            ):
                 pruned = ctx.compare(sheet, force_prune=True)
-                same = [(c.key, c.dashboard, c.cube, c.status) for c in found] == [
-                    (c.key, c.dashboard, c.cube, c.status) for c in pruned
-                ]
+                as_found = {c.key: (c.dashboard, c.cube, c.status) for c in found}
+                as_pruned = {c.key: (c.dashboard, c.cube, c.status) for c in pruned}
                 with ctx.lock:
-                    r.pruned[sheet.name] = same
+                    r.pruned[sheet.name] = as_found == as_pruned
             r.default[sheet.name] = compare.summary(found)
             served_query = compare.cube_query(
                 sheet,
@@ -333,6 +386,7 @@ def run(
 
     # Parallel steps finish in any order; sort what they appended.
     r.served.sort(key=lambda sv: sv.sheet)
+    r.details.sort(key=lambda x: (x["sheet"], x["where"], str(x["key"])))
     r.not_checked.sort()
     r.confidence_line = sample.confidence_line(
         r.combos_checked, r.combos_differing, exhaustive=r.exhaustive
@@ -384,6 +438,18 @@ def _combos(ctx: _Ctx, rng: random.Random, seed: int | None) -> None:
             if any(c.status != "match" for c in found):
                 left, _ = ctx.explain(sheet, found, ctx.student_diffs(sheet, values))
                 differs = bool(left)
+                where = ", ".join(f"{k} = {v}" for k, v in combo.values.items())
+                with ctx.lock:
+                    r.details += [
+                        {
+                            "sheet": sheet.name,
+                            "where": where,
+                            "key": c.key,
+                            "dashboard": c.dashboard,
+                            "cube": c.cube,
+                        }
+                        for c in left
+                    ]
             with ctx.lock:
                 r.combos_checked += 1
                 r.combos_differing += int(differs)

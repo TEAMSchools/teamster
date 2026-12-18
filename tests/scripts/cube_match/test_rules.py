@@ -121,3 +121,13 @@ def test_a_student_on_both_sides_is_never_one_sided():
     sql = rules.rows_diff_sql(_sheet(), "SELECT 1")
     assert "d.__present IS NULL THEN 'cube_only'" in sql
     assert "c.__present IS NULL THEN 'dashboard_only'" in sql
+
+
+def test_rows_diff_carries_the_filter_column():
+    grade = dashfile.FilterMap("Grade Level", "grade_level", f"{V}.grade_level", None)
+    sheet = _sheet()
+    sheet.rows_sql = "SELECT region, student_number{dims}, aimline_category AS value_1 FROM t WHERE {where}"
+    sql = rules.rows_diff_sql(sheet, "SELECT 1", group_by=[grade])
+    assert "student_number, grade_level" in sql
+    assert f"{V}__grade_level AS grade_level" in sql
+    assert "TRIM(CAST(d.grade_level AS STRING))" in sql

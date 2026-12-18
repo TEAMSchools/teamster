@@ -125,6 +125,14 @@ def render(r: RunResult) -> str:
             f"- {res.rule}: {res.students} students, explains {res.cells_explained} "
             f"cells{flag}"
         )
+    if r.details:
+        lines += ["", "## Filter values and combinations that differ"]
+        for x in r.details:
+            key = ", ".join(str(v) for v in x["key"]) or "the number"
+            lines.append(
+                f"- {x['sheet']}, {x['where']}: {key}: dashboard {x['dashboard']}, "
+                f"Cube {x['cube']}"
+            )
     lines += ["", "## Unexplained"]
     for c in r.clusters:
         d = c["drill"]

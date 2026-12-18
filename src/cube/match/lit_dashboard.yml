@@ -120,7 +120,7 @@ sheets:
         member_fingerprints:
           student_assessment_expectations_view.pct_aimline_meeting: ""
     rows_sql: |-
-      SELECT student_number, aimline_category AS value_1
+      SELECT student_number{dims}, aimline_category AS value_1
       FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
       WHERE model_type = 'Aimline' AND enroll_status = 0
         AND expected_round_selection = 'Current' AND {where}
@@ -242,7 +242,7 @@ sheets:
         member_fingerprints:
           student_assessment_expectations_view.pct_aimline_below: ""
     rows_sql: |-
-      SELECT student_number, aimline_category AS value_1
+      SELECT student_number{dims}, aimline_category AS value_1
       FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
       WHERE model_type = 'Aimline' AND enroll_status = 0
         AND expected_round_selection = 'Current' AND {where}
@@ -367,7 +367,7 @@ sheets:
         member_fingerprints:
           student_assessment_expectations_view.pct_aimline_two_rounds_below: ""
     rows_sql: |-
-      SELECT student_number, CAST(missed_aimline_consecutive = 1 AS STRING) AS value_1
+      SELECT student_number{dims}, CAST(missed_aimline_consecutive = 1 AS STRING) AS value_1
       FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
       WHERE model_type = 'Aimline' AND enroll_status = 0
         AND expected_round_selection = 'Current' AND {where}
@@ -493,7 +493,7 @@ sheets:
         member_fingerprints:
           student_assessment_expectations_view.pct_aimline_meeting_not_yet_benchmark: ""
     rows_sql: |-
-      SELECT student_number, aimline_category AS value_1
+      SELECT student_number{dims}, aimline_category AS value_1
       FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
       WHERE model_type = 'Aimline' AND enroll_status = 0
         AND expected_round_selection = 'Current' AND {where}
@@ -617,7 +617,7 @@ sheets:
         member_fingerprints:
           student_assessment_expectations_view.pct_aimline_round_incomplete: ""
     rows_sql: |-
-      SELECT student_number
+      SELECT student_number{dims}
       FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
       WHERE model_type = 'Aimline' AND enroll_status = 0
         AND expected_round_selection = 'Current' AND {where}
@@ -739,7 +739,7 @@ sheets:
         member_fingerprints:
           student_assessment_expectations_view.pct_aimline_not_tested: ""
     rows_sql: |-
-      SELECT student_number, aimline_category AS value_1
+      SELECT student_number{dims}, aimline_category AS value_1
       FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
       WHERE model_type = 'Aimline' AND enroll_status = 0
         AND expected_round_selection = 'Current' AND {where}
@@ -864,7 +864,7 @@ sheets:
         member_fingerprints:
           student_assessment_expectations_view.count_aimline_students: ""
     rows_sql: |-
-      SELECT aimline_category, school, student_number
+      SELECT aimline_category, school, student_number{dims}
       FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
       WHERE model_type = 'Aimline' AND enroll_status = 0
         AND expected_round_selection = 'Current' AND {where}
@@ -990,7 +990,7 @@ sheets:
         member_fingerprints:
           student_assessment_expectations_view.pct_aimline_two_rounds_below: ""
     rows_sql: |-
-      SELECT expected_measure_standard, student_number, CAST(missed_aimline_consecutive = 1 AS STRING) AS value_1
+      SELECT expected_measure_standard, student_number{dims}, CAST(missed_aimline_consecutive = 1 AS STRING) AS value_1
       FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
       WHERE model_type = 'Aimline' AND enroll_status = 0
         AND expected_round_selection = 'Current' AND {where}
@@ -1112,7 +1112,7 @@ sheets:
         member_fingerprints:
           student_assessment_expectations_view.count_aimline_students: ""
     rows_sql: |-
-      SELECT aimline_category, expected_round_number, student_number
+      SELECT aimline_category, expected_round_number, student_number{dims}
       FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
       WHERE model_type = 'Aimline' AND enroll_status = 0 AND {where}
     student_column: student_number

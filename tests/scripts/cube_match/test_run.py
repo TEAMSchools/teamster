@@ -559,3 +559,104 @@ def test_pruning_is_dropped_when_the_default_disagrees():
     assert r.pruned == {"BAN 1": False}
     assert wh.pruned_queries == 1
     assert "BAN 1: pruned to one year gave different cells" in report.render(r)
+
+
+def test_pruning_guard_ignores_row_order():
+    class Shuffled(PruneAwareWarehouse):
+        def run(self, sql):
+            out = super().run(sql)
+            if "BETWEEN DATE" in sql and "WITH dash AS" in sql:
+                out.rows.reverse()
+            return out
+
+    r = run.run(
+        _pruned_dashboard(), FakeCube(), Shuffled(), PUBLISHED, "production", seed=1
+    )
+    assert r.pruned == {"BAN 1": True}
+
+
+def test_no_guard_when_the_sql_reads_no_pruned_fact():
+    class NoFact(FakeCube):
+        def compile(self, query, raw_member=None):
+            from cube_match.cube import Compiled
+
+            return Compiled("SELECT * FROM kipptaf_marts.dim_goals")
+
+    wh = PruneAwareWarehouse()
+    r = run.run(_pruned_dashboard(), NoFact(), wh, PUBLISHED, "production", seed=1)
+    assert r.pruned == {}
+    assert wh.pruned_queries == 0
+
+
+def test_report_shows_which_filter_values_and_combinations_differ():
+    r = run.run(
+        _dashboard(),
+        FakeCube(),
+        FakeWarehouse(filter_differ=True),
+        PUBLISHED,
+        "production",
+        seed=1,
+    )
+    text = report.render(r)
+    assert "Grade Level = 3" in text
+    assert "Newark" in text
+    assert "dashboard 50.0, Cube 60.0" in text
+    assert "Newark" not in str(report.result_json(r))
+
+
+def test_a_blank_filter_group_only_cube_has_is_not_a_difference():
+    class BlankGroup(FakeWarehouse):
+        def run(self, sql):
+            out = super().run(sql)
+            if "WITH dash AS" in sql and "SELECT region, grade_level" in sql:
+                out.rows.append(
+                    {
+                        "region": "Camden",
+                        "grade_level": None,
+                        "academic_year": "2026",
+                        "in_dash": False,
+                        "in_cube": True,
+                        "dash_value": None,
+                        "cube_value": 5.0,
+                    }
+                )
+            return out
+
+    r = run.run(_dashboard(), FakeCube(), BlankGroup(), PUBLISHED, "production", seed=1)
+    assert r.filters["BAN 1"]["Grade Level"] == 0
+
+
+def test_one_student_comparison_per_filter_not_per_value():
+    class Counting(FakeWarehouse):
+        diff_queries = 0
+
+        def run(self, sql):
+            if "kind IS NOT NULL" in sql and "grade_level" in sql:
+                Counting.diff_queries += 1
+            return super().run(sql)
+
+    sheet = _sheet()
+    sheet.rows_sql = (
+        "SELECT region, student_number{dims} FROM kipptaf_tableau.t WHERE {where}"
+    )
+
+    class ManyValues(Counting):
+        def run(self, sql):
+            out = super().run(sql)
+            if "WITH dash AS" in sql and "SELECT region, grade_level" in sql:
+                out.rows = [
+                    dict(r, grade_level=g, cube_value=60.0)
+                    for g in ("3", "4", "5")
+                    for r in out.rows
+                ]
+            return out
+
+    run.run(
+        _dashboard(sheets=[sheet]),
+        FakeCube(),
+        ManyValues(),
+        PUBLISHED,
+        "production",
+        seed=1,
+    )
+    assert Counting.diff_queries == 1

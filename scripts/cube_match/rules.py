@@ -13,7 +13,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from .compare import Cell
+from .compare import Cell, extra_groupings
 from .cube import alias
 from .dashfile import Rule, Sheet
 
@@ -50,12 +50,15 @@ class RuleResult:
     cells_explained: int
 
 
-def _cube_row_columns(sheet: Sheet) -> dict[str, str]:
+def _cube_row_columns(sheet: Sheet, extras=()) -> dict[str, str]:
     dims = sheet.cube_rows_query.get("dimensions") or []
     n = len(sheet.keys)
     cols = {k: alias(d) for k, d in zip(sheet.keys, dims[:n], strict=False)}
+    for f in extras:
+        cols[f.column] = alias(f.member)
     cols["student"] = alias(sheet.student_member)
-    rest = [d for d in dims[n:] if d != sheet.student_member]
+    grouped = {f.member for f in extras}
+    rest = [d for d in dims[n:] if d != sheet.student_member and d not in grouped]
     for i, d in enumerate(rest, start=1):
         cols[f"value_{i}"] = alias(d)
     return cols
@@ -65,14 +68,18 @@ def _t(side: str, col: str) -> str:
     return f"TRIM(CAST({side}.{col} AS STRING))"
 
 
-def rows_diff_sql(sheet: Sheet, cube_rows_sql: str, where: str = "TRUE") -> str:
+def rows_diff_sql(
+    sheet: Sheet, cube_rows_sql: str, where: str = "TRUE", group_by=()
+) -> str:
     """Return one query listing the students who differ behind each cell.
 
-    Columns out: each key, `student`, `kind`. Students the same on both sides
-    are left out.
+    Columns out: each key, each extra grouping, `student`, `kind`. Students the
+    same on both sides are left out. With `group_by`, the sheet's `rows_sql`
+    needs a `{dims}` slot after its student column.
     """
-    cols = _cube_row_columns(sheet)
-    keys = list(sheet.keys)
+    extras = extra_groupings(sheet, group_by)
+    cols = _cube_row_columns(sheet, extras)
+    keys = [*sheet.keys, *[f.column for f in extras]]
     values = [c for c in cols if c.startswith("value_")]
     dash_cols = ", ".join(keys + [f"{sheet.student_column} AS student"] + values)
     cube_cols = ", ".join(f"{a} AS {c}" for c, a in cols.items())
@@ -90,7 +97,9 @@ def rows_diff_sql(sheet: Sheet, cube_rows_sql: str, where: str = "TRUE") -> str:
     out_keys = ", ".join(
         f"COALESCE({_t('d', k)}, {_t('c', k)}) AS {k}" for k in [*keys, "student"]
     )
-    rows = sheet.rows_sql.replace("{where}", f"({where})")
+    rows = sheet.rows_sql.replace("{where}", f"({where})").replace(
+        "{dims}", "".join(f", {f.column}" for f in extras)
+    )
     return (
         f"WITH d AS (SELECT DISTINCT {dash_cols}, TRUE AS __present FROM ({rows})),\n"
         f"c AS (SELECT DISTINCT {cube_cols}, TRUE AS __present FROM ({cube_rows_sql})),\n"
