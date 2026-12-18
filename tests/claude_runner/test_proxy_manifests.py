@@ -518,7 +518,8 @@ def _env_keys(spec, secret):
 
 
 def test_proxies_read_prod_field_names(deployments):
-    # prod's keys: dagster-cloud.yaml secretKeyRefs.
+    # prod's keys: dagster-cloud.yaml secretKeyRefs, plus the pilot-only extras
+    # host_key and bind_dn (.k8s/claude-runner/CLAUDE.md, 1Password items).
     # Overgrad and DeansList mount their whole Secret, as prod does.
     by_secret = {}
     for d in deployments.values():
@@ -529,7 +530,7 @@ def test_proxies_read_prod_field_names(deployments):
     assert by_secret == {
         "op-claude-renlearn-sftp": {"username", "password", "host_key"},
         "op-claude-illuminate-pg": {"username", "password"},
-        "op-claude-ldap": {"username", "password"},
+        "op-claude-ldap": {"bind_dn", "password"},
         "op-claude-ps-tunnel": {"username", "password"},
         "op-claude-ssh-known-hosts": {"known_hosts.txt"},
     }
@@ -610,3 +611,11 @@ def test_sshpiper_cannot_tunnel_through_the_vendor_server(deployments):
         "--allowed-channel-types=session",
     ):
         assert args.index(flag) < plugin_at
+
+
+def test_slapd_loads_every_schema_msuser_needs():
+    # msuser.schema uses homeDirectory and nisMapName from nis.schema, and
+    # nis.schema needs core and cosine; slapd stops on the first unknown type.
+    tpl = (MANIFEST_DIR.parent / "ldap-proxy/slapd.conf.tpl").read_text()
+    includes = re.findall(r"^include /etc/ldap/schema/(\S+)\.schema$", tpl, re.M)
+    assert includes == ["core", "cosine", "inetorgperson", "nis", "msuser"]

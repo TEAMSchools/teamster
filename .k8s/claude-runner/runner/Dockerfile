@@ -17,7 +17,12 @@ ARG CLAUDE_CODE_VERSION=2.1.345
 # https://downloads.claude.ai/claude-code-releases/<version>/manifest.json
 ARG CLAUDE_CODE_SHA256=ae700e8ead0ca546017716bb07d708b13647de63e0cb9218eed14f3ec59139d6
 
-ENV DBT_ENGINE_SEND_ANONYMOUS_USAGE_STATS=false \
+# The session's egress allows no dbt host, so dbt must not send usage stats or
+# check for updates; either call hangs until it times out. Both stats names are
+# set: a session showed the pair works, not which name dbt reads.
+ENV DBT_DISABLE_VERSION_CHECK=true \
+    DBT_ENGINE_SEND_ANONYMOUS_USAGE_STATS=false \
+    DBT_SEND_ANONYMOUS_USAGE_STATS=false \
     DBT_PROFILES_DIR=/workspaces/teamster/.dbt \
     PATH=/opt/teamster-venv/bin:${PATH} \
     PYTHONDONTWRITEBYTECODE=1 \
@@ -59,6 +64,13 @@ WORKDIR /tmp/venv-build
 COPY --chown=vscode:vscode pyproject.toml uv.lock ./
 RUN uv sync --frozen --no-install-project
 
+# dbt downloads its BigQuery driver on first connect, from a host the session
+# cannot reach; bake it into the session user's cache. install-drivers fetches
+# every warehouse's driver, so keep only ours (as in the root Dockerfile).
+RUN dbt system install-drivers \
+    && find "${HOME}/.cache/com.getdbt/adbc" -name 'libadbc_driver_*' \
+    ! -name 'libadbc_driver_bigquery-*' -delete
+
 USER root
 WORKDIR /
 RUN rm -rf /tmp/venv-build
@@ -89,6 +101,7 @@ RUN set -eux; \
         -exec sh -c 'ln -sfn "$(readlink -f "$1" | sed "s#^/tmp/teamster-build#/workspaces/teamster#")" "$1"' _ {} \; ; \
       mv "${dir}dbt_packages" "/opt/dbt-packages/$(basename "${dir}")"; \
     done; \
+    test -d /opt/dbt-packages/kipptaf; \
     chmod -R a-w /opt/dbt-packages; \
     rm -rf /tmp/teamster-build
 
@@ -100,11 +113,13 @@ RUN git clone https://github.com/TEAMSchools/teamster.git /workspaces/teamster \
 
 COPY --chmod=0755 .k8s/claude-runner/runner/session-wrapper.sh /usr/local/bin/claude-session-wrapper
 
-# Stop hook that tells a session to commit and push after each turn: a released
-# session's workspace is deleted, and --push-outcome-on-release is off. The
-# runner seeds ~/.claude into every session (self-hosted configuration docs).
+# User settings, seeded into every session with ~/.claude (self-hosted
+# configuration docs): a Stop hook that tells the session to commit and push
+# after each turn (a released session's workspace is deleted, and
+# --push-outcome-on-release is off), and the repo's MCP servers turned off,
+# since the runner's egress reaches none of them.
 RUN install -d -o vscode -g vscode /home/vscode/.claude /home/vscode/.claude/hooks
-COPY --chown=vscode:vscode .k8s/claude-runner/runner/stop-hook.json /home/vscode/.claude/settings.json
+COPY --chown=vscode:vscode .k8s/claude-runner/runner/user-settings.json /home/vscode/.claude/settings.json
 COPY --chown=vscode:vscode --chmod=0755 .k8s/claude-runner/runner/stop-hook-nudge.sh /home/vscode/.claude/hooks/stop-hook-nudge.sh
 
 # trunk-ignore(hadolint/DL3066): the wrapper and Job template name the user

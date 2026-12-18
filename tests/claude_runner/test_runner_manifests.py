@@ -1,6 +1,7 @@
 """Offline invariants for the runner namespace and Job template (no cluster needed)."""
 
 import copy
+import json
 import re
 from pathlib import Path
 
@@ -16,6 +17,7 @@ ALLOWED_FQDNS = {
     "pypi.org",
     "files.pythonhosted.org",
     "bigquery.googleapis.com",
+    "bigquerystorage.googleapis.com",
     "oauth2.googleapis.com",
     "sts.googleapis.com",
 }
@@ -36,6 +38,7 @@ ALLOWED_PLACEHOLDERS = {
     "REPLACE_ME_VAULT",
     "REPLACE_ME_ILLUMINATE_DBNAME",
     "REPLACE_ME_ILLUMINATE_USER",
+    "REPLACE_ME_WORKSPACE_CUSTOMER_ID",
 }
 EXPECTED_ARGS = [
     "self-hosted-runner",
@@ -49,7 +52,7 @@ EXPECTED_ARGS = [
     "--release-idle-session-min",
     "30",
     "--confine-repo-settings",
-    "warn",
+    "enforce",
     "--base-dir",
     "/var/lib/claude-runner",
     "--repository-folder",
@@ -323,10 +326,15 @@ def test_pod_lockdown(all_docs):
 
 
 def test_runner_requests_cpu_memory_and_ephemeral_storage(all_docs):
-    # Autopilot sets limits equal to requests, and its defaults (1 GiB of
-    # ephemeral storage) are too small for a venv sync and dbt.
-    requests = container(all_docs)["resources"]["requests"]
+    # Autopilot's defaults (1 GiB of ephemeral storage) are too small for a
+    # venv sync and dbt. GKE Warden rejects a pod asking for more than 10Gi of
+    # ephemeral storage, and only CPU and memory may burst past their requests.
+    resources = container(all_docs)["resources"]
+    requests, limits = resources["requests"], resources["limits"]
     assert {"cpu", "memory", "ephemeral-storage"} <= set(requests)
+    size = requests["ephemeral-storage"]
+    assert size.endswith("Gi") and int(size[:-2]) <= 10
+    assert set(limits) == {"cpu", "memory"}
 
 
 def test_service_account_uses_workload_identity(all_docs):
@@ -353,6 +361,10 @@ def test_runner_settings_point_at_proxies(all_docs):
     assert pod_vars["PS_DB_HOST"] == "ps-tunnel.claude-proxies.svc"
     assert pod_vars["PS_DB_PORT"] == "1521"
     assert pod_vars["GITHUB_USER"] == "claude_runner"
+    # GoogleDirectoryResource reads it; the value stays out of this public repo
+    assert (
+        pod_vars["GOOGLE_WORKSPACE_CUSTOMER_ID"] == "REPLACE_ME_WORKSPACE_CUSTOMER_ID"
+    )
     # the image sets these; a second copy in the template could drift
     assert "UV_PROJECT_ENVIRONMENT" not in pod_vars
     assert "DBT_PROFILES_DIR" not in pod_vars
@@ -362,3 +374,13 @@ def test_placeholders_are_known():
     text = "\n".join(p.read_text() for p in RUNNER_DIR.glob("*.yaml"))
     assert set(re.findall(r"REPLACE_ME_[A-Z_]+", text)) <= ALLOWED_PLACEHOLDERS
     assert "REPLACE_ME" not in re.sub(r"REPLACE_ME_[A-Z_]+", "", text)
+
+
+def test_runner_turns_off_every_repo_mcp_server():
+    # The runner's egress reaches none of them, so each would wait out its
+    # startup timeout in every session. A server added to .mcp.json must be
+    # added here too.
+    repo = RUNNER_DIR.parents[2]
+    servers = json.loads((repo / ".mcp.json").read_text())["mcpServers"]
+    seeded = json.loads((RUNNER_DIR / "user-settings.json").read_text())
+    assert sorted(seeded["disabledMcpjsonServers"]) == sorted(servers)

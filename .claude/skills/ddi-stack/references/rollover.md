@@ -33,6 +33,3 @@ family needs no code change at rollover beyond the items below.
    eventually Focus Apex assessments), then add the confirmed rows to the course
    subject crosswalk named range. Expect homeroom, lunch, and co-curricular rows
    in the output — those stay off the sheet.
-8. **The WPP TODO.** `rpt_tableau__ddi_dashboard` carries `module_type != 'WPP'`
-   with a `TODO: Remove SY26` marker; check with the owner whether this is the
-   year it goes.

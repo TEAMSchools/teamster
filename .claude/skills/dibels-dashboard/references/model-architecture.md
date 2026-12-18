@@ -921,11 +921,12 @@ What the gap does on the dashboard, until the spine's next rebuild:
   other rows shift too, because a round left the set they are worked out over.
 
 The teacher lags by a build too. `int_assessments__score_anchors` and the
-resolver build at 00:30, 10:30, 13:30, 15:30 and 17:30, so the morning dashboard
-refresh joins that night's expected rows to anchors built from the previous
-day's expected tables. A newly expected student or round has a null teacher
-until the next day's refresh, and an overnight probe moves the PM anchor only at
-10:30. Benchmark and PM behave the same way.
+resolver build at 00:30, 05:30, 10:30, 13:30, 15:30 and 17:30. The 05:30 build
+follows the 04:45 expected tables, but the 05:00 dashboard refresh runs before
+it, so the morning refresh joins that night's expected rows to anchors built
+from the previous day's expected tables. A newly expected student or round has a
+null teacher on the dashboard until the next day's refresh; Cube has it from
+05:30. Benchmark and PM behave the same way.
 
 When the roster or the intermediate and the dashboard disagree for a handful of
 students, treat it as refresh timing until shown otherwise, and check that

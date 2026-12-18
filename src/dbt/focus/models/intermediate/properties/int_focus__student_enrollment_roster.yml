@@ -152,6 +152,25 @@ models:
         description: >-
           Network first day of school for the enrollment's academic year, from
           int_focus__school_year_first_day.
+      - name: advisory_section_number
+        description: >-
+          Short name of the student's homeroom course period at the stint's
+          school and year, from int_focus__advisory. Null when Focus schedules
+          no homeroom for that student, school and year.
+      - name: advisory_name
+        description: >-
+          Homeroom display name from int_focus__advisory — the course period
+          short name, falling back to the teacher name.
+        config:
+          meta:
+            contains_pii: true
+      - name: advisor_lastfirst
+        description: >-
+          Homeroom teacher name in last-comma-first form, from
+          int_focus__advisory.
+        config:
+          meta:
+            contains_pii: true
       - name: is_enrolled_fdos
         description: >-
           True when the enrollment's start date is on or before the first day of
@@ -242,6 +261,14 @@ unit_tests:
         format: sql
         rows: |
           select 2025 as syear, date '2025-08-14' as first_day_of_school
+      - input: ref("int_focus__advisory")
+        format: sql
+        rows: |
+          select 1 as student_number, 2025 as academic_year, 10 as schoolid, 'HR1' as advisory_section_number, 'HR1' as advisory_name, 'Teacher, A' as advisor_lastfirst
+          union all
+          select 1, 2025, 11, 'HR2', 'HR2', 'Teacher, B'
+          union all
+          select 1, 2024, 10, 'HR3', 'HR3', 'Teacher, C'
     expect:
       rows:
         - {
@@ -251,6 +278,7 @@ unit_tests:
             exitcode: null,
             rn_year: 1,
             rn_all: 1,
+            advisory_section_number: HR1,
           }
         - {
             student_enrollment_id: 102,
@@ -259,4 +287,5 @@ unit_tests:
             exitcode: W3A,
             rn_year: 2,
             rn_all: 2,
+            advisory_section_number: HR1,
           }

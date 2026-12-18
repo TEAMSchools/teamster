@@ -13,12 +13,19 @@
 !.claude/hooks/check-output.sh
 !scripts/install-claude-managed-settings.sh
 
-# dbt deps
-!src/dbt/*/dbt_project.yml
-!src/dbt/*/packages.yml
-!src/dbt/*/package-lock.yml
+# dbt deps. Re-include whole folders: BuildKit drops a wildcard re-include
+# (`!src/dbt/*/packages.yml`) under a folder `*` excluded. COPY keeps what it
+# sends in a layer of its own, so local dotfiles (dotenv files, virtualenvs) and
+# build output stay out; wildcard excludes work.
+!src/dbt
+src/dbt/**/.*
+src/dbt/**/*.log
+src/dbt/**/dbt_packages
+src/dbt/**/dbt_internal_packages
+src/dbt/**/target
+src/dbt/**/logs
 
 # wrapper and Stop hook
 !.k8s/claude-runner/runner/session-wrapper.sh
-!.k8s/claude-runner/runner/stop-hook.json
+!.k8s/claude-runner/runner/user-settings.json
 !.k8s/claude-runner/runner/stop-hook-nudge.sh

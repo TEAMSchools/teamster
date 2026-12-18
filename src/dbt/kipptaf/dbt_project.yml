@@ -486,6 +486,7 @@ models:
         'kipptaf_marts'}, {'project': 'teamster-332318', 'dataset':
         'kipptaf_people'}, {'project': 'teamster-332318', 'dataset':
         'kipptaf_powerschool'}, {'project': 'teamster-332318', 'dataset':
+        'kipptaf_renlearn'}, {'project': 'teamster-332318', 'dataset':
         'kipptaf_titan'}, ] if target.name == 'prod' else [] }}
     surveys:
       +schema: surveys

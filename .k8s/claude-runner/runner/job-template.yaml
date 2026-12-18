@@ -48,7 +48,7 @@ spec:
             - --release-idle-session-min
             - "30"
             - --confine-repo-settings
-            - warn
+            - enforce
             - --base-dir
             - /var/lib/claude-runner
             - --repository-folder
@@ -62,6 +62,10 @@ spec:
               value: claude_runner
             - name: GOOGLE_CLOUD_PROJECT
               value: teamster-332318
+            # GoogleDirectoryResource reads it, as in prod; not a secret, but
+            # kept out of this public repo
+            - name: GOOGLE_WORKSPACE_CUSTOMER_ID
+              value: REPLACE_ME_WORKSPACE_CUSTOMER_ID
             - name: DISABLE_TELEMETRY
               value: "1"
             - name: DISABLE_ERROR_REPORTING
@@ -109,12 +113,18 @@ spec:
                 secretKeyRef:
                   name: claude-runner-powerschool-oracle
                   key: database
-          # first guesses: size in Part B from a real session
+          # first guesses: size in Part B from a real session. CPU and memory
+          # burst to the limits only where the cluster runs efficiency-daemon
+          # and the node has room. 10Gi is the Autopilot maximum for ephemeral
+          # storage, which cannot burst; Warden rejects more.
           resources:
             requests:
+              cpu: 500m
+              memory: 3Gi
+              ephemeral-storage: 10Gi
+            limits:
               cpu: "2"
               memory: 8Gi
-              ephemeral-storage: 20Gi
           securityContext:
             allowPrivilegeEscalation: false
             capabilities:

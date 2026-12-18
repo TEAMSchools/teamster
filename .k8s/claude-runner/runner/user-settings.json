@@ -1,4 +1,15 @@
 {
+  "disabledMcpjsonServers": [
+    "airbyte",
+    "context7",
+    "dagster",
+    "dagster-plus",
+    "dbt",
+    "gcp-observability",
+    "github",
+    "gke",
+    "tableau"
+  ],
   "hooks": {
     "Stop": [
       {
