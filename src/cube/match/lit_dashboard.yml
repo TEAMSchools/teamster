@@ -3571,6 +3571,173 @@ sheets:
       "Lists the students behind a click on School Overview PM Aim - Bars, the
       twin of Region Overview PM Aim - Bars, which is checked student by
       student; Aimline History stays out of Cube by the owner's decision"
+  - name: LP - Report Card Audit
+    measure: count_students
+    cube_query:
+      measures:
+        - student_assessment_scores_view.count_students
+      dimensions:
+        - student_assessment_scores_view.academic_year
+        - student_assessment_scores_view.administration_period
+        - student_assessment_scores_view.response_type_code
+        - student_assessment_scores_view.proficiency_level
+      filters:
+        - member: student_assessment_scores_view.assessment_type
+          operator: equals
+          values:
+            - dibels
+        - member: student_assessment_scores_view.test_type
+          operator: equals
+          values:
+            - Benchmark
+        - member: student_assessment_scores_view.response_type
+          operator: in
+          values:
+            - overall
+            - standard
+        - member: student_assessment_scores_view.administration_period
+          operator: equals
+          values:
+            - BOY
+        - member: student_assessment_scores_view.enrollment_status
+          operator: equals
+          values:
+            - Currently Enrolled
+    sql: |-
+      SELECT academic_year, expected_test, measure_standard, measure_standard_level{dims},
+        -- The roster's rows: a student whose name or BOY composite reads 2 ways is listed twice.
+        COUNT(DISTINCT FORMAT('%t|%t|%t', schedule_student_number, student_name, boy_composite)) AS value
+      FROM (SELECT * REPLACE (
+          IF(measure_standard = 'Composite', NULL, IFNULL(measure_standard, 'No Data')) AS measure_standard,
+          IFNULL(measure_standard_level, 'Blank') AS measure_standard_level)
+        FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
+        WHERE model_type = 'BM' AND expected_test = 'BOY' AND enroll_status = 0)
+      WHERE {where}
+      GROUP BY academic_year, expected_test, measure_standard, measure_standard_level{dims}
+    keys:
+      - academic_year
+      - expected_test
+      - measure_standard
+      - measure_standard_level
+    decimals: 0
+    percent: false
+    export_names:
+      academic_year: Academic Year
+      expected_test: Expected Test
+      measure_standard: Measure Standard
+      measure_standard_level: Measure Lvl
+    export_aliases:
+      academic_year:
+        2020-2021: "2020"
+        2021-2022: "2021"
+        2022-2023: "2022"
+        2023-2024: "2023"
+        2024-2025: "2024"
+        2025-2026: "2025"
+        2026-2027: "2026"
+        2027-2028: "2027"
+        2028-2029: "2028"
+        2029-2030: "2029"
+      measure_standard:
+        Composite: ""
+      measure_standard_level:
+        Above: Above Benchmark
+        At: At Benchmark
+        Below: Below Benchmark
+        Well Below: Well Below Benchmark
+    export_count: true
+    filters:
+      - caption: Academic Year
+        column: academic_year
+        member: student_assessment_scores_view.academic_year
+        values:
+          - "2026"
+      - caption: Region
+        column: region
+        member: student_assessment_scores_view.region_name
+      - caption: School
+        column: school
+        member: student_assessment_scores_view.abbreviation
+      - caption: Grade Level
+        column: grade_level
+        member: student_assessment_scores_view.grade_level
+      - caption: Composite Level
+        column: null
+        member: null
+      - caption: Quarter
+        column: null
+        member: null
+      - caption: Expected Test (copy)
+        column: null
+        member: null
+      - caption: Student
+        column: null
+        member: null
+      - caption: Student Name
+        column: null
+        member: null
+      - caption: Enroll Status
+        column: enroll_status
+        member: null
+      - caption: Model Type
+        column: model_type
+        member: null
+    formulas:
+      - number: Students per window, measure and level (roster)
+        dashboard:
+          "A roster: one row per currently enrolled student and DIBELS Benchmark
+          measure (Composite included) for the chosen quarter (Q1 is BOY, Q2,Q3
+          is MOY, Q4 is EOY), with the measure's level. The check counts the
+          students at each level; the student drill compares who they are. A
+          student expected to test with no score shows as one No Data row."
+        cube:
+          count_students on DIBELS Benchmark overall (composite) and standard
+          (measure) rows, currently enrolled, per academic_year,
+          administration_period, response_type_code and proficiency_level.
+        confirmed_on: draft
+        workbook_published: "2026-12-18T10:13:16+00:00"
+        member_fingerprints:
+          student_assessment_scores_view.count_students: ""
+    rows_sql: |-
+      SELECT academic_year, expected_test, measure_standard, measure_standard_level, schedule_student_number{dims}
+      FROM (SELECT * REPLACE (
+          IF(measure_standard = 'Composite', NULL, IFNULL(measure_standard, 'No Data')) AS measure_standard,
+          IFNULL(measure_standard_level, 'Blank') AS measure_standard_level)
+        FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
+        WHERE model_type = 'BM' AND expected_test = 'BOY' AND enroll_status = 0)
+      WHERE {where}
+    student_column: schedule_student_number
+    cube_rows_query:
+      dimensions:
+        - student_assessment_scores_view.academic_year
+        - student_assessment_scores_view.administration_period
+        - student_assessment_scores_view.response_type_code
+        - student_assessment_scores_view.proficiency_level
+        - student_assessment_scores_view.lea_student_identifier
+      filters:
+        - member: student_assessment_scores_view.assessment_type
+          operator: equals
+          values:
+            - dibels
+        - member: student_assessment_scores_view.test_type
+          operator: equals
+          values:
+            - Benchmark
+        - member: student_assessment_scores_view.response_type
+          operator: in
+          values:
+            - overall
+            - standard
+        - member: student_assessment_scores_view.administration_period
+          operator: equals
+          values:
+            - BOY
+        - member: student_assessment_scores_view.enrollment_status
+          operator: equals
+          values:
+            - Currently Enrolled
+    student_member: student_assessment_scores_view.lea_student_identifier
+
   - name: "Region Overview BM - Title"
     skip: Title, video and text sheets show no number
   - name: "Region Overview PM - Title"
