@@ -1,0 +1,115 @@
+models:
+  - name: fct_iready_lessons_weekly
+    description: >-
+      A student's i-Ready personalized instruction lessons for one school week
+      in one subject. One row per enrolled student, discipline (ELA, Math) and
+      school week, for kindergarten through grade 8, whether or not the student
+      worked any lessons that week. A week with no i-Ready activity has null in
+      every measure and flag, so it stays out of averages; a week i-Ready
+      reports keeps its values, zeros included. A week whose i-Ready row has no
+      lesson counts has null counts and flags and keeps its minutes. A student
+      who changes enrollment inside one school week has one row for that week,
+      under the enrollment that runs latest.
+    columns:
+      - name: iready_lessons_weekly_key
+        data_type: string
+        description: >-
+          Surrogate key over student, district, discipline and week start.
+          Primary key.
+        constraints:
+          - type: primary_key
+            warn_unsupported: false
+        config:
+          meta:
+            contains_pii: true
+        data_tests:
+          - unique:
+              config:
+                severity: error
+      - name: student_enrollment_key
+        data_type: string
+        description: >-
+          FK to dim_student_enrollments, the enrollment the student held that
+          week.
+        config:
+          meta:
+            contains_pii: true
+            foreign_key:
+              to: ref('dim_student_enrollments')
+              to_columns: [student_enrollment_key]
+      - name: week_start_date_key
+        data_type: date
+        description: >-
+          FK to dim_dates. The Monday the school week starts on. Part of the
+          grain.
+        config:
+          meta:
+            contains_pii: true
+            foreign_key:
+              to: ref('dim_dates')
+              to_columns: [date_key]
+      - name: discipline
+        data_type: string
+        description: >-
+          The subject of the row, ELA (i-Ready Reading) or Math. Part of the
+          grain.
+        config:
+          meta:
+            contains_pii: false
+      - name: n_lessons_passed
+        data_type: int64
+        description: >-
+          Lessons the student passed in the week. Null when the student has no
+          i-Ready activity for the week or the week has no lesson counts.
+        config:
+          meta:
+            contains_pii: true
+      - name: n_lessons_completed
+        data_type: int64
+        description: >-
+          Lessons the student finished in the week, passed or not. Null when the
+          student has no i-Ready activity for the week or the week has no lesson
+          counts.
+        config:
+          meta:
+            contains_pii: true
+      - name: percent_lessons_passed
+        data_type: numeric
+        description: >-
+          Share of the week's finished lessons the student passed, 0 to 100, as
+          i-Ready reports it for the week. Null when no lesson was finished.
+        config:
+          meta:
+            contains_pii: true
+      - name: time_on_task_minutes
+        data_type: int64
+        description: >-
+          Minutes the student spent on lessons in the week. Null when the
+          student has no i-Ready activity for the week.
+        config:
+          meta:
+            contains_pii: true
+      - name: is_passed_1_lesson
+        data_type: int64
+        description: >-
+          1 when the student passed at least 1 lesson in the week, else 0. Null
+          when lessons passed is null.
+        config:
+          meta:
+            contains_pii: true
+      - name: is_passed_2_lessons
+        data_type: int64
+        description: >-
+          1 when the student passed at least 2 lessons in the week, else 0. Null
+          when lessons passed is null.
+        config:
+          meta:
+            contains_pii: true
+      - name: is_passed_4_lessons
+        data_type: int64
+        description: >-
+          1 when the student passed at least 4 lessons in the week, else 0. Null
+          when lessons passed is null.
+        config:
+          meta:
+            contains_pii: true
