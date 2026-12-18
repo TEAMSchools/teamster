@@ -2082,6 +2082,176 @@ sheets:
         member_fingerprints:
           student_assessment_goals_view.sum_region_students_needed: ""
 
+  - name:
+      School Overview BM - Composite Performance Growth by Teacher (BOY to MOY)
+    worksheet: School Overview BM - Composite Performance Growth by Teacher
+    measure: count_students
+    cube_query:
+      measures:
+        - student_assessment_scores_view.count_students
+      dimensions:
+        - student_assessment_scores_view.grade_level
+        - student_assessment_scores_view.identifier
+        - student_assessment_scores_view.proficiency_level_growth_since_first_period
+      filters:
+        - member: student_assessment_scores_view.assessment_type
+          operator: equals
+          values:
+            - dibels
+        - member: student_assessment_scores_view.response_type
+          operator: equals
+          values:
+            - overall
+        - member: student_assessment_scores_view.administration_period
+          operator: equals
+          values:
+            - MOY
+    sql: |-
+      WITH s AS (
+        SELECT grade_level, section_number{dims}, schedule_student_number,
+          AVG(IF(period = 'MOY' AND measure_standard = 'Composite', measure_standard_level_int, NULL)) OVER (PARTITION BY academic_year, schedule_student_number)
+          - AVG(IF(period = 'BOY' AND measure_standard = 'Composite', measure_standard_level_int, NULL)) OVER (PARTITION BY academic_year, schedule_student_number) AS d
+        FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
+        WHERE model_type = 'BM' AND {where}
+      ),
+      c AS (
+        SELECT grade_level, section_number{dims}, schedule_student_number,
+          CASE WHEN d IS NULL THEN 'Missing Assessment' WHEN d >= 2 THEN '2+ Level Growth'
+            WHEN d = 1 THEN '1 Level Growth' WHEN d = 0 THEN 'No Change' ELSE '1+ Negative Growth' END AS growth
+        FROM s
+      )
+      SELECT grade_level, section_number, growth{dims},
+        COUNT(DISTINCT schedule_student_number) AS value
+      FROM c
+      GROUP BY grade_level, section_number, growth{dims}
+    keys:
+      - grade_level
+      - section_number
+      - growth
+    decimals: 0
+    percent: false
+    export_names:
+      grade_level: "Grade Level "
+      section_number: Section
+      growth: Composite Measure Level Growth at End vs Start Category
+      value: Distinct count of Schedule Student Number
+    export_aliases:
+      grade_level:
+        K: "0"
+      section_number:
+        No Section: ""
+      growth:
+        Miss Assess: Missing Assessment
+        1 ▲: 1 Level Growth
+        2+ ▲: 2+ Level Growth
+        1+ ▼: 1+ Negative Growth
+    parameters:
+      Select Start Window Parameter: BOY
+      Select End Window Parameter: MOY
+    filters:
+      - caption: Academic Year
+        column: academic_year
+        member: student_assessment_scores_view.academic_year
+        values:
+          - "2026"
+      - caption: School Name
+        column: school
+        member: student_assessment_scores_view.abbreviation
+        values:
+          - BOLD
+      - caption: "Grade Level "
+        column: grade_level
+        member: student_assessment_scores_view.grade_level
+      - caption: Section
+        column: section_number
+        member: student_assessment_scores_view.identifier
+      - caption: "504"
+        column: is_504
+        member: student_assessment_scores_view.is_504
+      - caption: NJ Student Tier
+        column: nj_student_tier
+        member: student_assessment_scores_view.bucket
+      - caption: HOS
+        column: hos
+        member: student_assessment_scores_view.staff_head_of_school_full_name
+      - caption: LEP
+        column: lep_status
+        member: null
+      - caption: Measure Standard
+        column: measure_standard
+        member: null
+      - caption: Model Type
+        column: model_type
+        member: null
+      - caption: Enroll Status
+        column: enroll_status
+        member: null
+      - caption: GT
+        column: gifted_and_talented
+        member: null
+      - caption: Has IEP
+        column: iep_status
+        member: null
+      - caption: MTSS Enrollment
+        column: mtss_enrollment
+        member: null
+      - caption: SIPPS
+        column: null
+        member: null
+    formulas:
+      - number:
+          Standard Calculation Measure Level Growth End vs Start Cat Course
+          Section
+        dashboard:
+          Students per growth group (MOY minus BOY composite level) in each
+          grade and ELA section, over every scheduled student in that section,
+          Missing Assessment included. The bar's side of zero is display only
+          (see the Literacy Dashboard Fixes sort-field task); the check compares
+          the student count behind each bar.
+        cube:
+          count_students per grade_level, identifier (the ELA course section)
+          and proficiency_level_growth_since_first_period.
+        confirmed_on: draft
+        workbook_published: "2026-12-17T10:13:53+00:00"
+        member_fingerprints:
+          student_assessment_scores_view.count_students: ""
+    rows_sql: |-
+      WITH s AS (
+        SELECT grade_level, section_number{dims}, schedule_student_number,
+          AVG(IF(period = 'MOY' AND measure_standard = 'Composite', measure_standard_level_int, NULL)) OVER (PARTITION BY academic_year, schedule_student_number)
+          - AVG(IF(period = 'BOY' AND measure_standard = 'Composite', measure_standard_level_int, NULL)) OVER (PARTITION BY academic_year, schedule_student_number) AS d
+        FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
+        WHERE model_type = 'BM' AND {where}
+      ),
+      c AS (
+        SELECT grade_level, section_number{dims}, schedule_student_number,
+          CASE WHEN d IS NULL THEN 'Missing Assessment' WHEN d >= 2 THEN '2+ Level Growth'
+            WHEN d = 1 THEN '1 Level Growth' WHEN d = 0 THEN 'No Change' ELSE '1+ Negative Growth' END AS growth
+        FROM s
+      )
+      SELECT grade_level, section_number, schedule_student_number{dims}, growth AS value_1 FROM c
+    student_column: schedule_student_number
+    cube_rows_query:
+      dimensions:
+        - student_assessment_scores_view.grade_level
+        - student_assessment_scores_view.identifier
+        - student_assessment_scores_view.lea_student_identifier
+        - student_assessment_scores_view.proficiency_level_growth_since_first_period
+      filters:
+        - member: student_assessment_scores_view.assessment_type
+          operator: equals
+          values:
+            - dibels
+        - member: student_assessment_scores_view.response_type
+          operator: equals
+          values:
+            - overall
+        - member: student_assessment_scores_view.administration_period
+          operator: equals
+          values:
+            - MOY
+    student_member: student_assessment_scores_view.lea_student_identifier
+
   - name: "Region Overview BM - Title"
     skip: Title, video and text sheets show no number
   - name: "Region Overview PM - Title"
