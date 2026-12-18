@@ -676,3 +676,90 @@ cubes:
         public: true
         meta:
           contains_pii: false
+
+    pre_aggregations:
+      # Day-grain rollup for school- and network-level attendance totals. It
+      # stores only sum measures, so any grouping coarser than day (week,
+      # month, academic year, region) re-aggregates from it. The count_distinct
+      # student measures are left out on purpose: they cannot re-aggregate, and
+      # any query naming one, or any student-level dimension, reads the fact.
+      # A query is served only when every member it groups or filters on is
+      # listed here, so is_enrolled or is_in_session_day filters read the fact.
+      - name: attendance_daily_rollup
+        measures:
+          - sum_attendance_value
+          - sum_membership_value
+          - count_membership_days
+          - count_present_days
+          - count_tardy_days
+          - count_absent_days
+          - count_iss_days
+          - count_oss_days
+        dimensions:
+          - attendance_category
+          - attendance_code
+          - membership_value
+          - dates.academic_year
+          - dates.academic_year_label
+          - dates.month_number
+          - dates.month_name
+          - dates.day_of_week_name
+          - dates.school_week_start_date
+          # abbreviation is the view's row-level access filter, so every
+          # query carries it and the rollup must too.
+          - locations.abbreviation
+          - locations.location_name
+          - locations.grade_band
+          - regions.region_name
+        # Anchored on the fact-side attendance_date, so each monthly partition
+        # build prunes to one monthly BigQuery partition of the fact. A
+        # dates.date_day anchor would filter dim_dates and scan the whole fact
+        # per partition.
+        time_dimension: attendance_date
+        granularity: day
+        partition_granularity: month
+        # The floor sits at or below the fact's earliest date_key. The fact
+        # carries rows through today (its properties yml), so the ceiling is
+        # the end of the month holding tomorrow in New York, which covers a
+        # build that stamps today in UTC. A row dated past the ceiling is
+        # missing from every rollup-served query, with no fallback to the fact.
+        build_range_start:
+          sql: SELECT DATE('2004-08-01')
+        build_range_end:
+          # Literal block (|-) so the formatter cannot reflow it.
+          # test_refresh_key_window_ends_at_build_range_end guards the copy in
+          # refresh_key below.
+          sql: |-
+            SELECT LAST_DAY(DATE_ADD(CURRENT_DATE('America/New_York'), INTERVAL 1 DAY), MONTH)
+        # Rebuild a partition when the fact rebuilds (a full table replace),
+        # but only partitions from July 1 of the previous school year through
+        # build_range_end; older partitions return a constant and never
+        # rebuild, so a backfill of older attendance needs a manual rebuild in
+        # Cube Cloud. Same window shape as student_assessment_scores'
+        # proficiency_rollup. If FILTER_PARAMS fails to bind it renders as
+        # 1 = 1 and every partition rebuilds on each fact change. Literal block
+        # (|-) so the formatter cannot reflow the SQL.
+        # test_refresh_key_sql_names_its_cubes_table guards the table name.
+        refresh_key:
+          every: 30 minute
+          sql: |-
+            SELECT IF(
+              EXISTS (
+                SELECT 1
+                FROM UNNEST(GENERATE_DATE_ARRAY(
+                  DATE_ADD(
+                    DATE_TRUNC(
+                      DATE_SUB(CURRENT_DATE('America/New_York'), INTERVAL 18 MONTH),
+                      YEAR
+                    ),
+                    INTERVAL 6 MONTH
+                  ),
+                  LAST_DAY(DATE_ADD(CURRENT_DATE('America/New_York'), INTERVAL 1 DAY), MONTH)
+                )) AS d
+                WHERE {FILTER_PARAMS.student_attendance_enrollment_daily.attendance_date.filter('TIMESTAMP(d)')}
+              ),
+              CAST(last_modified_time AS STRING),
+              'frozen'
+            )
+            FROM kipptaf_marts.__TABLES__
+            WHERE table_id = 'fct_student_attendance_enrollment_daily'
