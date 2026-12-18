@@ -241,8 +241,9 @@ filter, decode, or reshape that reads 1 source system's columns only goes in
 that source's `stg_` or source `int_`; picking an export's own row type
 (i-Ready's `date_range = 'Weekly'`) is one. A domain `int_` joins sources,
 resolves identity, and conforms values to a shared set; mapping 1 source's
-values to that set (i-Ready's `Reading` to discipline `ELA`) is conforming and
-may stay there.
+values onto a set other sources also map to (i-Ready's `Reading` to discipline
+`ELA`) is conforming and may stay there. Turning a source's own code into its
+meaning (a placement label into its level) is a decode and goes upstream.
 
 - Why: logic about 1 source belongs where every reader of that source gets it;
   inside a domain `int_` it is hidden from the next model that reads the source.
@@ -286,8 +287,9 @@ Unless the user says they are the data model owner:
   `claude-review` or dbt Cloud CI until it targets `main`. A new mart, or a new
   expectation grain (_Grain_ in `.claude/rules/dbt-marts.md`), is the exception:
   write no code for it, stacked PR included, until the owner answers. A fact
-  that needs a new expectation grain waits with it. Post its grain, name, keys,
-  and FK edges as a comment on its issue (a new issue if none exists), tagging
+  that needs a new expectation grain waits with it, and so does a domain `int_`
+  only the waiting model needs. Post its grain, name, keys, and FK edges as a
+  comment on its issue (a new issue if none exists), tagging
   `@TEAMSchools/data-model`. The PR then lists only what changed since that
   answer.
 - List each choice under an "Owner decisions" heading in that PR's Reviewer
