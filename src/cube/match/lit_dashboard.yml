@@ -2476,6 +2476,76 @@ sheets:
             - overall
     student_member: student_assessment_scores_view.lea_student_identifier
 
+  - name: Region Overview BM - Admin Benchmark Student Mobility Report - School
+    measure: sum_school_students_needed
+    cube_query:
+      measures:
+        - student_assessment_goals_view.sum_school_students_needed
+      dimensions:
+        - student_assessment_goals_view.abbreviation
+        - student_assessment_goals_view.administration_period
+        - student_assessment_goals_view.grade_level
+    sql: |-
+      SELECT school, expected_test, grade_level{dims},
+        AVG(n_admin_season_school_gl_at_above_expected) AS value
+      FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
+      WHERE assessment_type = 'Benchmark' AND model_type = 'BM'
+        AND expected_test IS NOT NULL AND admin_goal_season IS NOT NULL
+        AND {where}
+      GROUP BY school, expected_test, grade_level{dims}
+    keys:
+      - school
+      - expected_test
+      - grade_level
+    decimals: 0
+    percent: false
+    export_names:
+      school: "School  "
+      expected_test: Admin Window
+      grade_level: "Grade Level "
+      value: N Admin Season School GL At Above Expected
+    export_aliases:
+      grade_level:
+        K: "0"
+    filters:
+      - caption: Academic Year
+        column: academic_year
+        member: student_assessment_goals_view.academic_year
+        values:
+          - "2026"
+      - caption: Region
+        column: region
+        member: student_assessment_goals_view.region_name
+        values:
+          - Camden
+      - caption: "School  "
+        column: school
+        member: student_assessment_goals_view.abbreviation
+      - caption: Assessment Type
+        column: assessment_type
+        member: null
+      - caption: Model Type
+        column: model_type
+        member: null
+      - caption: Benchmark Season
+        column: null
+        member: null
+    formulas:
+      - number: N Admin Season School GL At Above Expected
+        dashboard:
+          Students the school needs at or above benchmark by the goal season,
+          per grade and window, from the benchmark goals sheet. Shown when the
+          tracker selector is School.
+        cube:
+          "sum_school_students_needed: the school's goal count of students
+          needed at or above benchmark, per grade and window."
+        confirmed_on: draft
+        workbook_published: "2026-12-17T10:13:53+00:00"
+        member_fingerprints:
+          student_assessment_goals_view.sum_school_students_needed: ""
+    parameters:
+      Admin Benchmark Tracker Selector Parameter: School
+
   - name: "Region Overview BM - Title"
     skip: Title, video and text sheets show no number
   - name: "Region Overview PM - Title"
