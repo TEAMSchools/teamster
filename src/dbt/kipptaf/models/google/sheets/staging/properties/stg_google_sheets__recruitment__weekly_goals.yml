@@ -1,0 +1,42 @@
+models:
+  - name: stg_google_sheets__recruitment__weekly_goals
+    description: >-
+      Weekly completed-demo goals by school, 1 row per school per live week,
+      from the weekly_goals tab of the recruitment_projections sheet. A week
+      with no row for a school is a dead week with no goal.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns:
+              - school
+              - week_start_date
+          config:
+            severity: error
+    columns:
+      - name: week_start_date
+        data_type: date
+        description: Monday the goal week starts.
+      - name: event_type
+        data_type: string
+        description: Meeting type the goal counts (Demo).
+      - name: school
+        data_type: string
+        description: School short name, matching interview_events.
+      - name: region
+        data_type: string
+        description: Region of the school.
+      - name: seats
+        data_type: int64
+        description: Open seats the school is hiring for that week.
+      - name: goal_completed
+        data_type: int64
+        description:
+          Completed demos the school should reach; null for months not yet set.
+      - name: notes
+        data_type: string
+        description: Recruitment team notes, such as a paused goal.
+      - name: cadence
+        data_type: string
+        description:
+          weekly or biweekly. A biweekly school's goal covers its week and the
+          previous live week.
