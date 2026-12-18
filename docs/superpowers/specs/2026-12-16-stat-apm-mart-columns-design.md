@@ -339,3 +339,24 @@ Walters settled one rule. These replace the matching parts of sections 1 and 8.
 - Section 8 splits in two. Economic disadvantage for both vendors and Pearson
   gender need only kipptaf. Cambium gender is the one part that needs a package
   edit and staged district copies.
+
+## Revision 2026-12-18: data model owner review
+
+The data model owner's December 18 review changes 2 columns. Where this section
+and the text above disagree, this section wins.
+
+- The fact stores 1 status column, `state_multilingual_learner_status`, in place
+  of `is_state_multilingual_learner`. Its values are `Current`,
+  `Exited within 4 years` and `Not ML`. Cube defines both readings over it: the
+  current-learner flag, and NJDOE's group (`Current` plus
+  `Exited within 4 years`).
+- `int_assessments__state_nj_scores` builds the status as
+  `multilingual_learner_status` from the conformed `nj_ml_status`, and
+  `aligned_ml_status` now reads it. An exit code (`F1` to `F4`) wins when the
+  file also flags the student as a current learner.
+- PARCC and Pearson NJGPA files carry no exit codes, so their rows read only
+  `Current` or `Not ML`.
+- `dim_courses.is_iready` is dropped. It is a fixed mapping from the course
+  title on the same row, so the APM Cube members define it. The rule must read
+  the title, because Camden and Miami reuse the i-Ready course numbers for other
+  courses.

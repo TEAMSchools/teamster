@@ -193,6 +193,26 @@ with
                 economic_disadvantage_status when 'Y' then true when 'N' then false
             end as is_economically_disadvantaged,
         from {{ ref("int_cambium__all_assessments") }}
+    ),
+
+    statused as (
+        select
+            *,
+
+            case
+                when nj_ml_status = 'Y'
+                then 'Current'
+                when nj_ml_status in ('F1', 'F2', 'F3', 'F4')
+                then 'Exited within 4 years'
+                -- a current learner the file left without a status
+                when multilingual_learner = 'Y'
+                then 'Current'
+                when has_nj_ml_status_field
+                then 'Not ML'
+                when multilingual_learner is not null
+                then 'Not ML'
+            end as multilingual_learner_status,
+        from unioned
     )
 
 select
@@ -254,6 +274,7 @@ select
     u.economic_disadvantage_status,
     u.gender,
     u.is_economically_disadvantaged,
+    u.multilingual_learner_status,
 
     cast(u.state_student_id as string) as state_student_id,
 
@@ -261,17 +282,12 @@ select
 
     -- NJDOE counts current learners and learners exited within 4 years
     case
-        when u.nj_ml_status in ('Y', 'F1', 'F2', 'F3', 'F4')
+        when u.multilingual_learner_status in ('Current', 'Exited within 4 years')
         then 'ML'
-        -- a current learner the file left without a status
-        when u.multilingual_learner = 'Y'
-        then 'ML'
-        when u.has_nj_ml_status_field
-        then 'Not ML'
-        when u.multilingual_learner is not null
+        when u.multilingual_learner_status = 'Not ML'
         then 'Not ML'
     end as aligned_ml_status,
-from unioned as u
+from statused as u
 left join
     {{ ref("stg_google_sheets__pearson__student_crosswalk") }} as x
     on u.student_test_uuid = x.student_test_uuid

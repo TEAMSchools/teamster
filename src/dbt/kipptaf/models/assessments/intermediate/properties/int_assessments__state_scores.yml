@@ -220,12 +220,13 @@ models:
           New Jersey, the only Pearson assessment carrying a proficiency (NJGPA
           rows carry none). FAST PM3 with a scale score in Florida. False for
           every other row, including EOC and science.
-      - name: is_multilingual_learner
-        data_type: boolean
+      - name: multilingual_learner_status
+        data_type: string
         description: >-
-          True when the state file reports the student as a multilingual learner
-          under NJDOE's definition (see aligned_ml_status). Null on Florida rows
-          and where the file reports nothing.
+          The student's multilingual learner status on the state score file:
+          Current, Exited within 4 years, or Not ML. PARCC and Pearson NJGPA
+          files carry no exit codes, so their rows read only Current or Not ML.
+          Null on Florida rows and where the file reports nothing.
         config:
           meta:
             contains_pii: true
@@ -339,6 +340,7 @@ unit_tests:
               cast(null as int64) as student_growth_percentile,
               cast(null as bool) as is_economically_disadvantaged,
               cast(null as string) as gender,
+              cast(null as string) as multilingual_learner_status,
               t.state_student_id,
               t.academic_year,
               t.assessment_name,
@@ -436,6 +438,7 @@ unit_tests:
               cast(null as int64) as student_growth_percentile,
               cast(null as bool) as is_economically_disadvantaged,
               cast(null as string) as gender,
+              cast(null as string) as multilingual_learner_status,
               t.state_student_id,
               t.assessment_name,
               t.administration_period,
@@ -532,6 +535,7 @@ unit_tests:
               cast(null as int64) as student_growth_percentile,
               cast(null as bool) as is_economically_disadvantaged,
               cast(null as string) as gender,
+              cast(null as string) as multilingual_learner_status,
               t.state_student_id,
               t.assessment_name,
               t.performance_level,
@@ -683,6 +687,7 @@ unit_tests:
               cast(null as int64) as student_growth_percentile,
               cast(null as bool) as is_economically_disadvantaged,
               cast(null as string) as gender,
+              cast(null as string) as multilingual_learner_status,
               t.state_student_id,
               t.module_code,
               t.test_grade,
@@ -767,8 +772,8 @@ unit_tests:
     description: >-
       Has IEP is true and any other New Jersey status is false. Florida rows,
       whose file has no IEP status, are null. The growth percentile, economic
-      disadvantage and gender pass through unchanged on New Jersey rows and are
-      null on Florida rows.
+      disadvantage, gender and multilingual learner status pass through
+      unchanged on New Jersey rows and are null on Florida rows.
     model: int_assessments__state_scores
     given:
       - input: ref("int_assessments__state_nj_scores")
@@ -815,6 +820,7 @@ unit_tests:
               t.student_growth_percentile,
               t.is_economically_disadvantaged,
               t.gender,
+              t.multilingual_learner_status,
           from
               unnest(
                   [
@@ -823,9 +829,10 @@ unit_tests:
                           'Has IEP' as iep_status,
                           61 as student_growth_percentile,
                           true as is_economically_disadvantaged,
-                          'F' as gender
+                          'F' as gender,
+                          'Exited within 4 years' as multilingual_learner_status
                       ),
-                      struct('nj2', 'No IEP', null, false, 'M')
+                      struct('nj2', 'No IEP', null, false, 'M', 'Not ML')
                   ]
               ) as t
       - input: ref("int_fldoe__all_assessments")
@@ -840,13 +847,16 @@ unit_tests:
           student_growth_percentile: 61
           is_economically_disadvantaged: true
           gender: F
+          multilingual_learner_status: Exited within 4 years
         - state_student_id: nj2
           is_iep: false
           student_growth_percentile: null
           is_economically_disadvantaged: false
           gender: M
+          multilingual_learner_status: Not ML
         - state_student_id: fl1
           is_iep: null
           student_growth_percentile: null
           is_economically_disadvantaged: null
           gender: null
+          multilingual_learner_status: null

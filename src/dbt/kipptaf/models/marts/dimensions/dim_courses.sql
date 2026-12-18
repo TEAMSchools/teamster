@@ -13,9 +13,6 @@ select
     -- SEM01099G1 is the SIPPS foundational reading intervention course
     c.course_number = 'SEM01099G1' as is_sipps,
 
-    -- Camden and Miami reuse the i-Ready course numbers for other courses
-    coalesce(c.course_name like 'i-Ready%', false) as is_iready,
-
 from {{ ref("int_students__courses") }} as c
 left join
     {{ ref("stg_google_sheets__assessments__course_subject_crosswalk") }} as csc

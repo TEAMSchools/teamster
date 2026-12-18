@@ -99,18 +99,6 @@ models:
             source_column: course_number
             contains_pii: false
 
-      - name: is_iready
-        data_type: boolean
-        description: >-
-          TRUE for an i-Ready course, by its name. Camden and Miami use the same
-          course numbers for other courses.
-        config:
-          meta:
-            source_system: PowerSchool and Focus
-            source_model: int_students__courses
-            source_column: course_name
-            contains_pii: false
-
       - name: credits
         data_type: float64
         description: >-

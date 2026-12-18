@@ -132,12 +132,23 @@ models:
       - name: aligned_ml_status
         data_type: string
         description: >-
-          ML when the state file reports the student as a current multilingual
-          learner or a former learner exited within 4 years (NJDOE's reporting
-          group). A current learner the file leaves without a status still
-          counts as ML. Not ML when the file reports neither. A file with no
-          learner status field (PARCC, Pearson NJGPA) counts current learners
-          only. Null when the file reports nothing.
+          NJDOE's multilingual learner reporting group. ML when
+          multilingual_learner_status is Current or Exited within 4 years, Not
+          ML when it is Not ML, and null when it is null.
+        config:
+          meta:
+            contains_pii: true
+      - name: multilingual_learner_status
+        data_type: string
+        description: >-
+          The student's multilingual learner status on the state score file, as
+          1 of 3 values. Current is a current learner, including one the file
+          flags as a learner but leaves without a status code. Exited within 4
+          years is a former learner the file codes F1 to F4; the exit code wins
+          when the file also flags the student as a current learner. Not ML is
+          every other student. PARCC and Pearson NJGPA files carry no exit
+          codes, so their rows read only Current or Not ML. Null when the file
+          reports nothing.
         config:
           meta:
             contains_pii: true
@@ -584,14 +595,16 @@ unit_tests:
           }
   - name: test_int_assessments__state_nj_scores_aligned_ml_status
     description: >-
-      A current or former learner (Y, F1 to F4) is ML, including a former
-      learner an older Pearson file reports under the legacy status field. A
-      current learner the file leaves without a status is ML. A non-learner on a
-      file that carries the status field is Not ML. A file with no status field
-      falls back to the current-learner flag. A Pearson row with no staging
-      match and no flag is null. Economic disadvantage passes through from both
-      vendors' files, Y true and N false; Pearson gender comes from whichever of
-      its 2 gender fields the file fills, and Cambium gender passes through.
+      A current learner (Y) reads Current and a former learner (F1 to F4) reads
+      Exited within 4 years, including one an older Pearson file reports under
+      the legacy status field; both are ML. An exit code wins over the
+      current-learner flag. A current learner the file leaves without a status
+      is Current. A non-learner on a file that carries the status field is Not
+      ML. A file with no status field falls back to the current-learner flag. A
+      Pearson row with no staging match and no flag is null. Economic
+      disadvantage passes through from both vendors' files, Y true and N false;
+      Pearson gender comes from whichever of its 2 gender fields the file fills,
+      and Cambium gender passes through.
     model: int_assessments__state_nj_scores
     given:
       - input: ref('int_pearson__all_assessments')
@@ -783,6 +796,13 @@ unit_tests:
                           'Y',
                           cast(null as string),
                           cast(null as string)
+                      ),
+                      struct(
+                          'c3',
+                          'F3',
+                          'Y',
+                          cast(null as string),
+                          cast(null as string)
                       )
                   ]
               ) as t
@@ -793,6 +813,7 @@ unit_tests:
         - {
             student_test_uuid: p1,
             nj_ml_status: Y,
+            multilingual_learner_status: Current,
             aligned_ml_status: ML,
             economic_disadvantage_status: Y,
             is_economically_disadvantaged: true,
@@ -801,6 +822,7 @@ unit_tests:
         - {
             student_test_uuid: p2,
             nj_ml_status: F2,
+            multilingual_learner_status: Exited within 4 years,
             aligned_ml_status: ML,
             economic_disadvantage_status: N,
             is_economically_disadvantaged: false,
@@ -809,6 +831,7 @@ unit_tests:
         - {
             student_test_uuid: p3,
             nj_ml_status: F4,
+            multilingual_learner_status: Exited within 4 years,
             aligned_ml_status: ML,
             economic_disadvantage_status: null,
             is_economically_disadvantaged: null,
@@ -817,6 +840,7 @@ unit_tests:
         - {
             student_test_uuid: p4,
             nj_ml_status: null,
+            multilingual_learner_status: Not ML,
             aligned_ml_status: Not ML,
             economic_disadvantage_status: null,
             is_economically_disadvantaged: null,
@@ -825,6 +849,7 @@ unit_tests:
         - {
             student_test_uuid: p5,
             nj_ml_status: null,
+            multilingual_learner_status: Current,
             aligned_ml_status: ML,
             economic_disadvantage_status: null,
             is_economically_disadvantaged: null,
@@ -833,6 +858,7 @@ unit_tests:
         - {
             student_test_uuid: p6,
             nj_ml_status: null,
+            multilingual_learner_status: Current,
             aligned_ml_status: ML,
             economic_disadvantage_status: Y,
             is_economically_disadvantaged: true,
@@ -841,6 +867,7 @@ unit_tests:
         - {
             student_test_uuid: p7,
             nj_ml_status: null,
+            multilingual_learner_status: Not ML,
             aligned_ml_status: Not ML,
             economic_disadvantage_status: null,
             is_economically_disadvantaged: null,
@@ -849,6 +876,7 @@ unit_tests:
         - {
             student_test_uuid: p8,
             nj_ml_status: null,
+            multilingual_learner_status: null,
             aligned_ml_status: null,
             economic_disadvantage_status: null,
             is_economically_disadvantaged: null,
@@ -857,6 +885,7 @@ unit_tests:
         - {
             student_test_uuid: c1,
             nj_ml_status: F1,
+            multilingual_learner_status: Exited within 4 years,
             aligned_ml_status: ML,
             economic_disadvantage_status: N,
             is_economically_disadvantaged: false,
@@ -865,6 +894,16 @@ unit_tests:
         - {
             student_test_uuid: c2,
             nj_ml_status: null,
+            multilingual_learner_status: Current,
+            aligned_ml_status: ML,
+            economic_disadvantage_status: null,
+            is_economically_disadvantaged: null,
+            gender: null,
+          }
+        - {
+            student_test_uuid: c3,
+            nj_ml_status: F3,
+            multilingual_learner_status: Exited within 4 years,
             aligned_ml_status: ML,
             economic_disadvantage_status: null,
             is_economically_disadvantaged: null,

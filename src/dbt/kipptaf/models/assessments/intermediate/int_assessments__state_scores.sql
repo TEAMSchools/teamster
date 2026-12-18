@@ -42,6 +42,7 @@ with
             student_growth_percentile,
             is_economically_disadvantaged,
             gender,
+            multilingual_learner_status,
 
             'state_nj' as score_source,
             'pearson' as crosswalk_source_system,
@@ -94,6 +95,7 @@ with
             cast(null as int64) as student_growth_percentile,
             cast(null as bool) as is_economically_disadvantaged,
             cast(null as string) as gender,
+            cast(null as string) as multilingual_learner_status,
 
             'state_fl' as score_source,
             'fldoe' as crosswalk_source_system,
@@ -171,6 +173,7 @@ select
     u.student_growth_percentile,
     u.is_economically_disadvantaged,
     u.gender,
+    u.multilingual_learner_status,
     u.test_grade_range,
     u.crosswalk_source_system as source_system,
 
@@ -187,7 +190,6 @@ select
         false
     ) as is_annual_state_test,
 
-    u.aligned_ml_status = 'ML' as is_multilingual_learner,
     u.iep_status = 'Has IEP' as is_iep,
     if(
         u.performance_level is not null,
