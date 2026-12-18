@@ -156,3 +156,19 @@ def test_export_aliases_map_display_names_back_to_values():
     sheet.export_aliases = {"region": {"CAM": "Camden"}}
     rows = [{"Region": "CAM", "Rate": "22.5%"}]
     assert setup_sheets._from_export(sheet, rows) == {("Camden",): 22.5}
+
+
+class RefusingTableau(FakeTableau):
+    def publish_copy(self, workbook, sheets):
+        raise RuntimeError("400011: Bad Request")
+
+
+def test_a_failed_publish_marks_every_sheet_and_never_raises():
+    out = setup_sheets.setup(
+        _dashboard([_sheet("A"), _sheet("B")]),
+        RefusingTableau(),
+        FakeWarehouse(),
+        seed=1,
+    )
+    assert [s.matched for s in out] == [False, False]
+    assert all(s.mismatches[0].startswith("not set up: the TEMP-CB copy") for s in out)

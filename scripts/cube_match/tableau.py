@@ -136,10 +136,27 @@ class Tableau:
         """
         project = self._temp_project()
         name = self._call(lambda s: s.workbooks.get_by_id(workbook).name)
-        xml = unhide(self.download(workbook), sheets)
         with tempfile.TemporaryDirectory() as tmp:
-            path = Path(tmp) / "copy.twb"
-            path.write_text(xml, encoding="utf-8")
+            # The package goes back whole, extract included: Tableau rejects a
+            # bare workbook pulled out of a package that holds other files.
+            src = Path(
+                self._call(
+                    lambda s: s.workbooks.download(
+                        workbook, filepath=str(Path(tmp) / "base"), include_extract=True
+                    )
+                )
+            )
+            path = Path(tmp) / f"copy{src.suffix}"
+            if zipfile.is_zipfile(src):
+                with zipfile.ZipFile(src) as zin, zipfile.ZipFile(path, "w") as zout:
+                    for info in zin.infolist():
+                        data = zin.read(info)
+                        if info.filename.endswith(".twb"):
+                            data = unhide(data.decode("utf-8"), sheets).encode("utf-8")
+                        zout.writestr(info, data)
+            else:
+                text = src.read_text(encoding="utf-8", newline="")
+                path.write_text(unhide(text, sheets), encoding="utf-8", newline="")
             item = TSC.WorkbookItem(project_id=project, name=f"{name} (cube-match)")
             published = self._call(
                 lambda s: s.workbooks.publish(

@@ -1,3 +1,4 @@
+import zipfile
 from datetime import UTC, datetime
 from pathlib import Path
 from types import SimpleNamespace
@@ -17,7 +18,8 @@ class Expired(Exception):
 
 
 class FakeServer:
-    def __init__(self, projects=("TEMP-CB", "Production"), expire=0):
+    def __init__(self, projects=("TEMP-CB", "Production"), expire=0, packaged=False):
+        self.packaged = packaged
         self.expire = expire
         self.published = []
         self.csv_filters = []
@@ -46,12 +48,26 @@ class FakeServer:
         )
 
     def _download(self, luid, filepath, include_extract):
+        if self.packaged:
+            path = Path(filepath + ".twbx")
+            with zipfile.ZipFile(path, "w") as z:
+                z.writestr("Literacy.twb", TWB)
+                z.writestr("Data/Extracts/x.hyper", b"extract-bytes")
+            return str(path)
         path = Path(filepath + ".twb")
         path.write_text(TWB, encoding="utf-8")
         return str(path)
 
     def _publish(self, item, path, mode):
-        self.published.append((item.project_id, item.name, Path(path).read_text()))
+        path = Path(path)
+        if zipfile.is_zipfile(path):
+            with zipfile.ZipFile(path) as z:
+                text = z.read("Literacy.twb").decode("utf-8")
+                self.extract = z.read("Data/Extracts/x.hyper")
+            self.suffix = path.suffix
+        else:
+            text = path.read_text()
+        self.published.append((item.project_id, item.name, text))
         return SimpleNamespace(id="copy-1", name=item.name)
 
     def _populate(self, wb):
@@ -110,3 +126,11 @@ def test_sign_in_names_missing_variables_only(monkeypatch):
         tableau.sign_in_from_env()
     assert "TABLEAU_TOKEN_NAME" in str(err.value)
     assert "do-not-print-me" not in str(err.value)
+
+
+def test_packaged_workbook_is_republished_as_a_package_with_its_extract():
+    server = FakeServer(packaged=True)
+    _client(server).publish_copy("wb-1", ["BAN 1"])
+    assert server.suffix == ".twbx"
+    assert server.extract == b"extract-bytes"
+    assert "<window class='worksheet' name='BAN 1' />" in server.published[0][2]

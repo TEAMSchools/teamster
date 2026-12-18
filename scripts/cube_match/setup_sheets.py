@@ -101,7 +101,11 @@ def setup(
     """Publish one copy, export each sheet, and check each sheet's SQL reproduces it."""
     live = [s for s in d.sheets if not s.skip]
     worksheets = list(dict.fromkeys(s.worksheet or s.name for s in live))
-    copy = tbl.publish_copy(d.workbook, worksheets)
+    try:
+        copy = tbl.publish_copy(d.workbook, worksheets)
+    except Exception as exc:  # noqa: BLE001 - setup reports, never stops
+        why = f"not set up: the TEMP-CB copy could not be published ({exc})"
+        return [SheetSetup(s.name, mismatches=[why]) for s in live]
     rng = random.Random(seed)
     out = []
     for sheet in live:
