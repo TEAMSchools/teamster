@@ -1,3 +1,4 @@
+import dataclasses
 from datetime import UTC, datetime
 
 # trunk-ignore(pyright/reportMissingImports): registered by conftest.py
@@ -897,3 +898,36 @@ def test_a_combination_does_not_size_a_rule():
     assert ctx.rule_totals == {}
     ctx.explain(d.sheets[0], [cell], diffs)
     assert ctx.rule_totals["sc"].students == 2
+
+
+def test_a_drifted_published_filter_blocks_validated():
+    r = run.run(
+        _dashboard(rules=[_sc_rule(expected=(1, 10), higher="cube")]),
+        FakeCube(),
+        FakeWarehouse(camden_diff=True, rule_students=["s1"]),
+        PUBLISHED,
+        "production",
+        seed=1,
+        published_sheets=["BAN 1"],
+        published_filters={
+            "BAN 1": [{"caption": "School", "kind": "categorical", "values": None}]
+        },
+    )
+    assert (
+        "BAN 1",
+        "filter School: published but not in the dashboard file",
+    ) in r.not_checked
+    assert report.validated(r) is False
+
+
+def test_matching_cells_are_drilled_only_on_sheets_with_student_sql():
+    sheet = dataclasses.replace(_sheet(), rows_sql=None)
+    r = run.run(
+        _dashboard(sheets=[sheet]),
+        FakeCube(),
+        FakeWarehouse(),
+        PUBLISHED,
+        "production",
+        seed=1,
+    )
+    assert r.matching_checked == 0

@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import base64
 import copy
 import hashlib
+import hmac
 import json
 import re
 import time
@@ -14,8 +16,6 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime
 from typing import Any
-
-import jwt
 
 TIMEOUT_SECONDS = 120
 # Cube answers 10,000 rows unless asked for more.
@@ -61,11 +61,19 @@ class Loaded:
     capped: bool = False
 
 
+def _b64(raw: bytes) -> str:
+    return base64.urlsafe_b64encode(raw).rstrip(b"=").decode()
+
+
 def mint_token(secret: str, email: str, now: int, ttl: int = 300) -> str:
-    """Return an HS256 token whose payload is Cube's security context."""
-    return jwt.encode(
-        {"email": email, "iat": now, "exp": now + ttl}, secret, algorithm="HS256"
+    """Return an HS256 JWT whose payload is Cube's security context."""
+    head = _b64(
+        json.dumps({"alg": "HS256", "typ": "JWT"}, separators=(",", ":")).encode()
     )
+    claims = {"email": email, "iat": now, "exp": now + ttl}
+    body = _b64(json.dumps(claims, separators=(",", ":")).encode())
+    sig = hmac.new(secret.encode(), f"{head}.{body}".encode(), hashlib.sha256)
+    return f"{head}.{body}.{_b64(sig.digest())}"
 
 
 def alias(member: str) -> str:

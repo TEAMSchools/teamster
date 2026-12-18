@@ -27,11 +27,20 @@ DOMAINS = {
 }
 
 
-def test_draws_cover_every_sheet_and_region():
-    combos = sample.draw(SHEETS, DOMAINS, n=60, seed=1)
-    assert len(combos) == 60
-    assert {c.sheet for c in combos} == {"BAN 1", "Bars", "Trend"}
-    assert {c.values.get("Region") for c in combos} >= set(REGIONS)
+def test_draws_are_uniform_over_every_combination():
+    # 540 combinations, 400 of them on Bars: a uniform draw of 60 puts about 44
+    # there; picking a sheet first, then a combination, puts about 20.
+    domains = {
+        "BAN 1": {"Region": REGIONS, "Grade Level": [str(g) for g in range(10)]},
+        "Bars": {"Region": REGIONS, "School": [f"S{i}" for i in range(100)]},
+        "Trend": {
+            "Grade Level": [str(g) for g in range(10)],
+            "School": [f"T{i}" for i in range(10)],
+        },
+    }
+    combos = sample.draw(SHEETS, domains, n=60, seed=1)
+    assert len(combos) == len(set(combos)) == 60
+    assert sum(c.sheet == "Bars" for c in combos) >= 35
 
 
 def test_small_dashboards_check_everything():

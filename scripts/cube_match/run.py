@@ -274,6 +274,7 @@ def run(
     workers: int = 12,
     published_sheets: list[str] | None = None,
     partial: bool = False,
+    published_filters: dict[str, list[dict]] | None = None,
     sheet_fingerprints: dict[str, str] | None = None,
 ) -> RunResult:
     """Check one dashboard; see the module docstring for the steps.
@@ -294,6 +295,8 @@ def run(
             an entry or a skip, blocks validation: the promise covers every
             published sheet.
         partial: The run checks only named sheets, so it can never validate.
+        published_filters: Each published sheet's filters, from Tableau; a
+            default the file no longer matches blocks validation.
         sheet_fingerprints: Each worksheet's calculation fingerprint, from
             Tableau; a formula whose sheet fingerprint still matches needs no
             reconfirmation after a republish.
@@ -335,6 +338,9 @@ def run(
         for name in published_sheets:
             if name not in listed:
                 r.not_checked.append((name, "not in the dashboard file"))
+
+    if published_filters is not None:
+        r.not_checked += freshness.filter_drift(d, published_filters)
 
     r.skipped = [(s.name, s.skip) for s in d.sheets if s.skip]
     r.no_formulas = [s.name for s in _live(d) if not s.formulas]
@@ -582,7 +588,8 @@ def _clusters(ctx: _Ctx, rng: random.Random, seed: int | None) -> None:
 
 def _drill_matching(ctx: _Ctx, rng: random.Random, seed: int | None) -> None:
     pool = []
-    for sheet in _live(ctx.d):
+    # A sheet with no student SQL has no students to compare behind a cell.
+    for sheet in [s for s in _live(ctx.d) if s.rows_sql]:
         for c in clusters_mod.matching_sample(ctx.cells.get(sheet.name, []), seed=seed):
             pool.append((sheet.name, c))
     # trunk-ignore(bandit/B311): seeded sampling for a reproducible check, not security

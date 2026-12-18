@@ -74,6 +74,11 @@ def published_sheets(d: dashfile.Dashboard) -> list[str]:
     return [s.name for s in _workbook_sheets(d.workbook)]
 
 
+def published_filters(d: dashfile.Dashboard) -> dict[str, list[dict]]:
+    """Read each published sheet's filters and their defaults, from Tableau."""
+    return {s.name: list(s.filters) for s in _workbook_sheets(d.workbook)}
+
+
 def sheet_fingerprints(d: dashfile.Dashboard) -> dict[str, str]:
     """Read each published sheet's calculation fingerprint, from Tableau."""
     return {s.name: s.fingerprint for s in _workbook_sheets(d.workbook)}
@@ -165,6 +170,10 @@ def _check(args) -> int:
         fps: dict[str, str] | None = sheet_fingerprints(d)
     except Exception:  # noqa: BLE001 - freshness falls back to the publish date
         fps = None
+    try:
+        filters: dict[str, list[dict]] | None = published_filters(d)
+    except Exception:  # noqa: BLE001 - the sheet list check already reports it
+        filters = None
     r = run_mod.run(
         d,
         make_cube(args),
@@ -176,6 +185,7 @@ def _check(args) -> int:
         published_sheets=sheets,
         sheet_fingerprints=fps,
         partial=partial,
+        published_filters=filters,
     )
     print(report.render(r))
     if partial:

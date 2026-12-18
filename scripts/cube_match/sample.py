@@ -6,10 +6,12 @@ is checked exhaustively elsewhere, so pairs are the next layer; they also keep
 groups large enough to read, where setting every filter at once lands on a
 handful of students.
 
-With n random draws and no unexplained difference, the rule of three bounds the
-share of differing combinations below 3 / n at 95% confidence, whatever the
-number of possible combinations. Spreading draws across sheets and regions does
-not weaken that bound.
+Each draw is uniform over every two-filter combination of every sheet: a sheet
+is picked in proportion to how many combinations it has. With n such draws and
+no unexplained difference, the rule of three bounds the share of differing
+combinations below 3 / n at 95% confidence, whatever the number of possible
+combinations. Every single filter value is checked exhaustively elsewhere, so
+no sheet or region needs a forced pick here, which would skew the draw.
 """
 
 from __future__ import annotations
@@ -21,7 +23,6 @@ from dataclasses import dataclass, field
 
 from .dashfile import Sheet
 
-REGIONS = ("Newark", "Camden", "Miami", "Paterson")
 # A combination landing on fewer students is redrawn and noted: its rates swing
 # wildly and no stakeholder reads such a small cell.
 MIN_STUDENTS = 10
@@ -60,21 +61,13 @@ def possible(sheets: list[Sheet], domains: dict[str, dict[str, list]]) -> int:
     return total
 
 
-def _random(
-    sheet: Sheet, domains: dict, rng: random.Random, fixed=None
-) -> Combo | None:
+def _random(sheet: Sheet, domains: dict, rng: random.Random) -> Combo | None:
     dom = _domains(sheet, domains)
     pairs = _pairs(sheet, domains)
-    if fixed:
-        pairs = [p for p in pairs if set(fixed) & set(p)] or pairs
     if not pairs:
         return None
     a, b = rng.choice(pairs)
-    chosen = {a: str(rng.choice(dom[a])), b: str(rng.choice(dom[b]))}
-    for caption, value in (fixed or {}).items():
-        if caption in chosen:
-            chosen[caption] = value
-    return Combo(sheet.name, chosen)
+    return Combo(sheet.name, {a: str(rng.choice(dom[a])), b: str(rng.choice(dom[b]))})
 
 
 def _every(sheets: list[Sheet], domains: dict) -> list[Combo]:
@@ -92,10 +85,8 @@ def draw(
     domains: dict[str, dict[str, list]],
     n: int = 60,
     seed: int | None = None,
-    regions: tuple[str, ...] = REGIONS,
 ) -> list[Combo]:
-    """Draw `n` distinct two-filter combinations: at least one per sheet that has
-    a pair, and one per region on a sheet with a Region filter.
+    """Draw `n` distinct two-filter combinations, uniform over all of them.
 
     With `n` or fewer possible combinations, returns them all.
 
@@ -104,30 +95,27 @@ def draw(
         domains: Per sheet, each mapped filter's possible values.
         n: How many to draw.
         seed: Fixes the draw, for a rerun that must check the same sample.
-        regions: Each gets at least one combination on a sheet with a Region
-            filter.
     """
     live = [s for s in sheets if not s.skip and _pairs(s, domains)]
     if possible(live, domains) <= n:
         return _every(live, domains)
     # trunk-ignore(bandit/B311): seeded sampling for a reproducible check, not security
     rng = random.Random(seed)
-    picked: dict[Combo, None] = {}
+    slots = []
     for s in live:
-        if (c := _random(s, domains, rng)) is not None:
-            picked[c] = None
-    with_region = [s for s in live if "Region" in _domains(s, domains)]
-    for region in regions:
-        if with_region and not any(c.values.get("Region") == region for c in picked):
-            s = rng.choice(with_region)
-            if (c := _random(s, domains, rng, fixed={"Region": region})) is not None:
-                picked[c] = None
+        dom = _domains(s, domains)
+        slots += [(s, a, b, len(dom[a]) * len(dom[b])) for a, b in _pairs(s, domains)]
+    weights = [w for *_, w in slots]
+    picked: dict[Combo, None] = {}
     attempts = 0
     while len(picked) < n and attempts < n * 50:
-        if (c := _random(rng.choice(live), domains, rng)) is not None:
-            picked[c] = None
+        s, a, b, _ = rng.choices(slots, weights=weights)[0]
+        dom = _domains(s, domains)
+        picked[
+            Combo(s.name, {a: str(rng.choice(dom[a])), b: str(rng.choice(dom[b]))})
+        ] = None
         attempts += 1
-    return list(picked)[:n]
+    return list(picked)
 
 
 def redraw(

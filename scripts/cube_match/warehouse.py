@@ -126,8 +126,11 @@ def run_settled(
     """Run a query, and once more if a table it read was written in the last 5 minutes.
 
     BigQuery reads every table as of the moment a query starts, so both sides
-    of a check see the same data. A dbt build caught mid-write can still leave
-    2 tables seconds apart; one rerun after the write settles that.
+    of a check read the same moment. A dbt build caught mid-write can still
+    leave 2 tables seconds apart. The rerun is immediate, so it helps only when
+    that write has finished by then; a build still running can leave the rerun
+    in the same state, and a table rebuilt more often than every 5 minutes makes
+    every query that reads it bill twice.
     """
     started = now()
     result = wh.run(sql)

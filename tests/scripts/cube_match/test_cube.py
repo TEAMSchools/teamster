@@ -1,7 +1,9 @@
+import base64
+import hashlib
+import hmac
 import json
 import urllib.parse
 
-import jwt
 import pytest
 
 # trunk-ignore(pyright/reportMissingImports): registered by conftest.py
@@ -44,11 +46,21 @@ def _client(fetch):
     )
 
 
-def test_token_carries_email_and_expiry():
+def _b64(raw: bytes) -> str:
+    return base64.urlsafe_b64encode(raw).rstrip(b"=").decode()
+
+
+def test_token_is_a_standard_hs256_jwt_carrying_email_and_expiry():
     token = cube.mint_token("s3cret", "analyst@example.org", now=1000)
-    payload = jwt.decode(
-        token, "s3cret", algorithms=["HS256"], options={"verify_exp": False}
-    )
+    head, body, sig = token.split(".")
+    signed = hmac.new(b"s3cret", f"{head}.{body}".encode(), hashlib.sha256).digest()
+    assert sig == _b64(signed)
+    pad = "=" * (-len(head) % 4)
+    assert json.loads(base64.urlsafe_b64decode(head + pad)) == {
+        "alg": "HS256",
+        "typ": "JWT",
+    }
+    payload = json.loads(base64.urlsafe_b64decode(body + "=" * (-len(body) % 4)))
     assert payload["email"] == "analyst@example.org"
     assert payload["exp"] - payload["iat"] == 300
 
