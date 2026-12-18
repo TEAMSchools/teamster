@@ -9,7 +9,10 @@ models:
       reports keeps its values, zeros included. A week whose i-Ready row has no
       lesson counts has null counts and flags and keeps its minutes. A student
       who changes enrollment inside one school week has one row for that week,
-      under the enrollment that runs latest.
+      under the enrollment that runs latest. Rows start with the 2024-25 school
+      year and stop at the current week, which stays partial until it ends.
+      i-Ready activity in a week when the student's school is not in session is
+      left out, so a year's minutes sum below i-Ready's year-to-date figure.
     columns:
       - name: iready_lessons_weekly_key
         data_type: string

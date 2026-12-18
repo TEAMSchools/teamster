@@ -8,7 +8,12 @@ models:
       student who changes enrollment inside one school week gets one row for
       that week, owned by the enrollment that runs latest. A week with no
       i-Ready activity has null in every lesson column; a week i-Ready reports
-      keeps its values, zeros included.
+      keeps its values, zeros included. Rows start with the 2024-25 school year,
+      the first one the weekly summary covers. i-Ready activity in a week when
+      the student's school is not in session, or outside the student's
+      enrollment dates, is left out. i-Ready rows are matched on student number
+      with no district, because i-Ready's New Jersey export names no district
+      and student numbers do not repeat across districts.
     config:
       meta:
         standard_exempt:
@@ -137,7 +142,8 @@ unit_tests:
       Each enrolled K-8 student gets 1 ELA and 1 Math row per school week. A
       week with no i-Ready row has null measures and flags, a week with zero
       lessons keeps its zeros, and a row with minutes but no lesson counts keeps
-      the minutes with null flags. A student who changes schools inside one
+      the minutes with null flags. A year-to-date row that starts on the same
+      day as a weekly row is ignored. A student who changes schools inside one
       school week gets 1 row for it, owned by the later enrollment. A grade 9
       student, a year before 2024 and a week that has not started return no
       rows.
@@ -287,6 +293,17 @@ unit_tests:
               all_lessons_completed: 0,
               percent_all_lessons_passed: null,
               total_lesson_time_on_task_min: 5,
+            }
+          - {
+              student_id: 1001,
+              academic_year_int: 2025,
+              subject: Math,
+              date_range: Year-to-Date,
+              date_range_start: 2025-09-01,
+              all_lessons_passed: 9,
+              all_lessons_completed: 9,
+              percent_all_lessons_passed: 100,
+              total_lesson_time_on_task_min: 300,
             }
           - {
               student_id: 1002,

@@ -24,6 +24,7 @@ with
             and enr.last_enrolled_date >= cw.school_week_start_date
             and cw.week_start_monday <= current_date('{{ var("local_timezone") }}')
         where
+            -- Kindergarten through grade 8, the grades lessons are reported for.
             enr.grade_level between 0 and 8
             -- First academic year the i-Ready weekly summary holds rows for.
             and enr.academic_year >= 2024
@@ -31,16 +32,16 @@ with
 
     student_weeks as (
         select
-            sw._dbt_source_project,
-            sw.student_number,
-            sw.academic_year,
-            sw.entrydate,
-            sw.week_start_monday,
-            sw.week_end_sunday,
+            stw._dbt_source_project,
+            stw.student_number,
+            stw.academic_year,
+            stw.entrydate,
+            stw.week_start_monday,
+            stw.week_end_sunday,
 
             subj.iready_subject,
             subj.discipline,
-        from stint_weeks as sw
+        from stint_weeks as stw
         cross join
             unnest(
                 [
@@ -48,7 +49,7 @@ with
                     struct('Reading' as iready_subject, 'ELA' as discipline)
                 ]
             ) as subj
-        where sw.rn_student_week = 1
+        where stw.rn_student_week = 1
     )
 
 select
