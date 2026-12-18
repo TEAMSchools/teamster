@@ -689,8 +689,17 @@ def test_combination_student_count_fills_the_dims_slot():
 
 
 def test_report_breaks_cost_down_by_step():
+    sheet = _sheet()
+    sheet.filters.append(
+        dashfile.FilterMap("Region", "region", f"{V}.region_name", None)
+    )
     r = run.run(
-        _dashboard(), FakeCube(), FakeWarehouse(), PUBLISHED, "production", seed=1
+        _dashboard(sheets=[sheet]),
+        FakeCube(),
+        FakeWarehouse(),
+        PUBLISHED,
+        "production",
+        seed=1,
     )
     assert set(r.cost_by) >= {"default cells", "filters", "combinations"}
     assert "Cost by step" in report.render(r)
