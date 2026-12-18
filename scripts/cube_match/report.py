@@ -146,6 +146,12 @@ def render(r: RunResult) -> str:
         f"## Matching cells drilled: {r.matching_checked}, "
         f"{r.matching_hidden} hide a student-level difference",
     ]
+    if r.cost_by:
+        lines += ["", "## Cost by step"]
+        lines += [
+            f"- {step}: {n / 1e9:.1f} GB"
+            for step, n in sorted(r.cost_by.items(), key=lambda kv: -kv[1])
+        ]
     if r.not_checked:
         lines += ["", "## Not checked"]
         lines += [f"- {where}: {why}" for where, why in r.not_checked]

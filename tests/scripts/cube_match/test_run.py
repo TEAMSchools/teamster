@@ -660,3 +660,37 @@ def test_one_student_comparison_per_filter_not_per_value():
         seed=1,
     )
     assert Counting.diff_queries == 1
+
+
+def test_combination_student_count_fills_the_dims_slot():
+    seen = []
+
+    class Recording(FakeWarehouse):
+        def run(self, sql):
+            seen.append(sql)
+            return super().run(sql)
+
+    sheet = _sheet()
+    sheet.rows_sql = (
+        "SELECT region, student_number{dims} FROM kipptaf_tableau.t WHERE {where}"
+    )
+    sheet.filters.append(
+        dashfile.FilterMap("Region", "region", f"{V}.region_name", None)
+    )
+    run.run(
+        _dashboard(sheets=[sheet]),
+        FakeCube(),
+        Recording(),
+        PUBLISHED,
+        "production",
+        seed=1,
+    )
+    assert not any("{dims}" in s for s in seen)
+
+
+def test_report_breaks_cost_down_by_step():
+    r = run.run(
+        _dashboard(), FakeCube(), FakeWarehouse(), PUBLISHED, "production", seed=1
+    )
+    assert set(r.cost_by) >= {"default cells", "filters", "combinations"}
+    assert "Cost by step" in report.render(r)

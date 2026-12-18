@@ -63,6 +63,7 @@ class RunResult:
     skipped: list[tuple[str, str]] = field(default_factory=list)
     no_formulas: list[str] = field(default_factory=list)
     pruned: dict[str, bool] = field(default_factory=dict)
+    cost_by: dict[str, int] = field(default_factory=dict)
     # Filter values and combinations that differ unexplained, cell by cell.
     # Terminal only: they name schools and other cell keys.
     details: list[dict] = field(default_factory=list)
@@ -75,6 +76,7 @@ class _Ctx:
         self.d, self.cube, self.wh, self.r = d, cube, wh, r
         self.workers = workers
         self.lock = threading.Lock()
+        self.step = "setup"
         self.cells: dict[str, list[Cell]] = {}
         self.diffs: dict[str, list[rules.StudentDiff]] = {}
         self.rule_students: dict[str, set[str]] = {}
@@ -82,10 +84,12 @@ class _Ctx:
         # Each rule's largest result across every check that applied it.
         self.rule_totals: dict[str, rules.RuleResult] = {}
 
-    def query(self, sql: str):
+    def query(self, sql: str, students: bool = False):
         out = run_settled(self.wh, sql)
+        label = f"{self.step} (students)" if students else self.step
         with self.lock:
             self.r.bytes_billed += out.bytes_billed
+            self.r.cost_by[label] = self.r.cost_by.get(label, 0) + out.bytes_billed
         return out
 
     def parallel(self, items, fn) -> None:
@@ -147,7 +151,8 @@ class _Ctx:
         cube_sql = self.pruned_sql(sheet, self.compile(query), values)
         where = compare.dash_where(sheet, values, exclude)
         rows = self.query(
-            rules.rows_diff_sql(sheet, cube_sql, where=where, group_by=group_by)
+            rules.rows_diff_sql(sheet, cube_sql, where=where, group_by=group_by),
+            students=True,
         ).rows
         keys = [
             *sheet.keys,
@@ -157,7 +162,7 @@ class _Ctx:
 
     def students_of(self, rule) -> set[str]:
         if rule.id not in self.rule_students:
-            rows = self.query(rule.students).rows
+            rows = self.query(rule.students, students=True).rows
             self.rule_students[rule.id] = {str(r["student"]) for r in rows}
         return self.rule_students[rule.id]
 
@@ -341,6 +346,7 @@ def run(
 
         _safely(ctx, sheet, default)
 
+    ctx.step = "default cells"
     ctx.parallel(_live(d), step_1)
     r.steps_reached = 1
 
@@ -370,6 +376,7 @@ def run(
 
         _safely(ctx, sheet, each)
 
+    ctx.step = "filters"
     ctx.parallel(jobs, step_2)
     r.steps_reached = 2
 
@@ -378,6 +385,7 @@ def run(
     for number, step in enumerate(steps, start=3):
         if over():
             break
+        ctx.step = STEP_NAMES[step.__name__]
         step(ctx, rng, seed)
         r.steps_reached = number
     if r.steps_reached == len(steps) + 2:
@@ -393,6 +401,14 @@ def run(
     )
     r.seconds = round(clock() - start, 1)
     return r
+
+
+STEP_NAMES = {
+    "_combos": "combinations",
+    "_rules": "rules",
+    "_clusters": "clusters",
+    "_drill_matching": "matching cells",
+}
 
 
 def _combos(ctx: _Ctx, rng: random.Random, seed: int | None) -> None:
@@ -421,7 +437,9 @@ def _combos(ctx: _Ctx, rng: random.Random, seed: int | None) -> None:
                 where = compare.dash_where(
                     sheet, applied, compare.effective_exclusions(sheet, values)
                 )
-                rows_sql = sheet.rows_sql.replace("{where}", f"({where})")
+                rows_sql = sheet.rows_sql.replace("{where}", f"({where})").replace(
+                    "{dims}", ""
+                )
                 n = ctx.query(
                     f"SELECT COUNT(DISTINCT {sheet.student_column}) AS n FROM ({rows_sql})"
                 ).rows[0]["n"]
