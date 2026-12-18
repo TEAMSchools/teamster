@@ -13,6 +13,16 @@ models:
           config:
             severity: error
     columns:
+      - name: school
+        data_type: string
+        description: School short name, matching interview_events.
+        data_tests:
+          - not_null:
+              config:
+                severity: warn
+              description:
+                A weekly_goals row has a date but no school, so it is left off
+                the dashboard. Fill in the school on the weekly_goals tab.
       - name: cadence
         data_type: string
         description:
@@ -43,9 +53,6 @@ models:
       - name: event_type
         data_type: string
         description: Meeting type the goal counts (Demo).
-      - name: school
-        data_type: string
-        description: School short name, matching interview_events.
       - name: region
         data_type: string
         description: Region of the school.

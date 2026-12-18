@@ -21,5 +21,6 @@ select
     counts_as_demo,
     logged_by,
 
-    school is null and event_type != 'Phone Interview' as is_missing_school,
+    school is null
+    and event_type is distinct from 'Phone Interview' as is_missing_school,
 from {{ ref("stg_google_sheets__recruitment__interview_events") }}

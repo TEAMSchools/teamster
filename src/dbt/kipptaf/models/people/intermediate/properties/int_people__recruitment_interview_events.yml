@@ -101,6 +101,7 @@ models:
       - name: is_missing_school
         data_type: boolean
         description:
-          True when the meeting has no school and is not a phone interview.
-          These rows feed the "Needs a school" table, so recruiters can fix the
-          meeting title or the school_aliases tab.
+          True when the meeting has no school and is not a phone interview (a
+          blank event type counts as not a phone interview). These rows feed the
+          "Needs a school" table, so recruiters can fix the meeting title or the
+          school_aliases tab.

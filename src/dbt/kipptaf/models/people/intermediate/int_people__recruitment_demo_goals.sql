@@ -23,6 +23,8 @@ with
             weekly_demos as d
             on g.school = d.school
             and g.week_start_date = d.week_start
+        -- a goal row with a blank school matches no demos and has no grain key
+        where g.school is not null
     ),
 
     with_previous as (
