@@ -474,12 +474,13 @@ except the Camden City AY2025 subgroups under
 [Known issues](#camden-city-has-no-ay2025-race-economic-status-ml-or-disability-comps).
 NJ has no 2019 or 2020 rows (COVID) and Paterson starts at 2023.
 
-Paterson City's AY2025 ML comps are loaded as published, but read them against
-AY2024 with care. NJDOE's 2025-26 files count far more current MLs in Paterson
-City than the 2024-25 files did (586 against 396 in grade 3 ELA) and no former
-MLs at all. The files' own ML-Yes field agrees with the new count, so the rows
-stand, but the jump may come from how the field was recorded rather than from
-the students.
+The sheet's ML rows are NJDOE's all-learner group, current plus former MLs, the
+definition KTAF's own ML group follows. Paterson City's AY2025 ML comps are
+loaded as published, but read them with care. NJDOE's 2025-26 files record
+almost no former MLs in Paterson City (none in grade 3 ELA, against 109 the year
+before) and far more current MLs (586 against 396). The ML group moves less (586
+against 505), so the files may have recorded former learners as current. The
+files' own ML-Yes field agrees with the current count, so the rows stand.
 
 #### Interim comps from media, before the official files
 
@@ -607,8 +608,8 @@ those breakouts describe how the fields were recorded, not the students:
 
 - Race: most testers are Declined-To-Report.
 - Economic status: most testers are not economically disadvantaged.
-- ML: the current-ML count is a fraction of the files' own ML-Yes count (18
-  against 70 in grade 3 ELA).
+- ML: the ML count, current plus former, is a fraction of the files' own ML-Yes
+  count (18 against 70 in grade 3 ELA), and no former MLs are recorded.
 - Disability: the count is suppressed in nearly every test, including tests
   where IEP-Yes counts 50 to 82 students, and falls well short of IEP-Yes in
   grade 11 science and NJGPA ELA.

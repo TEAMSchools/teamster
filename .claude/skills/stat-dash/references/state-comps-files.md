@@ -144,9 +144,12 @@ What the script does:
   staging rolls up into one weighted HS row. The all-grades rows go in as
   `MS_HS` with `remove_row = TRUE`. Grades 06 and 07 are left out, as the sheet
   always has.
-- ML is current MLs only (`Current - Ml`, `Current - Njml` from 2025-26), as the
-  sheet has always carried it. NJDOE's `Multilingual Learners` adds former MLs
-  and is not used.
+- ML is NJDOE's all-learner group: current plus former MLs, worded
+  `English Language Learners`, `English Learners` or `Multilingual Learners`
+  depending on the year. KTAF's own ML group follows NJDOE's definition, so both
+  sides of a comparison count the same students. The current-only and
+  former-only rows (`Current - Ml`, `Former - Njml` and their other spellings)
+  are not used.
 - A file whose title names another spring, or that has no `County Code` header
   row, is a `PROBLEM` and loads nothing: the folder holds another year's files,
   or a download saved an error page.
@@ -164,7 +167,8 @@ What the script does:
     economically disadvantaged.
   - From 2025-26, the ML or disability count falls well short of a second NJDOE
     field that counts nearly the same students (`SECOND_FIELD`: ML-Yes for ML,
-    IEP-Yes for disability).
+    IEP-Yes for disability). ML-Yes counts about the current MLs alone, so it is
+    a floor for the ML group, not a match.
 
   Ask whether NJDOE will post a corrected file. If not, add the district, year
   and field to `WITHHELD`, which leaves those City rows blank instead of loading
