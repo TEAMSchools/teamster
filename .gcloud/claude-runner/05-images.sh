@@ -55,27 +55,32 @@ src_dir=$(mktemp -d)
 trap 'rm -rf "${src_dir}"' EXIT
 git archive HEAD | tar -x -C "${src_dir}"
 
-# name:dockerfile:context (runner and orchestrator build from the repo root)
+# name:upload:dockerfile. Names are the ones the manifests pull. Each build
+# uploads only its folder of the archive; runner and orchestrator copy files
+# from across the repo, so they upload all of it.
 builds="
-runner:.k8s/claude-runner/runner/Dockerfile:.
-orchestrator:.k8s/claude-runner/orchestrator/Dockerfile:.
-http-proxy:.k8s/claude-runner/http-proxy/Dockerfile:.k8s/claude-runner/http-proxy
-ldap-proxy:.k8s/claude-runner/ldap-proxy/Dockerfile:.k8s/claude-runner/ldap-proxy
-ps-tunnel:.k8s/claude-runner/ps-tunnel/Dockerfile:.k8s/claude-runner/ps-tunnel
+runner:.:.k8s/claude-runner/runner/Dockerfile
+orchestrator:.:.k8s/claude-runner/orchestrator/Dockerfile
+claude-http-proxy:.k8s/claude-runner/http-proxy:Dockerfile
+claude-ldap-proxy:.k8s/claude-runner/ldap-proxy:Dockerfile
+claude-ps-tunnel:.k8s/claude-runner/ps-tunnel:Dockerfile
 "
+# --billing-project: billed to prod, the upload to the pilot's bucket would
+# cross the VPC-SC perimeter.
 for line in ${builds}; do
-	IFS=: read -r name dockerfile context <<<"${line}"
-	gcloud builds submit "${src_dir}" \
+	IFS=: read -r name upload dockerfile <<<"${line}"
+	gcloud builds submit "${src_dir}/${upload}" \
 		--project="${pilot_project}" \
+		--billing-project="${pilot_project}" \
 		--region="${region}" \
 		--service-account="${build_sa}" \
 		--gcs-source-staging-dir="gs://${bucket}/source" \
 		--config="${src_dir}/.gcloud/claude-runner/cloudbuild.yaml" \
-		--substitutions="_IMAGE=${registry}/${name}:${tag},_DOCKERFILE=${dockerfile},_CONTEXT=${context}"
+		--substitutions="_IMAGE=${registry}/${name}:${tag},_DOCKERFILE=${dockerfile}"
 done
 
 echo "Digest-pinned references:"
-for name in runner orchestrator http-proxy ldap-proxy ps-tunnel; do
+for name in runner orchestrator claude-http-proxy claude-ldap-proxy claude-ps-tunnel; do
 	digest=$(gcloud artifacts docker images describe "${registry}/${name}:${tag}" \
 		--project="${pilot_project}" --format='value(image_summary.digest)')
 	[[ -n ${digest} ]] || {
