@@ -287,3 +287,8 @@ def test_node_account_drops_editor_only_after_its_grants():
     remove = text.index("remove-iam-policy-binding")
     assert max(grants) < remove
     assert text[remove:].split("\n", 1)[0].endswith("--role=roles/editor")
+    # removal runs only when the binding exists, so an org that withholds
+    # editor, or a re-run, does not stop the script before create-auto
+    check = text.index("get-iam-policy")
+    assert check < text.index("if [[ -n ${editor} ]]; then") < remove
+    assert "bindings.role=roles/editor" in text[check:remove]

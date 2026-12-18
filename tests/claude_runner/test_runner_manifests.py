@@ -382,5 +382,5 @@ def test_runner_turns_off_every_repo_mcp_server():
     # added here too.
     repo = RUNNER_DIR.parents[2]
     servers = json.loads((repo / ".mcp.json").read_text())["mcpServers"]
-    seeded = json.loads((RUNNER_DIR / "stop-hook.json").read_text())
+    seeded = json.loads((RUNNER_DIR / "user-settings.json").read_text())
     assert sorted(seeded["disabledMcpjsonServers"]) == sorted(servers)
