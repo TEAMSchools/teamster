@@ -100,7 +100,8 @@ def display(value, sheet: Sheet) -> float | None:
     """
     if value is None:
         return None
-    scaled = Decimal(str(value)) * (100 if sheet.percent else 1)
+    numeric = Decimal(str(value)).quantize(Decimal("1e-9"), rounding=ROUND_HALF_UP)
+    scaled = numeric * (100 if sheet.percent else 1)
     quantum = Decimal(1).scaleb(-sheet.decimals)
     return float(scaled.quantize(quantum, rounding=ROUND_HALF_UP))
 

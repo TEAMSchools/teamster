@@ -255,3 +255,10 @@ def test_year_in_effect_needs_exactly_one_year():
         is None
     )
     assert compare.year_in_effect({}, "Academic Year") is None
+
+
+def test_display_casts_to_numeric_first_like_bigquery():
+    # AVG over FLOAT64 gives 2.4999999999999996 for a true 2.5; BigQuery's
+    # NUMERIC cast keeps 9 decimals, so the comparison query reads 3.
+    sheet = _sheet(decimals=0, percent=False)
+    assert compare.display(2.4999999999999996, sheet) == 3.0
