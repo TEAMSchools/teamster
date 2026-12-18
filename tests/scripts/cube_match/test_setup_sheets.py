@@ -172,3 +172,13 @@ def test_a_failed_publish_marks_every_sheet_and_never_raises():
     )
     assert [s.matched for s in out] == [False, False]
     assert all(s.mismatches[0].startswith("not set up: the TEMP-CB copy") for s in out)
+
+
+def test_zero_keys_are_read_as_zero_not_blank():
+    sheet = _sheet()
+    assert setup_sheets._from_sql(sheet, [{"region": 0, "value": 0.5}]) == {
+        ("0",): 50.0
+    }
+    assert setup_sheets._from_export(sheet, [{"Region": "0", "Rate": "50%"}]) == {
+        ("0",): 50.0
+    }

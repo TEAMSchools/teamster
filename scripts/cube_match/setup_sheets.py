@@ -55,6 +55,11 @@ def _round(value: float | None, decimals: int) -> float | None:
     return float(Decimal(str(value)).quantize(quantum, rounding=ROUND_HALF_UP))
 
 
+def _text(value) -> str:
+    """A key as text; 0 stays "0", only a missing value is blank."""
+    return "" if value is None else str(value).strip()
+
+
 def _from_export(sheet: Sheet, rows: list[dict]) -> dict[tuple, float | None]:
     names = sheet.export_names
     out = {}
@@ -62,7 +67,7 @@ def _from_export(sheet: Sheet, rows: list[dict]) -> dict[tuple, float | None]:
         key = tuple(
             sheet.export_aliases.get(k, {}).get(shown, shown)
             for k in sheet.keys
-            for shown in [str(r.get(names.get(k, k)) or "").strip()]
+            for shown in [_text(r.get(names.get(k, k)))]
         )
         text = r.get(names.get("value", "value"))
         value = parse_number(text)
@@ -74,9 +79,7 @@ def _from_export(sheet: Sheet, rows: list[dict]) -> dict[tuple, float | None]:
 
 def _from_sql(sheet: Sheet, rows: list[dict]) -> dict[tuple, float | None]:
     return {
-        tuple(str(r.get(k) or "").strip() for k in sheet.keys): display(
-            r.get("value"), sheet
-        )
+        tuple(_text(r.get(k)) for k in sheet.keys): display(r.get("value"), sheet)
         for r in rows
     }
 
