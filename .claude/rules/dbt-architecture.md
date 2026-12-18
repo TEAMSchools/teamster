@@ -236,6 +236,9 @@ A filter, decode, or reshape that reads 1 source system's columns only goes in
 that source's `stg_` or source `int_`. A domain `int_` joins sources, resolves
 identity, and conforms values to a shared set; mapping 1 source's values to that
 set (i-Ready's `Reading` to discipline `ELA`) is conforming and may stay there.
+A filter that decides which rows a mart holds (a grade band, a date cutoff) is a
+business rule about the mart, not about 1 source: it stays in the domain `int_`,
+listed for the domain owner to confirm.
 
 - Why: logic about 1 source belongs where every reader of that source gets it;
   inside a domain `int_` it is hidden from the next model that reads the source.
@@ -276,7 +279,12 @@ Unless the user says they are the data model owner:
 - Keep building everything else. Move the owner-scoped part to a stacked PR, or
   to a follow-up issue when no code exists yet or the parent PR will stay open
   for days, so the rest merges without waiting on it. A stacked PR gets no
-  `claude-review` or dbt Cloud CI until it targets `main`.
+  `claude-review` or dbt Cloud CI until it targets `main`. A new mart, or a new
+  expectation grain (_Grain_ in `.claude/rules/dbt-marts.md`), is the exception:
+  write no code for it, stacked PR included, until the owner answers. Post its
+  grain, name, keys, and FK edges as a comment on its issue, tagging
+  `@TEAMSchools/data-model`. The PR then lists only what changed since that
+  answer.
 - List each choice under an "Owner decisions" heading in that PR's Reviewer
   Notes, as a proposal, and add the `needs-model-owner` label. The label is how
   the owner finds the PR: CODEOWNERS requests the owner's review only for
@@ -286,10 +294,6 @@ Unless the user says they are the data model owner:
   "Owner decisions" the same way.
 - Before treating a choice as open, read the latest comments on its issue. A
   decision recorded there settles it, even while the issue stays open.
-- A new mart is the exception to the first bullet: write no mart code, stacked
-  PR included, until the owner answers. Post its grain, name, keys, and FK edges
-  as a comment on its issue, tagging `@TEAMSchools/data-model`. The PR then
-  lists only what changed since that answer.
 
 In every session, owner or not: a filter that decides which rows a mart holds (a
 grade band, a date cutoff, dropping rows outside a calendar) is a business rule.

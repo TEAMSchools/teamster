@@ -47,8 +47,10 @@ whether its grain already exists, its name, its keys, then its columns.
 - Every fact row records an event or a measured value. Who was expected to have
   one (the denominator of a rate: every student owed a test, enrolled for a
   week) is an expectation row in a bridge, at that bridge's grain, not a fact
-  row with null measures. A population at a grain no bridge has goes to the data
-  model owner; never put 2 grains in 1 bridge.
+  row with null measures. A population at a grain no bridge has is a new
+  expectation grain, which the data model owner decides before any code is
+  written, as for a new mart (_Data model owner decisions_ in
+  `.claude/rules/dbt-architecture.md`). Never put 2 grains in 1 bridge.
 - Name a fact by its grain (`fct_student_subject_status_annual`), never by a row
   pick (`_latest`) or a source system (R1 applies to model names). A period
   suffix (`_annual`, `_daily`, `_term`) tells apart sibling facts at different
@@ -83,14 +85,17 @@ whether its grain already exists, its name, its keys, then its columns.
   a key to it only when the fact-or-dimension test holds: each event falls under
   at most 1 goals row. A goal level above that grain (a region's goal) is a
   column holding the same value on every row it covers; consumers aggregate it
-  with `max`, or with a nested aggregate where it must be summed. A threshold
-  KTAF sets for every student (2 lessons passed a week) is a goals row too,
-  never a literal in SQL; the verdict against it follows the `is_mastery` bullet
-  below. A vendor's own level on a score (i-Ready's "Early On Grade Level") is a
-  decode of the score, not a goal; when KTAF also keeps that cut in a sheet
-  (College Board benchmarks in the CARAT Scaffold), the SQL reads it from the
-  sheet, never a second copy as a literal. Rollups of verdicts (a share met,
-  expected students with no event) are Cube measures over the expectation.
+  with `max`, or with a nested aggregate where it must be summed. Rollups of
+  verdicts (a share met, expected students with no event) are Cube measures over
+  the expectation bridge.
+- Goal or decode. A threshold the vendor's own data or documentation names (a
+  placement level such as i-Ready's "Early On Grade Level", a cut in its score
+  guide) is a decode of the score. Any other threshold students are held to (2
+  lessons passed a week) is a KTAF goal: a goals row, never a literal in SQL,
+  with its verdict per the `is_mastery` bullet below. When the reviewer cannot
+  tell which, the domain owner confirms. When KTAF also keeps a vendor's cut in
+  a sheet (College Board benchmarks in the CARAT Scaffold), the SQL reads it
+  from the sheet, never a second copy as a literal.
 - A goals dimension is wide on structure and long on data. A fixed list (goal
   levels, raw and adjusted variants, the student groups the goal sheet has
   columns for) may be columns. A list someone extends by adding sheet rows
@@ -100,15 +105,16 @@ whether its grain already exists, its name, its keys, then its columns.
   target set for 1 student is a column on that student's event row.
 - Every column has a reader. A PR that adds a mart column names the consumer
   that reads it (a Cube member, an `rpt_` model, an exposure), and that consumer
-  exists when the PR merges: a mart whose reader ships later stacks under the
-  reader's PR or merges with it. Leave the column out when a consumer can derive
-  it: through an FK (R9), or by a fixed mapping from another column on the same
-  row (`next_window` when it is always the window after `window`). A verdict
-  against a goals row is not derivable this way: it needs the goals join, so it
-  is stored (the `is_mastery` bullet). Matching a dashboard label is not a
-  reason on its own. A rollup of another fact's rows (KTAF's own rate beside its
-  comparison figures) is a Cube measure over that fact, not a stored mart
-  column; store it only when Cube cannot compute it, and say why in the PR.
+  exists when the PR merges: when the reader is not in the same PR, its PR
+  stacks on the mart's PR and the 2 merge together. Leave the column out when a
+  consumer can derive it: through an FK (R9), or by a fixed mapping from another
+  column on the same row (`next_window` when it is always the window after
+  `window`). A verdict against a goals row is not derivable this way: it needs
+  the goals join, so it is stored (the `is_mastery` bullet). Matching a
+  dashboard label is not a reason on its own. A rollup of another fact's rows
+  (KTAF's own rate beside its comparison figures) is a Cube measure over that
+  fact, not a stored mart column; store it only when Cube cannot compute it, and
+  say why in the PR.
 - A column and the key input it stands for hold the same value. When an exposed
   column differs from the value the surrogate key hashes, change the key and
   migrate its consumers (`src/dbt/kipptaf/models/marts/CLAUDE.md`, _Hash-change
