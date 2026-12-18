@@ -12,8 +12,13 @@ models:
       and measure, carrying the region's word goals for that round, with no
       school. On internal assessment and DIBELS Benchmark rows, a region's goal
       repeats on every school row in the region, so take its max, never its sum,
-      across schools. "Goal", not "target": Ed-Fi's AssessmentTarget is a
-      sub-skill or standard being measured.
+      across schools. College-entrance rows are KIPP Forward's network-wide
+      goals: 1 row per academic year, test type, test, section and goal metric,
+      either for 1 grade or, with no grade, for all grades (the over-time goal a
+      graduating cohort is held to). They carry the minimum score in
+      benchmark_goal and the network's target share in organization_goal.
+      "Goal", not "target": Ed-Fi's AssessmentTarget is a sub-skill or standard
+      being measured.
     columns:
       - name: assessment_goal_key
         data_type: string
@@ -79,7 +84,8 @@ models:
         data_type: string
         description: >-
           Subject area tested (Ed-Fi academic_subject_descriptor). Sourced from
-          the Illuminate subject_area label.
+          the Illuminate subject_area label; on college-entrance goals, the test
+          section (Combined, Composite, EBRW, Math, Reading).
         config:
           meta:
             contains_pii: false
@@ -88,7 +94,8 @@ models:
         data_type: int64
         description: >-
           Grade level the goal applies to (0 is kindergarten). Null on
-          state-test goals the sheet sets for every grade at the school.
+          state-test goals the sheet sets for every grade at the school, and on
+          college-entrance goals that cover all grades.
         config:
           meta:
             source_system: Google Sheets
@@ -123,7 +130,8 @@ models:
       - name: organization_goal
         data_type: float64
         description: >-
-          Organization-wide target percent proficient.
+          Organization-wide target percent proficient. On college-entrance
+          goals, the network's target share of students meeting goal_metric.
         config:
           meta:
             contains_pii: false
@@ -287,7 +295,9 @@ models:
         data_type: float64
         description: >-
           Amplify's grade-level standard for the measure at the next Benchmark
-          window. DIBELS Progress Monitoring goals only.
+          window on DIBELS Progress Monitoring goals. On college-entrance goals,
+          the lowest scale score that meets a College-Ready or HS Grad-Ready
+          goal_metric; null for an attempts metric. Null on every other goal.
         config:
           meta:
             contains_pii: false
@@ -298,6 +308,38 @@ models:
           The grade-level standard plus academics' planning buffer, the bar the
           at-grade-level verdict compares against. DIBELS Progress Monitoring
           goals only.
+        config:
+          meta:
+            contains_pii: false
+
+      - name: test_type
+        data_type: string
+        description: >-
+          Official or Practice: which scores a college-entrance goal is for. The
+          two share section names, so a goal never mixes them. Null on every
+          other goal; a DIBELS goal reaches its test type through
+          assessment_administration_key.
+        config:
+          meta:
+            contains_pii: false
+
+      - name: category
+        data_type: string
+        description: >-
+          The college-entrance test a goal is for: SAT, PSAT10, PSAT 8/9, PSAT
+          NMSQT or ACT. Matches dim_assessments.category. Null on every other
+          goal.
+        config:
+          meta:
+            contains_pii: false
+
+      - name: goal_metric
+        data_type: string
+        description: >-
+          What a college-entrance goal counts. College-Ready and HS Grad-Ready
+          count students whose best score on the section meets benchmark_goal. 1
+          Attempt and 2+ Attempts count students by how many times they sat the
+          test. Null on every other goal.
         config:
           meta:
             contains_pii: false

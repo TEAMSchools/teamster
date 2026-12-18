@@ -16,6 +16,9 @@ models:
             warn_unsupported: false
         data_tests:
           - unique
+        config:
+          meta:
+            contains_pii: true
 
       - name: student_key
         data_type: string
@@ -25,32 +28,34 @@ models:
           Sheet (PSAT scores arrive keyed by cb_id via sat_id_crosswalk; AP
           scores arrive keyed by ap_number_ap_id via ap_id_crosswalk). Unmatched
           rows carry NULL student_number.
-
         config:
           meta:
+            contains_pii: true
             foreign_key:
               to: ref('dim_students')
               to_columns: [student_key]
+
       - name: assessment_administration_key
         data_type: string
         description: >-
           FK to dim_assessment_administrations. Identifies the scheduled
           administration (assessment definition + occurrence context: academic
           year, test date, administration round) that this score belongs to.
-
         config:
           meta:
+            contains_pii: false
             foreign_key:
               to: ref('dim_assessment_administrations')
               to_columns: [assessment_administration_key]
+
       - name: test_date_key
         data_type: date
         description: >-
           FK to dim_dates. The date the assessment was taken. Null for AP exams
           where only the academic year is recorded.
-
         config:
           meta:
+            contains_pii: true
             foreign_key:
               to: ref('dim_dates')
               to_columns: [date_key]
@@ -60,6 +65,9 @@ models:
         description: >-
           Scale score achieved on this test section. For AP exams, the exam
           grade (1-5).
+        config:
+          meta:
+            contains_pii: true
 
       - name: rank
         quote: true
@@ -67,29 +75,44 @@ models:
         description: >-
           Rank by highest score within student x type (college) or student x AP
           course (AP). 1 = best score.
+        config:
+          meta:
+            contains_pii: true
 
       - name: max_scale_score
         data_type: numeric
         description: >-
           Highest scale score for this student x type across all
           administrations. Null for AP.
+        config:
+          meta:
+            contains_pii: true
 
       - name: superscore
         data_type: numeric
         description: >-
           Best combined score across test sections and administrations. Null for
           AP.
+        config:
+          meta:
+            contains_pii: true
 
       - name: running_max_scale_score
         data_type: numeric
         description: >-
           Running maximum scale score up to this test date. Null for AP.
+        config:
+          meta:
+            contains_pii: true
 
       - name: proficiency_level
         data_type: string
         description: >-
           Proficiency classification. For AP: Qualified (score >= 3) or Not
           Qualified. Null for college-entrance assessments.
+        config:
+          meta:
+            contains_pii: true
 
       - name: is_mastery
         data_type: boolean
@@ -100,3 +123,20 @@ models:
           (mock) SAT uses the official SAT cutoffs. AP: exam_score >= 3. NULL
           for ACT, sub-section scores (Math Test / Reading Test), and practice
           ACT or SAT Reading / Writing rows that have no defined benchmark.
+        config:
+          meta:
+            contains_pii: true
+
+      - name: benchmark_tier
+        data_type: string
+        description: >-
+          The highest KIPP Forward readiness benchmark this score meets:
+          College-Ready, HS Grad-Ready, or No Benchmark Met. Every sitting is
+          held to the current year's benchmarks for its test, section and test
+          type, so an official and a practice score are never compared to each
+          other's thresholds. Null for AP and for any section with no
+          College-Ready benchmark this year, such as ACT Science or the SAT
+          subscores.
+        config:
+          meta:
+            contains_pii: true

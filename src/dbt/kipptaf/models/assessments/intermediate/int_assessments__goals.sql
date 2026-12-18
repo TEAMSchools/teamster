@@ -233,6 +233,27 @@ with
             and g.measure_standard = e.expected_measure_standard
             and e.assessment_type = 'PM'
             and e.is_tested
+    ),
+
+    -- KIPP Forward's college-entrance goals, set network-wide. A by-grade
+    -- threshold the sheet states no goal for at that grade carries no grade
+    -- and only repeats the all-grades row, so it is left out.
+    college_goals as (
+        select
+            academic_year,
+            test_type,
+            expected_scope as category,
+            expected_subject_area as subject_area,
+            expected_goal_subtype as goal_metric,
+            expected_goal_type,
+            expected_metric_goal as organization_goal,
+
+            cast(grade_level as int64) as grade_level,
+            cast(expected_min_score as float64) as min_score,
+
+            'college' as goal_scope,
+        from {{ ref("int_google_sheets__kippfwd__goals_unpivot") }}
+        where goal_branch = 'All Grades' or grade_level is not null
     )
 
 select
@@ -281,6 +302,8 @@ select
     cast(null as float64) as cumulative_growth_goal,
     cast(null as float64) as benchmark_goal,
     cast(null as float64) as benchmark_goal_padded,
+    cast(null as string) as category,
+    cast(null as string) as goal_metric,
 from academic_goal_rules
 
 union all
@@ -328,4 +351,62 @@ select
     cumulative_growth_goal,
     benchmark_goal,
     benchmark_goal_padded,
+
+    cast(null as string) as category,
+    cast(null as string) as goal_metric,
 from dibels_goals
+
+union all
+
+select
+    academic_year,
+
+    cast(null as int64) as school_id,
+    cast(null as string) as region,
+
+    grade_level,
+
+    cast(null as string) as state_assessment_code,
+
+    subject_area as illuminate_subject_area,
+
+    cast(null as float64) as grade_goal,
+    cast(null as float64) as school_goal,
+    cast(null as float64) as region_goal,
+
+    organization_goal,
+
+    cast(null as float64) as grade_band_goal,
+    cast(null as float64) as assessment_band_goal,
+
+    goal_scope,
+
+    cast(null as float64) as quarterly_assessment_goal,
+    cast(null as string) as location_key,
+    cast(null as string) as code_location,
+    cast(null as string) as module_type,
+    cast(null as string) as administration_period,
+    cast(null as float64) as grade_goal_differentiated,
+    cast(null as float64) as school_goal_differentiated,
+    cast(null as float64) as region_goal_differentiated,
+    cast(null as int64) as school_students_needed_count,
+    cast(null as int64) as school_students_needed_count_iep,
+    cast(null as int64) as school_students_needed_count_mll,
+    cast(null as int64) as region_students_needed_count,
+    cast(null as int64) as region_students_needed_count_iep,
+    cast(null as int64) as region_students_needed_count_mll,
+    cast(null as string) as response_type_code,
+
+    test_type,
+
+    cast(null as int64) as starting_score_goal,
+    cast(null as int64) as round_growth_goal,
+    cast(null as float64) as cumulative_growth_goal,
+
+    if(expected_goal_type = 'Benchmark', min_score, null) as benchmark_goal,
+
+    cast(null as float64) as benchmark_goal_padded,
+
+    category,
+    goal_metric,
+from college_goals
