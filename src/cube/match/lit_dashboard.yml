@@ -2252,6 +2252,230 @@ sheets:
             - MOY
     student_member: student_assessment_scores_view.lea_student_identifier
 
+  - name: LP - Composite Over Time
+    measure: count_students
+    cube_query:
+      measures:
+        - student_assessment_scores_view.count_students
+      dimensions:
+        - student_assessment_scores_view.academic_year
+        - student_assessment_scores_view.administration_period
+        - student_assessment_scores_view.proficiency_level
+      filters:
+        - member: student_assessment_scores_view.assessment_type
+          operator: equals
+          values:
+            - dibels
+        - member: student_assessment_scores_view.test_type
+          operator: equals
+          values:
+            - Benchmark
+        - member: student_assessment_scores_view.response_type
+          operator: equals
+          values:
+            - overall
+    sql: |-
+      SELECT academic_year, expected_test, measure_standard_level{dims},
+        COUNT(DISTINCT schedule_student_number) AS value
+      FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
+      WHERE model_type = 'BM' AND measure_standard = 'Composite' AND {where}
+      GROUP BY academic_year, expected_test, measure_standard_level{dims}
+    keys:
+      - academic_year
+      - expected_test
+      - measure_standard_level
+    decimals: 0
+    percent: false
+    export_names:
+      academic_year: Academic Year
+      expected_test: Admin Window
+      measure_standard_level: Measure Standard Grouping
+      value: Distinct count of Schedule Student Number
+    export_aliases:
+      academic_year:
+        2024-2025: "2024"
+        2025-2026: "2025"
+        2026-2027: "2026"
+    filters:
+      - caption: Academic Year
+        column: academic_year
+        member: student_assessment_scores_view.academic_year
+        values:
+          - "2025"
+          - "2026"
+      - caption: Region
+        column: region
+        member: student_assessment_scores_view.region_name
+      - caption: School Name
+        column: school
+        member: student_assessment_scores_view.abbreviation
+      - caption: "Grade Level "
+        column: grade_level
+        member: student_assessment_scores_view.grade_level
+      - caption: School Level
+        column: school_level
+        member: null
+      - caption: Measure Standard Grouping
+        column: null
+        member: null
+      - caption: Enroll Status
+        column: enroll_status
+        member: null
+      - caption: Measure Standard
+        column: measure_standard
+        member: null
+      - caption: Model Type
+        column: model_type
+        member: null
+    formulas:
+      - number: Distinct count of Schedule Student Number
+        dashboard:
+          Distinct scheduled students at each Benchmark composite level, per
+          academic year and window. The bar shows them as a share of the
+          window's students; the check compares the count behind it.
+        cube:
+          count_students on DIBELS Benchmark overall rows, per academic_year,
+          administration_period and proficiency_level.
+        confirmed_on: draft
+        workbook_published: "2026-12-17T10:13:53+00:00"
+        member_fingerprints:
+          student_assessment_scores_view.count_students: ""
+    rows_sql: |-
+      SELECT academic_year, expected_test, measure_standard_level, schedule_student_number{dims}
+      FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
+      WHERE model_type = 'BM' AND measure_standard = 'Composite' AND {where}
+    student_column: schedule_student_number
+    cube_rows_query:
+      dimensions:
+        - student_assessment_scores_view.academic_year
+        - student_assessment_scores_view.administration_period
+        - student_assessment_scores_view.proficiency_level
+        - student_assessment_scores_view.lea_student_identifier
+      filters:
+        - member: student_assessment_scores_view.assessment_type
+          operator: equals
+          values:
+            - dibels
+        - member: student_assessment_scores_view.test_type
+          operator: equals
+          values:
+            - Benchmark
+        - member: student_assessment_scores_view.response_type
+          operator: equals
+          values:
+            - overall
+    student_member: student_assessment_scores_view.lea_student_identifier
+
+  - name: LP - Composite Cohort Over Time
+    measure: count_students
+    cube_query:
+      measures:
+        - student_assessment_scores_view.count_students
+      dimensions:
+        - student_assessment_scores_view.academic_year
+        - student_assessment_scores_view.administration_period
+        - student_assessment_scores_view.graduation_year
+        - student_assessment_scores_view.proficiency_level
+      filters:
+        - member: student_assessment_scores_view.assessment_type
+          operator: equals
+          values:
+            - dibels
+        - member: student_assessment_scores_view.test_type
+          operator: equals
+          values:
+            - Benchmark
+        - member: student_assessment_scores_view.response_type
+          operator: equals
+          values:
+            - overall
+    sql: |-
+      SELECT academic_year, expected_test, cohort, measure_standard_level{dims},
+        COUNT(DISTINCT schedule_student_number) AS value
+      FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
+      WHERE model_type = 'BM' AND measure_standard = 'Composite' AND {where}
+      GROUP BY academic_year, expected_test, cohort, measure_standard_level{dims}
+    keys:
+      - academic_year
+      - expected_test
+      - cohort
+      - measure_standard_level
+    decimals: 0
+    percent: false
+    export_names:
+      academic_year: Academic Year
+      expected_test: Admin Window
+      measure_standard_level: Measure Standard Grouping
+      value: Count of Schedule Student Number
+      cohort: Cohort
+    export_aliases:
+      academic_year:
+        2024-2025: "2024"
+        2025-2026: "2025"
+        2026-2027: "2026"
+    filters:
+      - caption: Academic Year
+        column: academic_year
+        member: student_assessment_scores_view.academic_year
+        values:
+          - "2025"
+          - "2026"
+      - caption: Region
+        column: region
+        member: student_assessment_scores_view.region_name
+      - caption: School Name
+        column: school
+        member: student_assessment_scores_view.abbreviation
+      - caption: Enroll Status
+        column: enroll_status
+        member: null
+      - caption: Measure Standard
+        column: measure_standard
+        member: null
+      - caption: Model Type
+        column: model_type
+        member: null
+    formulas:
+      - number: Count of Schedule Student Number
+        dashboard:
+          Scheduled students at each Benchmark composite level, per cohort
+          (graduation year), academic year and window. The bar shows them as a
+          share; the check compares the count behind it. The workbook's tooltip
+          counts rows, not distinct students.
+        cube:
+          count_students on DIBELS Benchmark overall rows, per academic_year,
+          administration_period, graduation_year and proficiency_level.
+        confirmed_on: draft
+        workbook_published: "2026-12-17T10:13:53+00:00"
+        member_fingerprints:
+          student_assessment_scores_view.count_students: ""
+    rows_sql: |-
+      SELECT academic_year, expected_test, cohort, measure_standard_level, schedule_student_number{dims}
+      FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
+      WHERE model_type = 'BM' AND measure_standard = 'Composite' AND {where}
+    student_column: schedule_student_number
+    cube_rows_query:
+      dimensions:
+        - student_assessment_scores_view.academic_year
+        - student_assessment_scores_view.administration_period
+        - student_assessment_scores_view.graduation_year
+        - student_assessment_scores_view.proficiency_level
+        - student_assessment_scores_view.lea_student_identifier
+      filters:
+        - member: student_assessment_scores_view.assessment_type
+          operator: equals
+          values:
+            - dibels
+        - member: student_assessment_scores_view.test_type
+          operator: equals
+          values:
+            - Benchmark
+        - member: student_assessment_scores_view.response_type
+          operator: equals
+          values:
+            - overall
+    student_member: student_assessment_scores_view.lea_student_identifier
+
   - name: "Region Overview BM - Title"
     skip: Title, video and text sheets show no number
   - name: "Region Overview PM - Title"
