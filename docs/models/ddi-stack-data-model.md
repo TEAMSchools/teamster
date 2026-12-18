@@ -133,8 +133,7 @@ A new score therefore reaches a consumer only after:
   Assessment ("UA"), Cumulative Review Quizzes ("CRQ"), Cold Read Quizzes, Sight
   Words Quiz, and so on. K-1 cumulative-review and cold-read quizzes are
   relabeled `Checkpoint` in `int_illuminate__assessments`. `WPP` is a
-  `module_type` value excluded from the DDI dashboard; its expansion is
-  unwritten — owner to confirm.
+  `module_type` value; its expansion is unwritten — owner to confirm.
 - **Module** (`module_type`, `module_sequence`, `module_code`): the AppSheet
   tagging that sequences assessments within a scope; `module_code` is the
   concatenation (for example `UA3`). These have no Illuminate-native
@@ -316,7 +315,7 @@ the owner's walkthrough or a workbook download.
   tagged-assessment rows (expected or taken), plus iReady lesson completion
   (ES/MS) and a staff walkthrough branch, so instruction, assessment and
   coaching sit on one axis. It is **not** one row per enrolled student per week:
-  the `module_type != 'WPP'` predicate sits in the WHERE clause on the
+  the `module_type is not null` predicate sits in the WHERE clause on the
   LEFT-joined rollup, which turns the join inner — weeks with no tagged
   assessment produce no row, and untagged assessments (null `module_type`) never
   appear. Assigned-but-not-taken rows for tagged assessments do survive (tens of
@@ -344,8 +343,10 @@ the owner's walkthrough or a workbook download.
     `enroll_status in (0, 2, 3)`), not current status — pinning to
     `enroll_status = 0` retroactively erased withdrawn students' history
     ([#4807](https://github.com/TEAMSchools/teamster/issues/4807)).
-  - The `module_type != 'WPP'` filter carries a `TODO: Remove SY26` marker, and
-    it is also what makes the join inner (see the grain note above).
+  - The `module_type is not null` filter keeps untagged assessments out: module
+    type comes from the tagging app, which decides which assessments are
+    official. It is also what makes the join inner (see the grain note above).
+    `WPP` modules are included.
   - A row with a null `response_type` and null `date_taken` is
     assigned-but-not-taken; `is_complete` encodes it, and the still-open PR
     [#3576](https://github.com/TEAMSchools/teamster/pull/3576) proposes an
@@ -665,8 +666,6 @@ Found during the documentation run, not yet tracked separately:
 - The `NJ DDI Roster - Source` sheet sits in the Reports drive folder despite
   its name, and no Reports-layer IMPORTRANGE consumer of either extract sheet
   was found — confirm how people actually read them.
-- `rpt_tableau__ddi_dashboard`'s `TODO: Remove SY26` filter on
-  `module_type != 'WPP'`, which is also what makes its rollup join inner.
 
 ## Yearly upkeep
 
