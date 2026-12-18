@@ -54,6 +54,17 @@ with
             homeless_code,
             is_homeless,
 
+            tutoring_enter_date,
+            tutoring_exit_date,
+            counseling_services_enter_date,
+            counseling_services_exit_date,
+            student_athlete_enter_date,
+            student_athlete_exit_date,
+            home_instruction_enter_date,
+            home_instruction_exit_date,
+            home_instruction_sp_comment,
+            is_hs_honors_enrolled,
+
             regexp_extract(_dbt_source_relation, r'(kipp\w+)_') as _dbt_source_project,
 
             /* Focus only */
@@ -77,6 +88,18 @@ with
             stu.lep_status,
             stu.homeless_code,
             stu.is_homeless,
+            /* PowerSchool only */
+            cast(null as date) as tutoring_enter_date,
+            cast(null as date) as tutoring_exit_date,
+            cast(null as date) as counseling_services_enter_date,
+            cast(null as date) as counseling_services_exit_date,
+            cast(null as date) as student_athlete_enter_date,
+            cast(null as date) as student_athlete_exit_date,
+            cast(null as date) as home_instruction_enter_date,
+            cast(null as date) as home_instruction_exit_date,
+            cast(null as string) as home_instruction_sp_comment,
+            cast(null as bool) as is_hs_honors_enrolled,
+
             enr._dbt_source_project,
 
             /* Focus only */
@@ -119,6 +142,17 @@ with
 
             ss.florida_education_identifier as fleid,
 
+            syr.school_last_in_session_date,
+
+            sa.counseling_services_enter_date,
+            sa.counseling_services_exit_date,
+            sa.student_athlete_enter_date,
+            sa.student_athlete_exit_date,
+            sa.home_instruction_enter_date,
+            sa.home_instruction_exit_date,
+            sa.home_instruction_sp_comment,
+            sa.is_hs_honors_enrolled,
+
             -- the address state: Focus's for Miami, the student spine's elsewhere
             if(es.region = 'Miami', sa.state, ss.state) as address_state,
 
@@ -134,6 +168,30 @@ with
                 nji.is_graduation_iep_exempt_math,
                 null
             ) as is_graduation_iep_exempt_math,
+
+            {{
+                enrolled_window_start_date(
+                    "es.entrydate", "syr.school_first_in_session_date"
+                )
+            }} as enrolled_window_start_date,
+
+            {{
+                enrolled_window_end_date(
+                    "es.last_enrolled_date", "syr.school_last_in_session_date"
+                )
+            }} as enrolled_window_end_date,
+
+            {{
+                has_enrolled_day(
+                    "es.entrydate",
+                    "es.last_enrolled_date",
+                    "syr.school_first_in_session_date",
+                    "syr.school_last_in_session_date",
+                )
+            }} as has_enrolled_day,
+
+            {{ is_tutoring("sa.tutoring_enter_date", "sa.tutoring_exit_date") }}
+            as is_tutoring,
         from {{ ref("int_students__enrollment_stints") }} as es
         left join
             stint_attributes as sa
@@ -151,6 +209,11 @@ with
             {{ ref("stg_powerschool__s_nj_stu_x") }} as nji
             on ss.dcid = nji.studentsdcid
             and ss._dbt_source_project = nji._dbt_source_project
+        left join
+            {{ ref("int_students__school_year_rollup") }} as syr
+            on es.schoolid = syr.schoolid
+            and es._dbt_source_project = syr._dbt_source_project
+            and es.academic_year = syr.academic_year
     ),
 
     student_enrollments as (
@@ -532,41 +595,6 @@ with
 
         from {{ ref("stg_powerschool__s_nj_stu_x") }}
         where is_graduation_iep_exempt_math or is_graduation_iep_exempt_ela
-    ),
-
-    hs_honors_dated as (
-        select
-            studentid,
-            academic_year,
-            _dbt_source_project,
-            enter_date,
-
-            -- exit before entry is a blank exit date (stored as 1900-01-01) or a
-            -- typo; treat it as still open
-            if(exit_date < enter_date, null, exit_date) as exit_date_or_open,
-
-            least(
-                current_date('{{ var("local_timezone") }}'),
-                date(academic_year + 1, 6, 30)
-            ) as as_of_date,
-        from {{ ref("int_students__program_enrollments") }}
-        where specprog_name = 'High School Honors Program'
-    ),
-
-    hs_honors as (
-        select
-            studentid,
-            academic_year,
-            _dbt_source_project,
-
-            row_number() over (
-                partition by _dbt_source_project, studentid, academic_year
-                order by enter_date desc
-            ) as rn_honors_year,
-        from hs_honors_dated
-        where
-            enter_date <= as_of_date
-            and (exit_date_or_open is null or exit_date_or_open >= as_of_date)
     )
 
 select
@@ -811,9 +839,9 @@ select
 
     mt.territory,
 
-    hi.enter_date as home_instruction_enter_date,
-    hi.exit_date as home_instruction_exit_date,
-    hi.sp_comment as home_instruction_sp_comment,
+    e.home_instruction_enter_date,
+    e.home_instruction_exit_date,
+    e.home_instruction_sp_comment,
 
     hos.head_of_school_preferred_name_lastfirst as hos,
     hos.school_leader_preferred_name_lastfirst as school_leader,
@@ -892,14 +920,14 @@ select
 
     if(
         current_date('{{ var("local_timezone") }}')
-        between cs.enter_date and cs.exit_date,
+        between e.counseling_services_enter_date and e.counseling_services_exit_date,
         1,
         null
     ) as is_counseling_services,
 
     if(
         current_date('{{ var("local_timezone") }}')
-        between ath.enter_date and ath.exit_date,
+        between e.student_athlete_enter_date and e.student_athlete_exit_date,
         1,
         null
     ) as is_student_athlete,
@@ -934,7 +962,7 @@ select
     case
         when e.region = 'Miami'
         then null
-        when hon.studentid is not null
+        when e.is_hs_honors_enrolled
         then true
         else false
     end as is_hs_honors_program,
@@ -1062,33 +1090,6 @@ left join
     on e.student_number = mt.student_school_id
     and e._dbt_source_project = mt._dbt_source_project
     and mt.rn_territory = 1
-left join
-    {{ ref("int_students__program_enrollments") }} as cs
-    on e.studentid = cs.studentid
-    and e.academic_year = cs.academic_year
-    and e._dbt_source_project = cs._dbt_source_project
-    and cs.specprog_name = 'Counseling Services'
-    and cs.rn_student_program_year_desc = 1
-left join
-    {{ ref("int_students__program_enrollments") }} as ath
-    on e.studentid = ath.studentid
-    and e.academic_year = ath.academic_year
-    and e._dbt_source_project = ath._dbt_source_project
-    and ath.specprog_name = 'Student Athlete'
-    and ath.rn_student_program_year_desc = 1
-left join
-    {{ ref("int_students__program_enrollments") }} as hi
-    on e.studentid = hi.studentid
-    and e.academic_year = hi.academic_year
-    and e._dbt_source_project = hi._dbt_source_project
-    and hi.specprog_name = 'Home Instruction'
-    and hi.rn_student_program_year_desc = 1
-left join
-    hs_honors as hon
-    on e.studentid = hon.studentid
-    and e.academic_year = hon.academic_year
-    and e._dbt_source_project = hon._dbt_source_project
-    and hon.rn_honors_year = 1
 left join
     {{ ref("int_people__leadership_crosswalk") }} as hos
     on e.schoolid = hos.home_work_location_powerschool_school_id

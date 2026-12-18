@@ -6,14 +6,16 @@ models:
       placeholder rows; Miami comes from Focus, conformed to the PowerSchool
       column names and value domains. Holds what describes the stint: its
       student, school, year, grade and dates, the year and school rankings,
-      cohort and status columns, advisory, out-of-district placement, the
-      date-of-record flags, and the enrolled window clamped to its school's
-      in-session year. Student attributes (names, date of birth, demographics,
-      state ids, address and status inputs) are not stint attributes and are not
-      here; read them from int_students__students. Columns PowerSchool supplies
-      and Focus does not are null for Miami. Stints of Inactive PowerSchool
-      students (enroll status 1) are left out as invalid for reporting;
-      pre-registered students (enroll status -1) stay.
+      cohort and status columns, advisory, out-of-district placement, and the
+      date-of-record flags. The enrolled window clamped to its school's
+      in-session year is not here; derive it from
+      int_students__school_year_rollup with the macros in
+      macros/enrollment_windows.sql. Student attributes (names, date of birth,
+      demographics, state ids, address and status inputs) are not stint
+      attributes and are not here; read them from int_students__students.
+      Columns PowerSchool supplies and Focus does not are null for Miami. Stints
+      of Inactive PowerSchool students (enroll status 1) are left out as invalid
+      for reporting; pre-registered students (enroll status -1) stay.
     data_tests:
       - dbt_utils.unique_combination_of_columns:
           arguments:
@@ -139,25 +141,6 @@ models:
           The last day the student is enrolled in the stint. For PowerSchool,
           the day before the exit date, clipped to the next stint's entry date
           when the two overlap; for Focus, the exit date.
-      - name: school_last_in_session_date
-        data_type: date
-        description: >-
-          The last in-session day of the academic year at the stint's school.
-          Null when the school has no calendar for the year.
-      - name: enrolled_window_start_date
-        data_type: date
-        description: >-
-          The first day the stint can count as enrolled: the later of its entry
-          date and its school's first in-session day of the year. Null when the
-          school has no calendar for the year.
-      - name: enrolled_window_end_date
-        data_type: date
-        description: >-
-          The last day the stint can count as enrolled: the earlier of its last
-          enrolled day and its school's last in-session day of the year, or that
-          last in-session day for a stint still open. Not capped at today. Null
-          when the school has no calendar for the year.
-
       - name: entrycode
         data_type: string
         description: >-
@@ -390,16 +373,6 @@ models:
         config:
           meta:
             contains_pii: true
-      - name: is_tutoring
-        data_type: boolean
-        description: >-
-          Whether today falls inside the student's latest Tutoring program
-          enrollment for the academic year. The same value sits on every stint
-          the student holds that year. False for Miami, which has no PowerSchool
-          program enrollments.
-        config:
-          meta:
-            contains_pii: true
       - name: districtcoderesident_stint
         data_type: string
         description: >-
@@ -424,14 +397,6 @@ models:
         config:
           meta:
             contains_pii: true
-      - name: has_enrolled_day
-        data_type: boolean
-        description: >-
-          TRUE when the stint has at least 1 enrolled day through today: its
-          enrolled window is not empty once capped at today. FALSE for a stint
-          that has not started yet, one that falls outside its school's
-          in-session year (such as a summer-only stint), one that ends before it
-          starts, and one at a school with no calendar for the year.
       - name: is_enrolled_oct01
         data_type: boolean
         description: >-
@@ -458,11 +423,7 @@ unit_tests:
   - name: test_enrollment_stints_literal_end
     description: >-
       A PowerSchool stint ends the day before its clipped exit date; a Focus
-      stint ends on its exit date. The enrolled window clamps each Focus stint
-      to its school's first and last in-session day, and a summer-only stint
-      gets an empty window and no enrolled day. A mocked PowerSchool source
-      carries no region, so those stints match no calendar row, get no window,
-      and have no enrolled day.
+      stint ends on its exit date.
     model: int_students__enrollment_stints
     given:
       - input:
@@ -517,78 +478,9 @@ unit_tests:
         rows: []
       - input: ref('int_focus__students')
         rows: []
-      - input: ref('int_focus__advisory')
-        rows: []
-      # sql format: the union view fixes its columns when built, so a stale
-      # copy of it can lack columns this model reads.
-      - input: ref('stg_powerschool__s_nj_stu_x')
-        format: sql
-        rows: |
-          select
-            cast(null as int64) as studentsdcid,
-            cast(null as string) as _dbt_source_project,
-            cast(null as string) as districtcoderesident,
-            cast(null as bool) as is_504,
-          from unnest([1])
-          where false
-      - input: ref('stg_powerschool__s_nj_ren_x')
-        rows: []
-      - input: ref('int_students__program_enrollments')
-        rows: []
-      - input: ref('int_students__calendar_day')
-        rows:
-          - {
-              schoolid: 30,
-              _dbt_source_project: kippmiami,
-              academic_year: 2025,
-              date_value: 2026-06-12,
-              insession: 0,
-            }
-          - {
-              schoolid: 30,
-              _dbt_source_project: kippmiami,
-              academic_year: 2025,
-              date_value: 2025-08-13,
-              insession: 1,
-            }
-          - {
-              schoolid: 30,
-              _dbt_source_project: kippmiami,
-              academic_year: 2025,
-              date_value: 2026-06-05,
-              insession: 1,
-            }
     expect:
       rows:
-        - {
-            student_number: 1,
-            last_enrolled_date: 2026-01-15,
-            enrolled_window_start_date: null,
-            enrolled_window_end_date: null,
-            school_last_in_session_date: null,
-            has_enrolled_day: false,
-          }
-        - {
-            student_number: 2,
-            last_enrolled_date: 2026-01-31,
-            enrolled_window_start_date: null,
-            enrolled_window_end_date: null,
-            school_last_in_session_date: null,
-            has_enrolled_day: false,
-          }
-        - {
-            student_number: 3,
-            last_enrolled_date: 2026-06-30,
-            enrolled_window_start_date: 2025-08-13,
-            enrolled_window_end_date: 2026-06-05,
-            school_last_in_session_date: 2026-06-05,
-            has_enrolled_day: true,
-          }
-        - {
-            student_number: 4,
-            last_enrolled_date: 2025-07-31,
-            enrolled_window_start_date: 2025-08-13,
-            enrolled_window_end_date: 2025-07-31,
-            school_last_in_session_date: 2026-06-05,
-            has_enrolled_day: false,
-          }
+        - { student_number: 1, last_enrolled_date: 2026-01-15 }
+        - { student_number: 2, last_enrolled_date: 2026-01-31 }
+        - { student_number: 3, last_enrolled_date: 2026-06-30 }
+        - { student_number: 4, last_enrolled_date: 2025-07-31 }

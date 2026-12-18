@@ -1,3 +1,22 @@
+with
+    resolved_sections as (
+        select
+            rs.student_number,
+            rs.academic_year,
+            rs.administration_period,
+            rs._dbt_source_project,
+            rs.source_type,
+            rs.section_enrollment_id,
+            rs.section_enrollment_source_project,
+
+            sse.student_section_enrollment_key is not null
+            and sse.student_enrollment_key is null as is_section_unlinked,
+        from {{ ref("int_assessments__resolved_section_enrollments") }} as rs
+        left join
+            {{ ref("dim_student_section_enrollments") }} as sse
+            on rs.student_section_enrollment_key = sse.student_section_enrollment_key
+    )
+
 select
     s._dbt_source_relation,
     s.academic_year,
@@ -159,7 +178,7 @@ left join
 -- the section the scores fact and the expectation bridges use, so a student
 -- reads under one teacher everywhere
 left join
-    {{ ref("int_assessments__resolved_section_enrollments") }} as rs
+    resolved_sections as rs
     on t.student_number = rs.student_number
     and t.academic_year = rs.academic_year
     and t.expected_test = rs.administration_period
@@ -169,7 +188,10 @@ left join
     {{ ref("int_students__course_enrollments") }} as c
     on rs.section_enrollment_id = c.cc_dcid
     and rs.section_enrollment_source_project = c._dbt_source_project
-where t.score_source = 'dibels'
+where
+    t.score_source = 'dibels'
+    -- a resolved section with no school enrollment drops; no section keeps
+    and rs.is_section_unlinked is not true
 
 union all
 

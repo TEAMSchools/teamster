@@ -1,0 +1,31 @@
+# trunk-ignore-all(hadolint/DL1000): a dockerignore file, not a Dockerfile
+# Allowlist: the repo root is the build context and can hold local credential
+# files, so nothing is sent unless a Dockerfile COPY needs it.
+*
+
+# uv sync
+!pyproject.toml
+!uv.lock
+
+# managed settings and guard hooks
+!.claude/managed
+!.claude/hooks/check-sensitive.sh
+!.claude/hooks/check-output.sh
+!scripts/install-claude-managed-settings.sh
+
+# dbt deps. Re-include whole folders: BuildKit drops a wildcard re-include
+# (`!src/dbt/*/packages.yml`) under a folder `*` excluded. COPY keeps what it
+# sends in a layer of its own, so local dotfiles (dotenv files, virtualenvs) and
+# build output stay out; wildcard excludes work.
+!src/dbt
+src/dbt/**/.*
+src/dbt/**/*.log
+src/dbt/**/dbt_packages
+src/dbt/**/dbt_internal_packages
+src/dbt/**/target
+src/dbt/**/logs
+
+# wrapper and Stop hook
+!.k8s/claude-runner/runner/session-wrapper.sh
+!.k8s/claude-runner/runner/stop-hook.json
+!.k8s/claude-runner/runner/stop-hook-nudge.sh

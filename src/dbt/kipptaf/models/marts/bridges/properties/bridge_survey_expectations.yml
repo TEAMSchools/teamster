@@ -15,16 +15,6 @@ models:
       Community Diagnostic Student Survey (its survey window spans the year);
       family rows produce one expectation per contact person for the family
       survey administrations.
-    config:
-      materialized: table
-      meta:
-        dagster:
-          # Nightly: every data test on this view recomputed it in full, and
-          # dbt Cloud CI ran that on nearly every PR. No Cube cube or Tableau
-          # exposure reads this mart, so nightly clears its break-even with
-          # room to spare. Refs #5217
-          automation_condition:
-            cron_schedule: 0 3 * * *
     columns:
       - name: survey_expectation_key
         data_type: string
@@ -34,7 +24,6 @@ models:
         constraints:
           - type: primary_key
             warn_unsupported: false
-            warn_unenforced: false
         data_tests:
           - unique
 

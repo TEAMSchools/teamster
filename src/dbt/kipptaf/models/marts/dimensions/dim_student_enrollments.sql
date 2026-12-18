@@ -20,8 +20,6 @@ select
     enr.cohort_primary as graduation_year,
     enr.is_retained_year,
     enr.year_in_network,
-    enr.has_enrolled_day,
-    enr.is_tutoring,
     enr.is_self_contained,
 
     sr.iep_classification,
@@ -42,6 +40,17 @@ select
         enr.school_level = 'MS' and enr.rn_school_level = 1, false
     ) as is_latest_middle_school_enrollment,
 
+    {{
+        has_enrolled_day(
+            "enr.entrydate",
+            "enr.last_enrolled_date",
+            "syr.school_first_in_session_date",
+            "syr.school_last_in_session_date",
+        )
+    }} as has_enrolled_day,
+
+    {{ is_tutoring("tut.enter_date", "tut.exit_date") }} as is_tutoring,
+
 from {{ ref("int_students__enrollment_stints") }} as enr
 left join
     {{ ref("int_students__schools") }} as sch
@@ -54,3 +63,15 @@ left join
     and enr.academic_year = sr.academic_year
     -- graduate placeholders have no entrydate
     and enr.entrydate is not distinct from sr.entrydate
+left join
+    {{ ref("int_students__school_year_rollup") }} as syr
+    on enr.schoolid = syr.schoolid
+    and enr._dbt_source_project = syr._dbt_source_project
+    and enr.academic_year = syr.academic_year
+left join
+    {{ ref("int_students__program_enrollments") }} as tut
+    on enr.studentid = tut.studentid
+    and enr.academic_year = tut.academic_year
+    and enr._dbt_source_project = tut._dbt_source_project
+    and tut.specprog_name = 'Tutoring'
+    and tut.rn_student_program_year_desc = 1

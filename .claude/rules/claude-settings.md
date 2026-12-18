@@ -50,7 +50,10 @@ rule.
   present to user for manual application using complete code blocks — show only
   the final replacement block, never an old+new pair (which reads like a diff
   and invites copy errors) — with a file + line number link, ordered
-  top-to-bottom, commentary separate from the edits
+  top-to-bottom, commentary separate from the edits. When the change belongs on
+  a worktree branch, link the worktree copy
+  (`.claude/worktrees/<branch>/<path>`): a link to the main-checkout path opens
+  the file the branch never sees
 - Those files must also be staged and committed manually
 - Commit message blocked by the hook: `.claude/CLAUDE.md` _Protected files_.
 

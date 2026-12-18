@@ -1,0 +1,237 @@
+models:
+  - name: int_people__work_assignment_periods_union
+    description: >-
+      Effective-dated history of each ADP work assignment, one row per
+      assignment, period type, organizational unit type, and start date. Each
+      period type (status, job, worker type, organizational unit, location,
+      primary flag, reporting relationship) keeps only the records where its own
+      attributes change, and a period ends the day before the next change of the
+      same type. Columns that do not belong to a row's period type are null. The
+      dim_work_assignment_* marts each read one period type, so the change
+      detection runs once per build instead of once per read.
+    config:
+      materialized: table
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns:
+              - period_type
+              - item_id
+              - assignment_type
+              - effective_date_start
+          config:
+            severity: error
+    columns:
+      - name: period_type
+        description: >-
+          Which attribute set the row tracks — status, job, worker_type,
+          organizational_unit, location, primary, or reporting_relationship.
+      - name: item_id
+        description: ADP work assignment identifier.
+      - name: assignment_type
+        description: >-
+          Organizational unit type (home or assigned) on organizational_unit
+          rows. Null on every other period type.
+      - name: effective_date_start
+        description: First day the row's attribute values held.
+      - name: effective_date_end
+        description: >-
+          Last day the row's attribute values held, the day before the next
+          change of the same period type. 9999-12-31 when no later change
+          exists.
+      - name: status_code
+        description: Assignment status code. Status rows only.
+      - name: status_name
+        description: Assignment status display name. Status rows only.
+      - name: reason_code
+        description: Reason code for the assignment status. Status rows only.
+      - name: reason_name
+        description:
+          Reason display name for the assignment status. Status rows only.
+      - name: job_title
+        description: Free-text position title. Job rows only.
+      - name: job_code
+        description: Job code value. Job rows only.
+      - name: job_code_name
+        description: Job code display name. Job rows only.
+      - name: job_function_code
+        description: Job function code value. Job rows only.
+      - name: job_function_description
+        description: Job function display name. Job rows only.
+      - name: worker_type_code
+        description: Worker type code value. Worker type rows only.
+      - name: worker_type_name
+        description: Worker type display name. Worker type rows only.
+      - name: benefits_eligibility_class
+        description: Benefits eligibility class name. Worker type rows only.
+      - name: business_unit_code
+        description: Business unit code. Organizational unit rows only.
+      - name: business_unit_name
+        description: Business unit display name. Organizational unit rows only.
+      - name: department_code
+        description: Department code. Organizational unit rows only.
+      - name: department_name
+        description: Department display name. Organizational unit rows only.
+      - name: cost_number_code
+        description: Cost number code. Organizational unit rows only.
+      - name: cost_number_name
+        description: Cost number display name. Organizational unit rows only.
+      - name: location_key
+        description: >-
+          Canonical location key for the assignment's home work location, null
+          when the location has no canonical mapping. Location rows only.
+      - name: primary_indicator
+        description: >-
+          True when the assignment is the worker's primary position. Primary
+          rows only.
+      - name: manager_employee_number
+        description: >-
+          Active employee number of the manager the assignment reports to, null
+          when the manager has none. Reporting relationship rows only.
+        config:
+          meta:
+            contains_pii: true
+
+unit_tests:
+  - name: test_int_people__work_assignment_periods_union_location_first_record
+    description:
+      Locks location change detection at an assignment's first record.
+      Assignment A has no location on its only record, B starts with no location
+      and gains one, and C keeps one location across two records. A keeps 1 null
+      row, B keeps its leading null row and the change, and C collapses to 1
+      row. Job, worker type, and primary rows appear once per assignment because
+      those attributes never change.
+    model: int_people__work_assignment_periods_union
+    given:
+      - input: ref('int_adp_workforce_now__workers__work_assignments')
+        format: sql
+        rows: |
+          select
+            item_id, effective_date_start, location_key,
+            cast(null as string) as assignment_status__status_code__code_value,
+            cast(null as string) as assignment_status__status_code__name,
+            cast(null as string) as assignment_status__reason_code__code_value,
+            cast(null as string) as assignment_status__reason_code__name,
+            cast(null as date) as assignment_status__effective_date,
+            cast(null as int64) as rn_assignment_status_effective_date,
+            cast(null as string) as job_title,
+            cast(null as string) as job_code__code_value,
+            cast(null as string) as job_code__long_name,
+            cast(null as string) as job_code__short_name,
+            cast(null as string) as job_function_code__name,
+            cast(null as string) as job_function_code__code_value,
+            cast(null as string) as worker_type_code__code_value,
+            cast(null as string) as worker_type_code__name,
+            cast(null as string) as benefits_eligibility_class__group_code__name,
+            cast(null as bool) as primary_indicator,
+          from (
+            select 'A' as item_id, date '2026-07-01' as effective_date_start, cast(null as string) as location_key
+            union all select 'B', date '2026-07-02', null
+            union all select 'B', date '2026-08-02', 'L1'
+            union all select 'C', date '2026-07-03', 'L1'
+            union all select 'C', date '2026-08-03', 'L1'
+          )
+      - input: ref('int_adp_workforce_now__workers__work_assignments__organizational_units')
+        format: sql
+        rows: |
+          select
+            cast(null as string) as item_id,
+            cast(null as date) as effective_date_start,
+            cast(null as string) as organizational_unit_type,
+            cast(null as string) as type_code__code_value,
+            cast(null as string) as name_code__code_value,
+            cast(null as string) as name_code__long_name,
+            cast(null as string) as name_code__short_name,
+          from (select 1) where false
+      - input: ref('int_adp_workforce_now__workers__work_assignments__reports_to')
+        format: sql
+        rows: |
+          select
+            cast(null as string) as item_id,
+            cast(null as date) as effective_date_start,
+            cast(null as string) as reports_to_associate_oid,
+            cast(null as string) as reports_to_position_id,
+          from (select 1) where false
+      - input: ref('stg_adp_workforce_now__workers')
+        format: sql
+        rows: |
+          select
+            cast(null as string) as associate_oid,
+            cast(null as string) as worker_id__id_value,
+            cast(null as bool) as is_current_record,
+          from (select 1) where false
+      - input: ref('stg_people__employee_numbers')
+        format: sql
+        rows: |
+          select
+            cast(null as string) as adp_associate_id,
+            cast(null as int64) as employee_number,
+            cast(null as bool) as is_active,
+          from (select 1) where false
+    expect:
+      rows:
+        - period_type: job
+          item_id: A
+          effective_date_start: 2026-07-01
+          effective_date_end: 9999-12-31
+          location_key: null
+        - period_type: worker_type
+          item_id: A
+          effective_date_start: 2026-07-01
+          effective_date_end: 9999-12-31
+          location_key: null
+        - period_type: primary
+          item_id: A
+          effective_date_start: 2026-07-01
+          effective_date_end: 9999-12-31
+          location_key: null
+        - period_type: job
+          item_id: B
+          effective_date_start: 2026-07-02
+          effective_date_end: 9999-12-31
+          location_key: null
+        - period_type: worker_type
+          item_id: B
+          effective_date_start: 2026-07-02
+          effective_date_end: 9999-12-31
+          location_key: null
+        - period_type: primary
+          item_id: B
+          effective_date_start: 2026-07-02
+          effective_date_end: 9999-12-31
+          location_key: null
+        - period_type: job
+          item_id: C
+          effective_date_start: 2026-07-03
+          effective_date_end: 9999-12-31
+          location_key: null
+        - period_type: worker_type
+          item_id: C
+          effective_date_start: 2026-07-03
+          effective_date_end: 9999-12-31
+          location_key: null
+        - period_type: primary
+          item_id: C
+          effective_date_start: 2026-07-03
+          effective_date_end: 9999-12-31
+          location_key: null
+        - period_type: location
+          item_id: A
+          effective_date_start: 2026-07-01
+          effective_date_end: 9999-12-31
+          location_key: null
+        - period_type: location
+          item_id: B
+          effective_date_start: 2026-07-02
+          effective_date_end: 2026-08-01
+          location_key: null
+        - period_type: location
+          item_id: B
+          effective_date_start: 2026-08-02
+          effective_date_end: 9999-12-31
+          location_key: L1
+        - period_type: location
+          item_id: C
+          effective_date_start: 2026-07-03
+          effective_date_end: 9999-12-31
+          location_key: L1

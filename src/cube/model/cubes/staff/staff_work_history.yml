@@ -21,10 +21,14 @@ cubes:
       # offset and matches dates one day off under any non-UTC timezone
       # (#4298). Both effective_* columns are DATE, so this compares
       # DATE BETWEEN DATE AND DATE with no cast.
-      - name: dates
+      # The dates side is staff_work_history_dates, a bounded copy of dates; a
+      # bound in this ON clause does not filter dim_dates before the join (see
+      # that cube). Cube refuses `alias: dates` here, so the staff views alias
+      # each member back to its dates_* name instead.
+      - name: staff_work_history_dates
         sql: >
-          {dates.date_key} BETWEEN {CUBE}.effective_start_date AND
-          {CUBE}.effective_end_date
+          {staff_work_history_dates.date_key} BETWEEN
+          {CUBE}.effective_start_date AND {CUBE}.effective_end_date
         relationship: one_to_many
 
       - name: staff

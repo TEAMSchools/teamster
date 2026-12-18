@@ -73,12 +73,11 @@ with
             enr.year_in_network,
             enr.is_enrolled_fdos,
             enr.school_abbreviation,
+            enr.advisory_section_number,
+            enr.advisory_name,
+            enr.advisor_lastfirst,
 
-            adv.advisory_section_number,
-            adv.advisory_name,
-            adv.advisor_lastfirst,
-
-            stu.is_504 as focus_is_504,
+            stu.is_504,
 
             enr.ps_schoolid as schoolid,
             enr.startdate as entrydate,
@@ -149,12 +148,6 @@ with
             focus_students as stu
             on enr.network_student_number = stu.student_number
             and enr._dbt_source_project = stu._dbt_source_project
-        left join
-            {{ ref("int_focus__advisory") }} as adv
-            on enr.student_number = adv.student_number
-            and enr.academic_year = adv.academic_year
-            and enr.schoolid = adv.schoolid
-            and enr._dbt_source_project = adv._dbt_source_project
         left join
             focus_school_year_end as sye
             on enr.academic_year = sye.academic_year
@@ -300,9 +293,8 @@ with
             exit_code_kf,
             exit_code_ts,
             is_self_contained,
-
-            /* Focus only */
-            cast(null as bool) as focus_is_504,
+            districtcoderesident_stint,
+            is_504,
         from powerschool_conformed
 
         union all
@@ -371,8 +363,9 @@ with
             cast(null as string) as exit_code_kf,
             cast(null as string) as exit_code_ts,
             cast(null as bool) as is_self_contained,
+            cast(null as string) as districtcoderesident_stint,
 
-            focus_is_504,
+            is_504,
         from focus_final
     ),
 
@@ -408,78 +401,6 @@ with
                 order by academic_year desc, entrydate desc, exitdate desc, schoolid asc
             ) as rn_school_level,
         from with_region
-    ),
-
-    school_year_bounds as (
-        select
-            schoolid,
-            _dbt_source_project,
-            academic_year,
-
-            min(date_value) as school_first_in_session_date,
-            max(date_value) as school_last_in_session_date,
-        from {{ ref("int_students__calendar_day") }}
-        where insession = 1
-        group by schoolid, _dbt_source_project, academic_year
-    ),
-
-    -- the stint's enrolled days, clamped to its school's in-session year
-    stint_windows as (
-        select
-            sf.*,
-
-            syb.school_last_in_session_date,
-
-            greatest(
-                sf.entrydate, syb.school_first_in_session_date
-            ) as enrolled_window_start_date,
-
-            least(
-                coalesce(sf.last_enrolled_date, syb.school_last_in_session_date),
-                syb.school_last_in_session_date
-            ) as enrolled_window_end_date,
-
-            if(
-                sf.reenrollments_dcid is not null,
-                njr.districtcoderesident,
-                njs.districtcoderesident
-            ) as districtcoderesident_stint,
-
-            -- a Miami null means the Focus flag is unset, not a negative
-            if(
-                sf.region = 'Miami',
-                sf.focus_is_504,
-                coalesce(njr.pid_504_tf, njs.is_504, false)
-            ) as is_504,
-
-            -- Miami has no studentid, so it never matches and stays false
-            if(
-                current_date('{{ var("local_timezone") }}')
-                between tut.enter_date and tut.exit_date,
-                true,
-                false
-            ) as is_tutoring,
-        from stint_flags as sf
-        left join
-            school_year_bounds as syb
-            on sf.schoolid = syb.schoolid
-            and sf._dbt_source_project = syb._dbt_source_project
-            and sf.academic_year = syb.academic_year
-        left join
-            {{ ref("stg_powerschool__s_nj_stu_x") }} as njs
-            on sf.students_dcid = njs.studentsdcid
-            and sf._dbt_source_project = njs._dbt_source_project
-        left join
-            {{ ref("stg_powerschool__s_nj_ren_x") }} as njr
-            on sf.reenrollments_dcid = njr.reenrollmentsdcid
-            and sf._dbt_source_project = njr._dbt_source_project
-        left join
-            {{ ref("int_students__program_enrollments") }} as tut
-            on sf.studentid = tut.studentid
-            and sf.academic_year = tut.academic_year
-            and sf._dbt_source_project = tut._dbt_source_project
-            and tut.specprog_name = 'Tutoring'
-            and tut.rn_student_program_year_desc = 1
     )
 
 select
@@ -543,12 +464,8 @@ select
     is_enrolled_oct15_stint,
     is_enrolled_mar15_stint,
     rn_school_level,
-    school_last_in_session_date,
-    enrolled_window_start_date,
-    enrolled_window_end_date,
     districtcoderesident_stint,
     is_504,
-    is_tutoring,
 
     -- same value as _dbt_source_project, named for the Dagster code location;
     -- projected here rather than re-derived from _dbt_source_relation (#3142)
@@ -558,12 +475,6 @@ select
     -- NJ regions, including Paterson (#4103); no legacy district-id translation
     -- is needed. prevstudentid is the pre-KIPP Paterson SIS id and never matches.
     student_number as pearson_local_student_identifier,
-
-    coalesce(
-        enrolled_window_start_date <= enrolled_window_end_date
-        and enrolled_window_start_date <= current_date('{{ var("local_timezone") }}'),
-        false
-    ) as has_enrolled_day,
 
     max(is_enrolled_oct01_stint) over (
         partition by student_number, academic_year, _dbt_source_project
@@ -576,4 +487,4 @@ select
     max(is_enrolled_mar15_stint) over (
         partition by student_number, academic_year, _dbt_source_project
     ) as is_enrolled_mar15,
-from stint_windows
+from stint_flags

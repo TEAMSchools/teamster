@@ -1,7 +1,7 @@
 packages:
 - git: https://github.com/dagster-io/dagster.git
   name: dagster
-  revision: e538568b276917f659402b43ea7cb7db834a1dd7
+  revision: 87f3a9a4c9dee583ef603c464e6c28fe90a1961c
   subdirectory: python_modules/libraries/dagster-dbt/dbt_packages/dagster
 - package: dbt-labs/dbt_external_tables
   name: dbt_external_tables
@@ -11,4 +11,4 @@ packages:
 - package: dbt-labs/dbt_utils
   name: dbt_utils
   version: 1.4.2
-sha1_hash: 6dfa3d04dea6723a73f33d6f726b551137f92387
+sha1_hash: 25854003278f207d35f47e95295ec6172beeb8ae

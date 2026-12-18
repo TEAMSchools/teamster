@@ -298,9 +298,71 @@ def test_locations_do_not_override_placement(location: str, config: str):
     assert pod_spec.affinity is None or pod_spec.affinity.node_affinity is None
 
 
+@pytest.mark.parametrize("location", CODE_LOCATIONS)
+def test_known_hosts_mounted_optional(location: str):
+    """Every location mounts SSH known_hosts where SSHResource reads it.
+
+    Optional, so a missing Secret fails only SFTP connects (FileNotFoundError)
+    instead of keeping every pod in the location from starting.
+    """
+    path = REPO_ROOT / f"src/teamster/code_locations/{location}/dagster-cloud.yaml"
+    k8s = yaml.safe_load(path.read_text())["locations"][0]["container_context"]["k8s"]
+
+    mounts = {m["name"]: m["mountPath"] for m in k8s["volume_mounts"]}
+    sources = [
+        (volume["name"], source["secret"])
+        for volume in k8s["volumes"]
+        for source in volume.get("projected", {}).get("sources", [])
+        if source.get("secret", {}).get("name") == "op-ssh-known-hosts"
+    ]
+
+    assert len(sources) == 1
+    volume_name, secret = sources[0]
+    assert mounts[volume_name] == "/etc/secret-volume"
+    assert secret["items"] == [{"key": "known_hosts.txt", "path": "known_hosts.txt"}]
+    assert secret.get("optional") is True
+
+
 def test_agent_stays_on_scale_out_amd64():
     """The agent image is amd64-only, so it must not follow the other pods."""
     assert _helm_values()["dagsterCloudAgent"]["nodeSelector"] == {
         "cloud.google.com/compute-class": "Scale-Out",
         "kubernetes.io/arch": "amd64",
     }
+
+
+def _secret_names(node: Any) -> set[str]:
+    """Return every Secret name a k8s config references, at any depth."""
+    names: set[str] = set()
+    if isinstance(node, dict):
+        for key, value in node.items():
+            if key in ("secretKeyRef", "secretRef") and isinstance(value, dict):
+                names.add(value["name"])
+            elif key == "secret" and isinstance(value, dict) and "secretName" in value:
+                names.add(value["secretName"])
+            else:
+                names |= _secret_names(value)
+    elif isinstance(node, list):
+        for item in node:
+            names |= _secret_names(item)
+    return names
+
+
+def test_every_1password_secret_prod_reads_has_a_manifest():
+    """A Secret made outside the repo drifts from it unseen."""
+    items_path = REPO_ROOT / ".k8s/1password/items.yaml"
+    items = {
+        d["metadata"]["name"]
+        for d in yaml.safe_load_all(items_path.read_text())
+        if d and d.get("kind") == "OnePasswordItem"
+    }
+    read: set[str] = set()
+    for location in CODE_LOCATIONS:
+        path = REPO_ROOT / f"src/teamster/code_locations/{location}/dagster-cloud.yaml"
+        read |= _secret_names(yaml.safe_load(path.read_text()))
+    read |= _secret_names(_helm_values())
+
+    assert read, "found no Secret references; _secret_names is broken"
+    # operator-synced Secrets share the OnePasswordItem name prefix
+    prefix = "o" + "p-"
+    assert sorted(n for n in read if n.startswith(prefix) and n not in items) == []

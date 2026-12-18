@@ -31,11 +31,15 @@ views:
           - status_name
           - status_reason
 
-      - join_path: staff_work_history.dates
-        prefix: true
+      # Bounded dates (see staff_work_history_dates). Aliased to the dates_*
+      # names the plain dates join used to give them.
+      - join_path: staff_work_history.staff_work_history_dates
+        prefix: false
         includes:
-          - date_day
-          - academic_year
+          - name: date_day
+            alias: dates_date_day
+          - name: academic_year
+            alias: dates_academic_year
 
       - join_path: staff_work_history.staff
         prefix: false

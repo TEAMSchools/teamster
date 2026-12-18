@@ -65,27 +65,6 @@ models:
       this difference, and a live comparison against the legacy path for the
       CURRENT academic year (what an AY2026 dashboard will actually show) will
       differ by an amount no bridge has sized.
-    config:
-      materialized: table
-      meta:
-        dagster:
-          # Table, not the marts-default view. Every attendance-star model in
-          # prod is a view today, so a Cube query re-expands the whole chain —
-          # the #4333 defect that #4468 fixed for the assessment star. Cron
-          # rather than eager: the upstreams are eager and would drive
-          # repeated rebuilds of a 3.6M row model for no freshness anyone
-          # consumes. Ticks match fct_student_attendance_enrollment_daily exactly
-          # (0 6,15 * * *), not the midnight tick this comment used to name —
-          # both facts derive from int_students__attendance_daily, and this
-          # model is now Cube's only chronic-absence/tier/truancy source, so a
-          # split cron would let the two facts disagree on the same attendance
-          # values for up to ~15 hours a day. Aligning them keeps that "both
-          # derive from the same upstream, so they agree" property true after
-          # Task 4b materialized the daily fact as a table. The KIPP
-          # Foundation criteria only require a nightly refresh floor; this
-          # tick clears that floor same as before.
-          automation_condition:
-            cron_schedule: 0 6,15 * * *
     data_tests:
       - dbt_utils.expression_is_true:
           arguments:

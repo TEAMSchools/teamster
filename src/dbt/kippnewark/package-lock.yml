@@ -5,7 +5,7 @@ packages:
   name: cambium
 - git: https://github.com/dagster-io/dagster.git
   name: dagster
-  revision: e538568b276917f659402b43ea7cb7db834a1dd7
+  revision: 87f3a9a4c9dee583ef603c464e6c28fe90a1961c
   subdirectory: python_modules/libraries/dagster-dbt/dbt_packages/dagster
 - package: dbt-labs/dbt_external_tables
   name: dbt_external_tables
@@ -31,4 +31,4 @@ packages:
   name: powerschool
 - local: ../titan
   name: titan
-sha1_hash: d265acd43b81d3d3dd2d266450ea1a8096efff53
+sha1_hash: 8961f2cadcb3b7cf25ae8d631643c65b67c430ed

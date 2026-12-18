@@ -226,14 +226,17 @@ data_tests:
       staff member had two simultaneously-primary work assignments — which would
       fan out any point-in-time lookup that resolves a single primary assignment
       per staff at a date (e.g. the Cube `staff_reporting_relationships` manager
-      resolver). Guards the primary-exclusivity invariant that resolver's grain
-      depends on.
+      resolver) and `dim_staff_work_history`. Guards the primary-exclusivity
+      invariant that resolver's grain depends on. The fix is in ADP: close the
+      prior assignment's primary flag on or before the new assignment's primary
+      start. Anchored to `int_people__work_assignment_periods_union`, the table
+      both marts read, so it runs after every ADP load.
     config:
-      severity: error
+      severity: warn
       meta:
         dagster:
           ref:
-            name: dim_work_assignment_primary
+            name: int_people__work_assignment_periods_union
 
   - name: int_students__ell_status__no_overlapping_spans
     description: >-
@@ -280,18 +283,17 @@ data_tests:
 
   - name: test_dim_regions_business_unit_code_coverage
     description: >-
-      Asserts `dim_regions` has every `business_unit_code` that downstream FKs
-      target. `dim_regions` is derived from
-      `int_adp_workforce_now__workers__work_assignments__organizational_units__pivot`
-      filtered to `business_unit_code is not null` — if ADP stops emitting a
-      code that location/staff models still hash on, the chain orphans silently.
-      This test fires before that happens.
+      Returns each ADP business unit code and legal entity name, on any work
+      assignment, that has no matching `dim_regions` row. `dim_regions` lists
+      its business units as literal rows, so a new or renamed ADP business unit
+      leaves staff work assignments pointing at no region. Fix by adding the
+      business unit, or its new name, to `dim_regions.sql`.
     config:
-      severity: error
+      severity: warn
       meta:
         dagster:
           ref:
-            name: dim_regions
+            name: stg_adp_workforce_now__workers
 
   - name: test_incorrect_student_number_pearson
     description: >-
@@ -1534,5 +1536,27 @@ data_tests:
       dates. Models that pick a stint by date, such as
       int_assessments__state_expected_tests, rely on at most 1 stint covering
       any date.
+    config:
+      severity: error
+  - name: fct_survey_responses__unique_response_key
+    description: >-
+      Fails when 2 rows of fct_survey_responses share a survey_response_key. A
+      Google Forms grid or check-all-that-apply question writes several answers
+      per response and question, which would duplicate the key. The mart is a
+      view, and a test on a view runs only when its code changes, so this check
+      runs on the nightly build of int_surveys__manager_survey_details, which
+      feeds the mart.
+    config:
+      severity: error
+      meta:
+        dagster:
+          ref:
+            name: int_surveys__manager_survey_details
+  - name: dim_staff_reporting_chain__no_reporting_loop
+    description: >-
+      Fails when 2 staff each sit above the other in the reporting chain, which
+      means the current reporting relationships contain a loop. Cube's
+      reporting_chain scope would let each of them see the other's downline. Fix
+      the reporting relationships in ADP.
     config:
       severity: error

@@ -1,0 +1,77 @@
+# The orchestrator: holds the environment key and runs the spawn-runner hook
+# baked into its image, which creates one runner Job per session.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: claude-orchestrator
+  namespace: claude-orchestrator
+  labels:
+    app.kubernetes.io/name: claude-orchestrator
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: claude-orchestrator
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: claude-orchestrator
+    spec:
+      serviceAccountName: claude-orchestrator
+      # the hook calls the Kubernetes API
+      automountServiceAccountToken: true
+      # the Claude and kubectl binaries are linux-amd64 only
+      nodeSelector:
+        kubernetes.io/arch: amd64
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: orchestrator
+          image: REPLACE_ME_ORCHESTRATOR_IMAGE
+          args:
+            - self-hosted-runner
+            - orchestrator
+            - --environment-secret-file
+            - /etc/claude/environment-secret
+            - --hooks-dir
+            - /etc/claude/hooks
+            - --min-idle
+            - "0"
+            - --expected-spawn-seconds
+            - "180"
+          env:
+            - name: ALLOWED_ACCOUNT_ID
+              value: REPLACE_ME_ACCOUNT_ID
+            - name: RUNNER_NAMESPACE
+              value: claude-runner
+          ports:
+            - name: health
+              containerPort: 8080
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: health
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: health
+          # the root filesystem stays writable: the orchestrator writes ~/.claude
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
+          # one file, so the hook and Job template the image keeps under
+          # /etc/claude stay visible
+          volumeMounts:
+            - name: environment-secret
+              mountPath: /etc/claude/environment-secret
+              subPath: environment-secret
+              readOnly: true
+      volumes:
+        - name: environment-secret
+          secret:
+            secretName: claude-runner-environment-secret

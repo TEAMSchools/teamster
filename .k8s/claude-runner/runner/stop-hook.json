@@ -1,0 +1,15 @@
+{
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "timeout": 30,
+            "command": "\"$CLAUDE_CONFIG_DIR/hooks/stop-hook-nudge.sh\""
+          }
+        ]
+      }
+    ]
+  }
+}

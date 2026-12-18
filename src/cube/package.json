@@ -7,9 +7,9 @@
     "test": "node --test"
   },
   "dependencies": {
-    "@cubejs-backend/bigquery-driver": "^1.8.38",
-    "@cubejs-backend/server": "^1.8.38",
-    "@google-cloud/bigquery": "^9.7.1",
+    "@cubejs-backend/bigquery-driver": "^1.8.44",
+    "@cubejs-backend/server": "^1.8.44",
+    "@google-cloud/bigquery": "^9.7.2",
     "jsonwebtoken": "^9.0.3"
   }
 }

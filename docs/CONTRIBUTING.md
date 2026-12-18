@@ -15,7 +15,7 @@ in the PR template.
 
 ## Code Review
 
-Once a PR is opened, [Zapier](https://zapier.com/) creates a task for it in our
+Once a PR is opened, the `asana-sync` workflow creates a task for it in our
 [Teamster Asana project](https://app.asana.com/0/1205971774138578/1205971926225838).
 
 - [ ] Find yours by **title** or **number**

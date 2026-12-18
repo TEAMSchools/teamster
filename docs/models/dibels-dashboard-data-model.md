@@ -357,12 +357,14 @@ The Tableau workbook is the `literacy_dashboard` exposure in
   model owner, 2026-12-03); and per PM round for PM, anchored on the round's
   latest probe date, else its last day (Charlie's call, 2026-12-07). That
   section can be a later ELA section or, as a last resort, homeroom; `scheduled`
-  still means the student has a primary ELA section. `course_name` is the
-  course-subject crosswalk sheet's standard label, and the Florida course codes
-  live on that sheet, not in SQL. Miami's schedule comes from Focus from AY2026
-  and from the frozen PowerSchool archive before that. Do not swap the crosswalk
-  join for a course-title search: ACCESS course titles shorten Language Arts to
-  `LA`, so `LIKE '%LANG%'` misses them.
+  still means the student has a primary ELA section. A Benchmark row whose
+  resolved section has no school enrollment is dropped, score included, as Cube
+  drops it; a row with no resolved section stays, and the PM branch does not
+  apply the rule. `course_name` is the course-subject crosswalk sheet's standard
+  label, and the Florida course codes live on that sheet, not in SQL. Miami's
+  schedule comes from Focus from AY2026 and from the frozen PowerSchool archive
+  before that. Do not swap the crosswalk join for a course-title search: ACCESS
+  course titles shorten Language Arts to `LA`, so `LIKE '%LANG%'` misses them.
 - Worth knowing:
   - Filter every PM view on `model_type`. Both PM methods emit a row for the
     same student.
@@ -929,8 +931,9 @@ start to the latest expected end across the round's grades and measures. The
 DIBELS assessment has a matching `Progress Monitoring` row in `dim_assessments`.
 `is_current_administration` flags each region's current DIBELS window with the
 dashboard's Current rule: a PM round from its start until the next round starts,
-a Benchmark window only while it is open. It is set at build time, for the
-current academic year only, and is null for every other source.
+a Benchmark window only while it is open. It is checked against today's date
+each time it is read, for the current academic year only, and is null for every
+other source.
 
 The enrollment-scoped bridge holds 1 row per expected measure
 (`response_type_code` is the measure) and 1 round row with a null
