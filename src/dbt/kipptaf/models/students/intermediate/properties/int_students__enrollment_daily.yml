@@ -254,6 +254,14 @@ unit_tests:
             semester: S1
             term_start_date: 2024-09-03
             term_end_date: 2024-11-08
+          # another year's term over the same dates must not match
+          - schoolid: 101
+            _dbt_source_project: kippnewark
+            academic_year: 2023
+            term: Q4
+            semester: S2
+            term_start_date: 2024-09-03
+            term_end_date: 2024-11-08
           - schoolid: 101
             _dbt_source_project: kippcamden
             academic_year: 2024
