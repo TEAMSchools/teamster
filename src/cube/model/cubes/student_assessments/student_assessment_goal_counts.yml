@@ -35,7 +35,8 @@ cubes:
       - name: grade_level
         description: >-
           Grade level the goal applies to (0 is kindergarten). Null on
-          state-test goals the sheet sets for every grade at the school.
+          state-test goals the sheet sets for every grade at the school, and on
+          college-entrance goals that cover all grades.
         sql: grade_level
         type: number
         public: true
