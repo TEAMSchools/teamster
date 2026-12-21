@@ -1,0 +1,45 @@
+snapshots:
+  - name: snapshot_finalsite__status_report
+    description: >-
+      Every version of every Finalsite status report row. Finalsite overwrites a
+      record in place when it rolls to the next school year, so this history is
+      the only place a student's status for the ending year survives.
+    relation: ref("stg_finalsite__status_report")
+    config:
+      schema: finalsite
+      strategy: check
+      unique_key:
+        - _dbt_source_relation
+        - finalsite_enrollment_id
+        - _dagster_partition_key
+      # all is safe only while the staging table has no float and no load-time
+      # column. A column that changes on every load would version every row on
+      # every run.
+      check_cols: all
+      # closes a row once its key leaves the file, so the open versions always
+      # equal the live table. A run that reads a region's source empty closes
+      # that region's rows; the next good run reopens them as new versions.
+      hard_deletes: invalidate
+      dbt_valid_to_current: "'9999-12-31'"
+      meta:
+        contains_pii: true
+        # No cron_schedule on purpose. The default condition runs the snapshot
+        # after every staging rebuild, which follows every Finalsite upload. A
+        # nightly run would miss a change made on the day a record rolls.
+        dagster:
+          group: finalsite
+          asset_key:
+            - kipptaf
+            - finalsite
+            - snapshot_finalsite__status_report
+    data_tests:
+      # A second open version of a key makes the next MERGE fail.
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns:
+              - _dbt_source_relation
+              - finalsite_enrollment_id
+              - _dagster_partition_key
+          config:
+            severity: error
+            where: dbt_valid_to = '9999-12-31'
