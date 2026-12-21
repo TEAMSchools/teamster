@@ -913,21 +913,50 @@ In Cube, `student_assessment_scores_view` carries both columns, plus a growth
 group over each: `proficiency_level_growth_since_first_period` and
 `proficiency_level_growth_since_second_period`. The groups are the workbook's:
 2+ Level Growth (2 or more), 1 Level Growth, No Change, and 1+ Negative Growth
-(below 0). A null change has no group; the workbook's Missing Assessment group
-comes from the expectation bridges. `pct_students_by_growth_since_first_period`
-and `_since_second_period` give each group's share of the students with a
-change. The workbook's shares also count Missing Assessment students in the
-total, so Cube's shares read higher. `dibels_benchmark_expectation` reads a
-level as the workbook's Composite Expectations: Exceeded (Above), Met (At) or
-Not Met (Below and Well Below). A composite level in one window is
-`proficiency_level` on the `overall` row, grouped by `administration_period`.
-`pct_students_by_dibels_level` gives each level's share of the students with a
-Benchmark level in a slice; the workbook's LP - Board Report also counts
-rostered students with no score (level NA) in its total.
-`first_period_proficiency_level` and `second_period_proficiency_level` carry the
-student's BOY or MOY level onto every later row of the year, for the workbook's
-PM Student filter. Cube derives them from `proficiency_level` and the change
-columns, so no mart holds them.
+(below 0). A null change has no group, and
+`pct_students_by_growth_since_first_period` and `_since_second_period` give each
+group's share of the students with a change only.
+
+The workbook's growth sheets count a different set of students, and Cube has 3
+dimensions that copy it: `dibels_composite_growth_boy_to_moy`,
+`dibels_composite_growth_boy_to_eoy` and `dibels_composite_growth_moy_to_eoy`.
+The workbook counts every student with a rostered composite in any window of the
+year, at the school of each composite row. It averages the student's level in
+each window across the year, and a student with no composite in either window of
+the pair reads Missing Assessment. Anything not 2+, 1 or 0 levels reads 1+
+Negative Growth, as in the workbook. The DIBELS owner approved this on
+2026-12-21: Missing Assessment counts, and the total is every such student. Cube
+computes the group once per student and year (a `sub_query` on
+`student_subjects_annual`), so it is the same on every row of that student's
+year. Count with `count_students_with_dibels_composite`, grouped by 1 growth
+dimension, with `academic_year` filtered and `administration_period` left open.
+A group's share is its count over the sum of the groups. There is no share
+measure: a multi-stage share over the `sub_query` read the fact so many times
+that BigQuery refused to plan it.
+
+The workbook counts a window's composite only for a student on that window's
+expected-test roster: enrolled during the window, and not an NJ self-contained
+student. The scores fact keeps every sitting that resolves to a section, so Cube
+marks the roster with `is_expected` on `student_assessment_scores_view`: true
+when the score answers a row of
+`bridge_assessment_expectations_enrollment_scoped` at its own level. Every
+DIBELS Benchmark expectation is whole-test, so only the `overall` (Composite)
+row can read true; pair the filter with `response_type` `overall`. Filtered to
+true, composite counts and `pct_students_by_dibels_level` match the workbook.
+Other dashboards count every score, so no existing measure applies it.
+`count_students_with_dibels_composite` and the growth dimensions apply it
+themselves.
+
+`dibels_benchmark_expectation` reads a level as the workbook's Composite
+Expectations: Exceeded (Above), Met (At) or Not Met (Below and Well Below). A
+composite level in one window is `proficiency_level` on the `overall` row,
+grouped by `administration_period`. `pct_students_by_dibels_level` gives each
+level's share of the students with a Benchmark level in a slice; the workbook's
+LP - Board Report also counts rostered students with no score (level NA) in its
+total. `first_period_proficiency_level` and `second_period_proficiency_level`
+carry the student's BOY or MOY level onto every later row of the year, for the
+workbook's PM Student filter. Cube derives them from `proficiency_level` and the
+change columns, so no mart holds them.
 
 ### PM rounds in the marts
 
@@ -980,9 +1009,22 @@ students over `progress_goal_category`: the round's bucket on a round row, the
 measure standard's bucket on a measure row. Filter `response_type_code` to pick
 the level. `pct_students_by_aimline_category` gives each category's share of the
 method's students at that level, adding to 100%.
-`count_aimline_round_incomplete` counts round rows only, so at measure-standard
-level the dashboard's Round Incomplete tile, which counts tested measures in an
-unfinished round, has no Cube twin.
+`count_aimline_round_incomplete` and `pct_aimline_round_incomplete` follow the
+dashboard's Round Incomplete tile at both levels. On a round row they count the
+students whose round reads Round Incomplete. On a measure-standard row they
+count the students who sat that measure standard in a round that reads Round
+Incomplete, as the tile does at Measure Standard. A measure row reaches its
+round's `overall` score through a second, private cube over the scores fact,
+`student_assessment_overall_scores`, because the expectation's own join reaches
+only scores at its level.
+
+The Met Goal sheet's internal verdict is `padded_benchmark_status`: Met or Not
+Met from the score's `is_padded_benchmark_met`, which is the dashboard's
+`met_admin_benchmark_goal` (the sheet's default Met Benchmark Goal setting), and
+No Data for a student the internal method expects with no score or no verdict at
+that level. Count it with `count_internal_students`, or read
+`pct_students_by_padded_benchmark_status`. The sheet's other settings (overall,
+measure and standard goals) have no Cube member.
 
 ### PM scores in the marts
 
