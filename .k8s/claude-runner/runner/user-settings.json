@@ -1,0 +1,26 @@
+{
+  "disabledMcpjsonServers": [
+    "airbyte",
+    "context7",
+    "dagster",
+    "dagster-plus",
+    "dbt",
+    "gcp-observability",
+    "github",
+    "gke",
+    "tableau"
+  ],
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "timeout": 30,
+            "command": "\"$CLAUDE_CONFIG_DIR/hooks/stop-hook-nudge.sh\""
+          }
+        ]
+      }
+    ]
+  }
+}

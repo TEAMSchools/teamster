@@ -9,7 +9,7 @@ import pytest
 
 RUNNER_DIR = Path(__file__).parents[2] / ".k8s/claude-runner/runner"
 HOOK = RUNNER_DIR / "stop-hook-nudge.sh"
-SETTINGS = RUNNER_DIR / "stop-hook.json"
+SETTINGS = RUNNER_DIR / "user-settings.json"
 DOCKERFILE = (RUNNER_DIR / "Dockerfile").read_text()
 
 
@@ -112,7 +112,7 @@ def test_settings_run_the_hook_on_stop():
 def test_image_seeds_both_into_the_runner_users_claude_dir():
     # the runner snapshots ~/.claude at startup and seeds it into every session
     assert (
-        "COPY --chown=vscode:vscode .k8s/claude-runner/runner/stop-hook.json "
+        "COPY --chown=vscode:vscode .k8s/claude-runner/runner/user-settings.json "
         "/home/vscode/.claude/settings.json"
     ) in DOCKERFILE
     assert (

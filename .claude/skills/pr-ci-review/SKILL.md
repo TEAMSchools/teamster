@@ -31,8 +31,9 @@ description:
   filing.
 
 - **The `claude-review` bot asserts repo conventions that may not be enforced.**
-  Verify each convention claim against existing models before applying — its
-  findings are advisory, and `git grep` settles it faster than complying.
+  A finding that cites a written rule follows root `CLAUDE.md` (fix or leave
+  open, never decline); check only that the rule says what the finding claims.
+  For a convention no file states, `git grep` existing models before applying.
   **Always invoke `superpowers:receiving-code-review` BEFORE processing
   `claude-review` findings** — verify each claim (including its file:line
   citations) against the code before relaying or replying, not after. Fixing a

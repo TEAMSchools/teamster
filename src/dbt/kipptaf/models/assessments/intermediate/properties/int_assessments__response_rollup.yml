@@ -53,7 +53,7 @@ models:
           # int_illuminate__agg_student_responses view. If syncs run past :30,
           # gate on the stg parents' newly_updated.
           automation_condition:
-            cron_schedule: 30 0,10,13,15,17 * * *
+            cron_schedule: 30 0,5,10,13,15,17 * * *
     data_tests:
       - dbt_utils.unique_combination_of_columns:
           arguments:

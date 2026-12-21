@@ -1,0 +1,69 @@
+"""What a dashboard's result says to stakeholders: a docs page, Cube's
+`ai_context` drafts, and the Asana update. Claude posts; this only drafts."""
+
+from __future__ import annotations
+
+from .dashfile import Dashboard
+
+FIX_KINDS = {
+    "dashboard_fix": "fix the dashboard",
+    "cube_fix": "fix Cube",
+    "source_fix": "fix the source data",
+}
+
+
+def docs_page(d: Dashboard, result: dict) -> str:
+    """Return the dashboard's published page, in plain words."""
+    state = "Validated" if result.get("validated") else "Not validated yet"
+    checked = str(result.get("checked_at", ""))[:10]
+    lines = [
+        f"# {d.key}: does Cube match the dashboard?",
+        "",
+        f"**{state}** (checked {checked}). {result.get('confidence_line', '')}",
+        "",
+        "Validated means every formula on the dashboard matches Cube's, and the "
+        "numbers match: every default cell and every filter value exactly, plus a "
+        "random sample of filter combinations.",
+        "",
+        "## Where Cube differs on purpose",
+        "",
+    ]
+    deliberate = [r for r in d.rules if r.kind == "deliberate"]
+    lines += [f"- {r.text}" for r in deliberate] or ["- None."]
+    lines += ["", "## Fixes in progress", ""]
+    fixes = [r for r in d.rules if r.kind in FIX_KINDS]
+    lines += [f"- {r.text} ({FIX_KINDS[r.kind]})" for r in fixes] or ["- None."]
+    lines += ["", f"## Waiting on {d.owner_role}", ""]
+    questions = [r for r in d.rules if r.kind == "owner_question"]
+    lines += [f"- {r.text}" for r in questions] or ["- None."]
+    return "\n".join(lines) + "\n"
+
+
+def ai_context(d: Dashboard) -> dict[str, str]:
+    """Draft one `ai_context` note per Cube member, from the deliberate rules."""
+    by_sheet = {s.name: s for s in d.sheets if not s.skip}
+    notes: dict[str, list[str]] = {}
+    for r in d.rules:
+        if r.kind != "deliberate":
+            continue
+        for name in r.sheets:
+            sheet = by_sheet.get(name)
+            if sheet is None:
+                continue
+            member = sheet.cube_query["measures"][0]
+            if r.text not in notes.setdefault(member, []):
+                notes[member].append(r.text)
+    return {
+        member: f"Differs from {d.key} on purpose: " + " ".join(texts)
+        for member, texts in notes.items()
+    }
+
+
+def asana_text(d: Dashboard, result: dict) -> str:
+    """Draft the Asana dashboard task's update."""
+    state = "validated" if result.get("validated") else "not validated yet"
+    checked = str(result.get("checked_at", ""))[:10]
+    return (
+        f"cube-match, {checked}: {d.key} is {state}. "
+        f"{result.get('confidence_line', '')}"
+    )

@@ -12,28 +12,60 @@ description:
 
 The builder inventories what a dashboard needs from Cube, plans the missing
 pieces in tiers, and builds them as pull requests, each checked against the
-dashboard (a rebuild check, then `compare`) before it merges. Each dashboard has
-2 GitHub issues: the build issue, `feat(cube): build <dashboard> in Cube`, which
-holds the inventory, the sheet map, the disagreements and the plan (the planned
-PRs); and the validate issue, `test(cube): validate <dashboard> in Cube`, for
-the validation. Nothing else opens as an issue for the build: a planned PR is a
-row in the build issue's plan until it opens, then its own PR and synced Asana
-task.
+dashboard with cube-match (`setup --sheet`, then `check --sheet`) before it
+merges. Each dashboard has 2 GitHub issues: the build issue,
+`feat(cube): build <dashboard> in Cube`, which holds the inventory, the sheet
+map, the disagreements and the plan (the planned PRs); and the validate issue,
+`test(cube): validate <dashboard> in Cube`, for the validation. Nothing else
+opens as an issue for the build: a planned PR is a row in the build issue's plan
+until it opens, then its own PR and synced Asana task.
 
-The commands live in `scripts/cube_validation/`. `members`, `rebuild-sheet` and
-`compare` need credentials: run them through the `cube-validation` skill's
-"Running a command" runner. `inventory-workbook` and `inventory` need none:
-`uv run python -m scripts.cube_validation <command> ...` from the checkout that
-holds the package. Keep the builder's working files in
-`~/.cache/cube-validation/<slug>/`, never in git.
+The inventory commands live in `scripts/cube_builder/`:
+`uv run python -m scripts.cube_builder <command>`. `inventory-workbook` and
+`inventory` read local files only. `members` needs Cube credentials, which load
+only through the pytest secrets fixture: use the `cube-match` skill's runner
+(same file, same run command), registering `cube_match` before `cube_builder`,
+since `cube_builder` reaches Cube through cube-match's client:
+
+```python
+import importlib.util
+import sys
+
+SCRIPTS = "<worktree>/scripts"
+
+
+def _load(name):
+    spec = importlib.util.spec_from_file_location(
+        name, f"{SCRIPTS}/{name}/__init__.py", submodule_search_locations=[f"{SCRIPTS}/{name}"]
+    )
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[name] = module
+    spec.loader.exec_module(module)
+
+
+def test_cube_builder(monkeypatch):
+    monkeypatch.setenv("CUBE_REST_URL", "<Cube Cloud REST base ending /cubejs-api/v1>")
+    monkeypatch.setenv("CUBE_MATCH_EMAIL", "<a viewer with network-wide access>")
+    _load("cube_match")
+    _load("cube_builder")
+    from cube_builder import cli
+
+    assert cli.main(["members", "--out", "<absolute path>/members.json"]) == 0
+```
+
+Give `--out` an absolute path: the runner passes it as is, with no shell to
+expand `~`. The build check uses cube-match's own commands (`setup`, `check`)
+through cube-match's runner. Keep the builder's working files in
+`~/.cache/cube-builder/<slug>/`, never in git; the member list is not per
+dashboard, so it sits one level up, in `~/.cache/cube-builder/members.json`.
 
 ## Who owns what
 
 - `cube-builder` (this skill) owns kickoff through plan approval, each PR's
-  build check before it merges, the same comparison against production after it
+  build check before it merges, the same check against production after it
   merges, _Sweep_ and _Close-out_.
-- `cube-validation` owns whole-sheet validation: explain, decide, the owner
-  review comment and the approval subtasks.
+- `cube-match` owns whole-dashboard validation: the dashboard file, `check`,
+  rules, owner questions and the result file.
 - The table under "2 checks: build check and validation" in
   `docs/guides/cube-dashboard-build.md` tells the 2 checks apart.
 
@@ -56,7 +88,7 @@ holds the package. Keep the builder's working files in
   - the **validate task** (`#NNNN | test(cube): validate …`), which depends on
     the build task and on each open owner approval subtask (line 2 starts with
     `Q`).
-  - the **fixes task** (the validation file's `tasks.dashboard_fix`).
+  - the **fixes task**, holding the dashboard fixes the validation finds.
   - rows Cube already has and deferred rows, directly under the dashboard's
     task.
 
@@ -113,7 +145,7 @@ Run when a build starts, before _Inventory_.
    issue (as Literacy's 2 waves closed into #6671) after the analyst approves. A
    work issue stays open until its PR merges. An older
    `…: owner review <YYYY-MM-DD>` issue with no recorded answers has its
-   questions asked again through `ask-owner`'s comment and approval subtasks.
+   questions asked again as cube-match owner questions (the `cube-match` skill).
    Open no new wave, work or owner review issues.
 3. Draft each missing issue with the title from the intro and show the drafts;
    open them after approval. Both bodies link the dashboard's Asana task, and
@@ -127,15 +159,18 @@ Run when a build starts, before _Inventory_.
 
 1. Read the dashboard's domain skill when one exists (DDI Suite: `ddi-stack`,
    which covers buckets and DDI tiers).
-2. `members` writes `~/.cache/cube-validation/members.json`: each member's name,
-   view, description, compiled SQL and fact.
-3. Download the workbook's XML through the runner, with the `download_twb`
-   snippet from the `cube-validation` runbook step 2 in place of its `cli.main`
-   call, and write it to `~/.cache/cube-validation/<slug>/<slug>.twb`. It
-   downloads without the extract, so no student data lands on disk.
-4. `inventory-workbook <twb> > ~/.cache/cube-validation/<slug>/review.json`
-   lists every field: caption, role (`measure`, `cut`, `filter`, `parameter`),
-   formula with code groups expanded, sheets, and `presentation`.
+2. `members --out <home>/.cache/cube-builder/members.json` (through the runner)
+   writes each member's name, cube, view, title, description, compiled SQL and
+   fact, and prints `same SQL: <a>, <b>` for measures that share SQL under 2
+   names.
+3. Download the workbook's XML through the runner
+   (`cube_match.cli.make_tableau().download("<workbook id>")`, as the
+   `cube-match` skill's setup does) and write it to
+   `~/.cache/cube-builder/<slug>/<slug>.twb`. It downloads without the extract,
+   so no student data lands on disk.
+4. `inventory-workbook <twb> > ~/.cache/cube-builder/<slug>/review.json` lists
+   every field: caption, role (`measure`, `cut`, `filter`, `parameter`), formula
+   with code groups expanded, sheets, and `presentation`.
 5. Dispatch one fresh reviewer subagent with the `.twb`, `review.json` and
    `members.json` paths only: never the gap catalog, the Asana task, or your own
    guesses, so it is not anchored on them. It reports fields the JSON misses or
@@ -161,7 +196,7 @@ Run when a build starts, before _Inventory_.
    `rg -l '<slug>' docs/superpowers/plans -g '2026-10-02-cube-gap-catalog-*.md'`
    (the glob skips the index file, which names every slug) (DDI Suite:
    `2026-10-02-cube-gap-catalog-assessments.md`, slug `ddi_suite`).
-8. `inventory <catalog file> <slug> --review review.json --asana asana.json`
+8. `inventory <catalog file> <slug> --review review.json --asana asana.json --members ~/.cache/cube-builder/members.json`
    prints a markdown table (field, kind, member, sources, disagreement), then
    JSON. The member column is today's Cube; a catalog status is only where the
    catalog stood. The analyst decides every row with a disagreement.
@@ -174,9 +209,10 @@ which need a decision, and goes in the build issue draft (_Plan_ step 3).
 1. List every sheet on the dashboard's published dashboards. Sheets of the
    workbook's unpublished dashboards get one line naming them, as out of scope.
 2. Write one row per sheet, grouped by dashboard:
-   `| Sheet | Measure needed | View | Validation file | State |`. View is each
-   Cube view the sheet reads; validation file follows the `cube-validation`
-   naming rule. State is one of:
+   `| Sheet | Measure needed | View | Entry | State |`. View is each Cube view
+   the sheet reads; Entry is the sheet's entry in the dashboard's cube-match
+   file (`src/cube/match/<dashboard>.yml`), or `skip: <reason>`. State is one
+   of:
    - `comparable now`: one view carries the sheet's measure, dims and
      restricting filters. It means the comparison can be written, not that it
      will match.
@@ -185,8 +221,9 @@ which need a decision, and goes in the build issue draft (_Plan_ step 3).
      Before _Plan_ lists the PRs, name the missing piece; the plan swaps in the
      row.
    - `needs a decision`: the question, for the analyst or domain owner.
-3. Every sheet on the map ends as a comparison or a `not_compared` entry in a
-   validation file; `validate` checks it.
+3. Every published sheet on the map ends as an entry or a skip in the
+   dashboard's cube-match file; cube-match's `check` blocks validated on a
+   published sheet the file does not list.
 4. _Close-out_ keeps the map current as PRs merge.
 
 ## No duplicates
@@ -219,7 +256,7 @@ _Build_ step 4.
 
    | Tier | What it needs                                           |
    | ---- | ------------------------------------------------------- |
-   | 1    | Nothing new: a comparison and its rebuild check         |
+   | 1    | Nothing new: a cube-match entry, `setup` and `check`    |
    | 2    | New Cube members over columns a mart already has        |
    | 3    | New columns on an existing fact or dimension, then 2    |
    | 4    | A new cube over an existing mart                        |
@@ -271,12 +308,13 @@ _Build_ step 4.
      who decides.
    - Title: the proposed answer, with no label. Description line 1: the reason;
      line 2: `Plan · <sheet> · #<build issue>`; line 3: the link to the build
-     issue. Line 2 starts with `Plan`, so `cube-validation` step 9 never reads
-     it.
+     issue. Line 2 starts with `Plan`, which tells it from a validation owner
+     question.
    - Its answer reaches the build issue's plan (an edit Claude drafts once
-     `approval_status` is `approved`; never read `completed`), not a validation
-     file. Give the description as plain `notes` (lines separated by newlines),
-     and refer to the subtask by its `permalink_url` as `get_task` returns it.
+     `approval_status` is `approved`; never read `completed`), not the
+     dashboard's cube-match file. Give the description as plain `notes` (lines
+     separated by newlines), and refer to the subtask by its `permalink_url` as
+     `get_task` returns it.
 6. Once _Sweep_ has put the build task under the dashboard's task, give the rows
    of each planned PR a home under the build task:
    - A row is moved, never copied: 1 field has 1 row. A row that already exists
@@ -301,12 +339,10 @@ no-issue form (`git worktree add -b <branch> <path> origin/main`): a branch
 linked to the build issue with `gh issue develop` closes it when the PR merges.
 Run _Sweep_ after each PR opens or merges.
 
-Comparisons, explanations and decisions go in the dashboard's validation file
-for the view the sheet reads (the sheet map's validation file column; naming in
-`cube-validation`), on the dashboard's own validation branch, never in a builder
-PR. Base that branch on the branch that carries the validator: `origin/main`
-once the validator has merged, else the validator's branch. The runner's `PKG`
-is the `scripts/cube_validation` of that branch's checkout.
+A piece's check is an entry in the dashboard's cube-match file
+(`src/cube/match/<dashboard>.yml`, the sheet map's Entry column), on the
+dashboard's own cube-match branch, never in a builder PR. The `cube-match` skill
+says how to write an entry and run its commands.
 
 | PR type | What it changes                           | Reviewer           |
 | ------- | ----------------------------------------- | ------------------ |
@@ -326,44 +362,34 @@ is the `scripts/cube_validation` of that branch's checkout.
    analyst asks for it.
    - Start the server with a throwaway `CUBEJS_API_SECRET=<local value>`.
    - In the runner, `monkeypatch.setenv` `CUBE_API_SECRET` to that same value
-     and `CUBE_REST_URL` to `http://localhost:4000/cubejs-api/v1`.
+     and pass `--cube-url http://localhost:4000/cubejs-api/v1`.
 3. While the column exists only in the dev build, redirect the copy's
-   `sql_table` to `zz_<user>_kipptaf_marts` (never the working tree) and pass
-   `--fact-dataset zz_<user>_kipptaf_marts` to `rebuild-sheet`, `compare`,
-   `sort` and `explain`: each reads that build's run, kept apart from
-   production's. Add `--keep-also-fact <table>` for each `also_facts` table the
-   dev build lacks.
-4. Before relying on the local Cube, copy
-   `~/.cache/cube-validation/members.json` aside, then run `members` against it:
-   the new members must be listed before any query bills. For a new measure, a
+   `sql_table` to `zz_<user>_kipptaf_marts` (never the working tree). Cube's SQL
+   then reads the dev build while the dashboard side reads production, in one
+   query.
+4. Before relying on the local Cube, run `members` against it to a separate file
+   (`--out <home>/.cache/cube-builder/members-local.json`): the new members must
+   be listed before any query bills. For a new measure, a
    `same SQL: <new>, <other>` line means it is `<other>` under another name:
-   confirm in `members.json`, drop the new one and reuse `<other>`. Keep the
-   local `members.json` through step 6, since `read-sheet` reads it; then
-   restore the copy, or rerun `members` against Cube Cloud, before any later
-   `inventory`.
-5. On the validation branch, add the comparison that checks the piece by the
-   `cube-validation` runbook steps 2 and 3. A new dimension is checked by
-   slicing an existing measure by it (the new dimension mapped under `dims`).
-   Give the comparison a `rows:` block whose grain leaves out the new dimension:
-   otherwise a differing cell can never be covered and stays open. Slicing an
-   existing measure brings back that measure's known causes; read them in the
-   view's validation file before calling a difference a bug in the new piece.
-6. Run the `cube-validation` runbook steps 4 and 5: `read-sheet`,
-   `rebuild-sheet`, then `compare --comparison <id>`.
+   drop the new one and reuse `<other>`. Keep the production `members.json` for
+   any later `inventory`.
+5. On the dashboard's cube-match branch, add or update the entry for the sheet
+   the piece serves (the `cube-match` skill's setup steps). A new dimension is
+   checked by slicing an existing measure by it. Then `setup --sheet <name>`:
+   the entry's SQL must reproduce Tableau's export before anything is compared.
+6. `check <dashboard file> --sheet <name> --target <branch> --cube-url http://localhost:4000/cubejs-api/v1`,
+   where the dashboard file is the one in the cube-match branch's worktree and
+   `--target` names the PR's branch (cube-match refuses a local Cube under
+   `production`). A difference that slicing an existing measure brings back may
+   be a known one: read the dashboard file's rules before calling it a bug in
+   the new piece.
 7. The PR description says what was checked, the moment, the branch, and the
-   `Cube:` and `Fact:` lines `compare` printed.
+   sheet's line from the report.
 8. After the PR merges and production has built it (the dbt production build, or
-   the Cube Cloud deploy), run the same comparison against production:
-   `validate <file> --comparison <id> --local-main` (the piece's comparison),
-   without `--fact-dataset`. `--comparison` is required: a mart is a dbt table
-   read as data, so its SQL change moves no fingerprint, and a plain `validate`
-   would call everything current and rewrite verdicts from the pre-merge run.
-   The run reads the production marts through `main`'s model; read the
-   `Cube Cloud` line at the end, which says whether Cube Cloud serves that
-   model, before writing the production result into the PR description. Commit
-   the updated `src/cube/validation/verdicts/<key>.json` on the dashboard's
-   validation branch and update the PR description. That run writes verdicts for
-   the piece's members right away; _Finish_ still validates whole sheets.
+   the Cube Cloud deploy), run `check <dashboard file> --sheet <name>` against
+   production Cube and update the PR description. A partial run never validates
+   and writes no result file: the Asana `validated` tag comes only from
+   cube-match's result file, written when _Finish_ runs a full `check`.
 
 ## Sweep
 
@@ -437,7 +463,7 @@ decision that moved a field to another PR. The check finds those before
 validation does.
 
 1. Run _Sweep_ step 1.
-2. List what the dashboard reads: each Cube view its validation files name (or
+2. List what the dashboard reads: each Cube view its cube-match file names (or
    the build issue's sheet map names), the cubes in each view's `join_path`s,
    the `kipptaf_marts` table each cube reads, and every dbt model up to 3 levels
    upstream of those marts (`depends_on` in
@@ -461,7 +487,7 @@ validation does.
    who); what is planned (a row in the build issue, who, and what blocks it);
    and what is needed with no PR or row. Then name the drift: the build issue's
    plan naming a merged or closed PR, missing a PR, or disagreeing with a
-   decision recorded since; a validation file that sits on an unmerged branch or
+   decision recorded since; a cube-match file that sits on an unmerged branch or
    under another name.
 
 Make the follow-ups after the analyst approves:
@@ -476,24 +502,22 @@ validation; take it to the analyst first.
 
 ## Close-out
 
-1. Run `members` through the runner against production Cube, never a local one:
-   it refreshes `~/.cache/cube-validation/members.json` from production
-   `/v1/meta`.
+1. Run cube-match's `members` (the `cube-match` skill's runner) against
+   production Cube: it writes the member list, with the Cube host it came from,
+   to the file `--out` names. Use cube-match's command here, not the builder's
+   `members`, whose file is for the inventory.
 2. Ask the analyst to preview
-   `uv run --with requests python scripts/asana_sync.py --only <dashboard gid> --members ~/.cache/cube-validation/members.json`,
+   `uv run --with requests python scripts/asana_sync.py --only <dashboard gid> --members <that file>`,
    show them its report, then run it again with `--apply`. It ticks a row done
    when every member its notes name is on a view in that list, and unticks a
    done row that is not. It stops on a `members.json` that `members` wrote
    against any other Cube, or before it recorded the host: rerun step 1. Never
    tick a row through the Asana MCP: the tick rule lives only in
-   `asana_sync.py`. After the validation's `sort`, or after its recorded
-   answers, run this step again once the validation work has merged to `main`:
-   the sync reads the committed verdicts from `origin/main` and tags each row
-   `validated` or removes the tag (`docs/guides/cube-validation.md`, section
-   "The steps", says how verdicts are written). A PR's verdicts come from
-   _Build_ step 8's production `validate` after it merges, never from the local
-   check before it. A shared row stays untagged while any of its dashboards'
-   comparisons on it fail (`want_validated` in `scripts/asana_sync.py`).
+   `asana_sync.py`. Run this step again once cube-match's result file has merged
+   to `main`: the sync reads `src/cube/match/results/*.json` from `origin/main`
+   and tags each row `validated` or removes the tag. A shared row stays untagged
+   while any of its dashboards' results is not validated (`want_validated` in
+   `scripts/asana_sync.py`).
 3. The dashboard is recreated when every Cube-bound row (every row neither
    deferred nor staying in Tableau) is ticked done and `validated`: report it
    then. Relay the report's "Not live yet under a PR task" section, each row
@@ -507,14 +531,13 @@ validation; take it to the analyst first.
 
 ## Finish
 
-1. Run _Midway check_. Then, once, after the last build PR merges, run every
-   sheet through the `cube-validation` runbook, `validate` included. There are
-   no waves: a sheet is validated after the last build that changes what it
-   reads, never before and again after. Each PR's own check (_Build_ steps 5
-   to 8) already ran when it merged. The owner answers with the
-   `cube-validation-answers` skill, and `cube-validation` step 9 records the
-   approved answers.
-2. The validate issue closes with the results PR (`Closes #<validate>`), per
-   `cube-validation` step 9. With the analyst's approval, record the validation
-   result on the dashboard's task in the Asana project "Data Marts + Semantic
-   Layer".
+1. Run _Midway check_. Then, once, after the last build PR merges, run a full
+   cube-match `check` on the dashboard (the `cube-match` skill). There are no
+   waves: a sheet is validated after the last build that changes what it reads,
+   never before and again after. Each PR's own check (_Build_ steps 5 to 8)
+   already ran when it merged. Owner questions go through cube-match's owner
+   questions (an `owner_question` rule and an Asana approval subtask).
+2. The validate issue closes with the PR that commits the dashboard file and its
+   result file (`Closes #<validate>`). With the analyst's approval, record the
+   validation result on the dashboard's task in the Asana project "Data Marts +
+   Semantic Layer".

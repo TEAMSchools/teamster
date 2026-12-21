@@ -79,8 +79,11 @@ the missing mart in the PR.
 
 A build model keeps a grain and assembles columns (joins, decodes, cleanup); its
 name has no suffix. A reshape model changes the grain; its name ends in
-`_pivot`, `_unpivot`, `_rollup`, `_scaffold`, or `_union`. A crosswalk is a
-build model whose entity is a mapping. Existing names stay.
+`_pivot`, `_unpivot`, `_rollup`, `_scaffold`, or `_union`. A model that makes
+more rows takes `_unpivot` when the new rows come from the source's columns, and
+`_scaffold` when they come from a cross join with another list (subjects,
+weeks). A crosswalk is a build model whose entity is a mapping. Existing names
+stay.
 
 - Why: the name tells a reader what happens to the grain before they open the
   file.
@@ -230,6 +233,30 @@ an extract holds, move that logic into the domain `int_` both read.
   reads that `int_`.
 - Enforced by: `dbt-layer-check`, with a baseline.
 
+#### A13. Single-source logic sits upstream of the domain `int_`
+
+Ask first whether a filter decides which real records a mart reports on (a grade
+band, a date cutoff). That filter is a business rule about the mart, not about 1
+source: it stays in the domain `int_`, listed for the domain owner to confirm,
+whatever columns it reads. Dropping rows that are not real records (soft
+deletes, a vendor's test records) is source cleanup, not that rule. Any other
+filter, decode, or reshape that reads 1 source system's columns only goes in
+that source's `stg_` or source `int_`; picking an export's own row type
+(i-Ready's `date_range = 'Weekly'`) is one. A domain `int_` joins sources,
+resolves identity, and conforms values to a shared set. Tell a decode from
+conforming by whose mapping it is. When the source's own codebook says what a
+code means (Focus `KG` is grade 0, a race code's federal category, a placement
+label's level), it is a decode and goes upstream. When KTAF chooses how sources
+line up (i-Ready's `Reading` to KTAF's discipline `ELA`), it is conforming and
+may stay in the domain `int_`.
+
+- Why: logic about 1 source belongs where every reader of that source gets it;
+  inside a domain `int_` it is hidden from the next model that reads the source.
+- Good: `stg_iready__diagnostic_results` decodes the placement label to
+  `overall_relative_placement_int`, and the domain `int_` reads the integer.
+- Bad: the domain `int_` decodes i-Ready's placement label with its own `case`.
+- Enforced by: review.
+
 <!-- --8<-- [end:architecture] -->
 
 ## Claude-only notes
@@ -241,8 +268,8 @@ an extract holds, move that logic into the domain `int_` both read.
   never adds one, so call any other A2 edge untracked.
 - A refactor that moves an existing domain `int_` read from one model to
   another, adding no new consumer of that data, is not a new A2 edge and needs
-  no mart-gap issue. A new A2 edge's issue is a deferral: ask the user before
-  filing it (root CLAUDE.md, _Pull requests and CI_).
+  no mart-gap issue. A new A2 edge's issue is part of the A2 fix: ask the user
+  before filing it (root CLAUDE.md, _Pull requests and CI_).
 - Key macros live in `src/dbt/kipptaf/macros/`; an entity with none yet uses
   `generate_surrogate_key`.
 - Mart column naming, strict-chain traversal, and PK/FK shapes:
@@ -262,17 +289,39 @@ Unless the user says they are the data model owner:
 - Keep building everything else. Move the owner-scoped part to a stacked PR, or
   to a follow-up issue when no code exists yet or the parent PR will stay open
   for days, so the rest merges without waiting on it. A stacked PR gets no
-  `claude-review` or dbt Cloud CI until it targets `main`.
+  `claude-review` or dbt Cloud CI until it targets `main`. A new mart, or a new
+  expectation grain (_Grain_ in `.claude/rules/dbt-marts.md`), is the exception:
+  write no code for it, stacked PR included, until the owner answers. A fact
+  that needs a new expectation grain waits with it, and so does a domain `int_`
+  only the waiting model needs. Post its grain, name, keys, and FK edges as a
+  comment on its issue (a new issue if none exists), tagging
+  `@TEAMSchools/data-model`. The PR then lists only what changed since that
+  answer.
 - List each choice under an "Owner decisions" heading in that PR's Reviewer
   Notes, as a proposal, and add the `needs-model-owner` label. The label is how
   the owner finds the PR: CODEOWNERS requests the owner's review only for
   `models/marts/`.
 - A choice the PR cannot work without (the grain of a new domain `int_` it
-  needs) stays in the PR. Follow the existing conventions and list it under
-  "Owner decisions" the same way.
+  needs) stays in the PR, except one only a waiting new mart or expectation
+  grain needs. Follow the existing conventions and list it under "Owner
+  decisions" the same way.
 - Before treating a choice as open, read the latest comments on its issue. A
   decision recorded there settles it, even while the issue stays open.
 
+In every session, owner or not: a filter that decides which rows a mart holds (a
+grade band, a date cutoff, dropping rows outside a calendar) is a business rule.
+List each one in the PR for the domain owner to confirm; a code comment (S20 in
+`.claude/rules/dbt-sql.md`) names it but does not approve it. A fixed year where
+a source's data starts or a system cutover happens is not one of these: its S20
+comment is enough. Any item listed for the domain owner to confirm (this filter,
+or a threshold the reviewer cannot classify as goal or decode) blocks the merge
+until the domain owner confirms it in the PR or its issue; the rest of the PR
+keeps building meanwhile. Quote an answer given on the issue in a PR comment,
+since the review bot reads only the PR.
+
 The label decides who approves a choice, not whether it is checked. Author and
 reviewer still test each owner-scoped choice against the A, S, and R rules and
-_Grain_ in `.claude/rules/dbt-marts.md`, and report a violation as a finding.
+_Grain_ in `.claude/rules/dbt-marts.md`, and report a violation as a finding. An
+owner decision cannot waive a rule. A choice that breaks one blocks the merge
+until the choice changes or a separate PR changes the rule. Its size (a handful
+of rows) and models that already break the same rule do not make it acceptable.

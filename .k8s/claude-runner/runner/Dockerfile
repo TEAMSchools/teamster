@@ -113,11 +113,13 @@ RUN git clone https://github.com/TEAMSchools/teamster.git /workspaces/teamster \
 
 COPY --chmod=0755 .k8s/claude-runner/runner/session-wrapper.sh /usr/local/bin/claude-session-wrapper
 
-# Stop hook that tells a session to commit and push after each turn: a released
-# session's workspace is deleted, and --push-outcome-on-release is off. The
-# runner seeds ~/.claude into every session (self-hosted configuration docs).
+# User settings, seeded into every session with ~/.claude (self-hosted
+# configuration docs): a Stop hook that tells the session to commit and push
+# after each turn (a released session's workspace is deleted, and
+# --push-outcome-on-release is off), and the repo's MCP servers turned off,
+# since the runner's egress reaches none of them.
 RUN install -d -o vscode -g vscode /home/vscode/.claude /home/vscode/.claude/hooks
-COPY --chown=vscode:vscode .k8s/claude-runner/runner/stop-hook.json /home/vscode/.claude/settings.json
+COPY --chown=vscode:vscode .k8s/claude-runner/runner/user-settings.json /home/vscode/.claude/settings.json
 COPY --chown=vscode:vscode --chmod=0755 .k8s/claude-runner/runner/stop-hook-nudge.sh /home/vscode/.claude/hooks/stop-hook-nudge.sh
 
 # trunk-ignore(hadolint/DL3066): the wrapper and Job template name the user

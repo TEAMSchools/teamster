@@ -8,7 +8,6 @@ models:
       numeric so sheet-driven conditions are uniformly metric, comparator,
       value.
     config:
-      materialized: table
       meta:
         standard_exempt:
           A5:

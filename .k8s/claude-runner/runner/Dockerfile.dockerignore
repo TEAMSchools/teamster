@@ -27,5 +27,5 @@ src/dbt/**/logs
 
 # wrapper and Stop hook
 !.k8s/claude-runner/runner/session-wrapper.sh
-!.k8s/claude-runner/runner/stop-hook.json
+!.k8s/claude-runner/runner/user-settings.json
 !.k8s/claude-runner/runner/stop-hook-nudge.sh
