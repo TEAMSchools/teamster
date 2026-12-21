@@ -882,6 +882,10 @@ student sits every expected measure. So "has a Composite" and "sat every
 expected measure" pick out the same students, and the count needs no list of
 expected measures. A full round with no Composite would read Round Incomplete.
 
+Today a count from the marts finds no Round Incomplete students: a sitting with
+no Composite has no date, and the scores fact drops it. See _A Benchmark sitting
+with no Composite has no date, so the marts drop it_ under _Known issues_.
+
 A student-scoped row has no score in any scores fact today; see _Sectionless
 DIBELS scores are in no scores fact_ under _Known issues_.
 
@@ -1254,6 +1258,39 @@ inner join
 
 That query returns 0 while the gap is open. The size of the gap comes from the
 intermediate, `int_assessments__benchmark_expected_tests`, joined to its scores.
+
+### A Benchmark sitting with no Composite has no date, so the marts drop it
+
+Amplify sends no date for a Benchmark sitting that has measure scores but no
+Composite: `client_date` and `sync_date` are both null. Every undated Benchmark
+row in `int_assessments__dibels_all_assessments` is a measure row; none is a
+Composite. `fct_assessment_scores_enrollment_scoped` keeps DIBELS rows only when
+`test_date is not null`, so it drops the whole sitting.
+
+The dashboard reads the scores without that filter. It shows these students'
+measure scores and counts them Round Incomplete. A count built on the marts (and
+Cube, which reads them) counts the same students Not Tested, and leaves their
+scores out of measure averages. Round Incomplete then reads 0 everywhere, which
+is the sign of this gap.
+
+The proposed fix dates these sittings by the window's last day, the way
+`int_assessments__score_anchors` anchors untested students. It changes a mart,
+so the data model owner signs off on how; the domain owner's approval and the
+change are tracked as item 6 on PR #6950.
+
+```sql
+select academic_year, `period`, count(distinct student_number) as n_students,
+from kipptaf_assessments.int_assessments__dibels_all_assessments
+where
+    assessment_type = 'Benchmark'
+    and client_date is null
+    and sync_date is null
+group by academic_year, `period`
+```
+
+The query counts every undated sitting, with or without a resolved section. Only
+those with a section would reach the enrollment-scoped fact once dated; the rest
+are also in _Sectionless DIBELS scores are in no scores fact_ above.
 
 ### The `%SC%` section exclusion over-matches on Miami's PowerSchool archive
 

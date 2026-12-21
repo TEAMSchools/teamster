@@ -10,6 +10,7 @@ anyone trusts it.
 - A whole region missing: read Amplify's file before tracing any join
 - Not Tested here, but Amplify shows a score: check the collision warn tests
 - Two Benchmark sittings in one window: the SIS-grade one wins
+- Round Incomplete reads 0 in the marts: the undated sittings were dropped
 - In the extract but not on the dashboard: three causes outside the SQL
 - The dashboard's BANs against the extract: a QA baseline
 - SY2026-2027 header rename: null ids are a column move, not missing data
@@ -101,6 +102,22 @@ matches does the later one win. This is academics' rule (approved under #6508,
 built in #6606), not a bug: do not switch `rn_sitting` back to "latest". The
 SIS-grade sitting can hold fewer scores than the other, such as Maze only. Then
 the student shows no composite for that window and gets no PM rows from it.
+
+## Round Incomplete reads 0 in the marts: the undated sittings were dropped
+
+A Benchmark sitting with measure scores but no Composite comes from Amplify with
+no `client_date` and no `sync_date`. The scores fact keeps DIBELS rows only with
+a `test_date`, so the marts and Cube count these students Not Tested, while the
+dashboard counts them Round Incomplete and averages their measure scores. If a
+mart or Cube count shows Round Incomplete at 0 and Not Tested above the
+dashboard, check for undated sittings before tracing a join. The query and the
+fix's status are under _A Benchmark sitting with no Composite has no date_ in
+the reference document's _Known issues_.
+
+Baseline, 2026-12-21, undated Benchmark sittings in
+`int_assessments__dibels_all_assessments` (any section): AY2025 BOY 161
+students, MOY 92, EOY 59; AY2026 BOY 90. 0 of those rows is a Composite. With a
+resolved section, AY2026 BOY: 43 students (cube-match diagnosis, 2026-12-18).
 
 ## A whole region missing: read Amplify's file before tracing any join
 
