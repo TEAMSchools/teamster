@@ -9,7 +9,7 @@ snapshots:
       schema: finalsite
       strategy: check
       unique_key:
-        - _dbt_source_relation
+        - _dbt_source_project
         - finalsite_enrollment_id
         - _dagster_partition_key
       # all is safe only while the staging table has no float and no load-time
@@ -33,11 +33,14 @@ snapshots:
             - finalsite
             - snapshot_finalsite__status_report
     data_tests:
-      # A second open version of a key makes the next MERGE fail.
+      # A second open version of a key makes the next MERGE on that key fail,
+      # and no row is saved until the extra version is removed by hand. The
+      # uniqueness test on stg_finalsite__status_report keeps a duplicate out;
+      # this one catches a snapshot run that skipped it.
       - dbt_utils.unique_combination_of_columns:
           arguments:
             combination_of_columns:
-              - _dbt_source_relation
+              - _dbt_source_project
               - finalsite_enrollment_id
               - _dagster_partition_key
           config:

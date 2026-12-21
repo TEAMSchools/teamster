@@ -1,21 +1,28 @@
-with
-    live as (
-        select {{ dbt_utils.star(from=ref("stg_finalsite__status_report")) }},
-        from {{ ref("stg_finalsite__status_report") }}
-    ),
+{% set live_columns = dbt_utils.star(from=ref("stg_finalsite__status_report")) %}
 
+with
     saved as (
-        select {{ dbt_utils.star(from=ref("stg_finalsite__status_report")) }},
+        select {{ live_columns }},
         from {{ ref("snapshot_finalsite__status_report") }}
         where dbt_valid_to = '9999-12-31'
     ),
 
-    live_not_saved as (select *, from live {{ dbt.except() }} select *, from saved),
+    live_not_saved as (
+        select {{ live_columns }},
+        from {{ ref("stg_finalsite__status_report") }} {{ dbt.except() }}
+        select {{ live_columns }},
+        from saved
+    ),
 
-    saved_not_live as (select *, from saved {{ dbt.except() }} select *, from live)
+    saved_not_live as (
+        select {{ live_columns }},
+        from saved {{ dbt.except() }}
+        select {{ live_columns }},
+        from {{ ref("stg_finalsite__status_report") }}
+    )
 
 select
-    _dbt_source_relation,
+    _dbt_source_project,
     finalsite_enrollment_id,
     _dagster_partition_key,
 
@@ -25,7 +32,7 @@ from live_not_saved
 union all
 
 select
-    _dbt_source_relation,
+    _dbt_source_project,
     finalsite_enrollment_id,
     _dagster_partition_key,
 

@@ -219,14 +219,15 @@ data_tests:
           ref:
             name: snapshot_finalsite__status_report
 
-  - name: snapshot_finalsite__status_report__every_region_has_open_versions
+  - name: snapshot_finalsite__status_report__every_file_has_open_versions
     description: >-
-      Each region with saved history still has at least one open version. A
-      region with none means the status report table read that region empty, or
-      built empty, and the snapshot closed every one of its rows. The saved
-      versions keep their values, but changes Finalsite makes while the table
-      stays empty are not saved. Fix the table, then rerun the snapshot. Returns
-      one row per region with no open version.
+      Each region's school-year file with saved history still has at least one
+      open version. A file with none means the status report table read that
+      file empty, or built empty, and the snapshot closed every one of its rows.
+      The saved versions keep their values, but changes Finalsite makes while
+      the file stays empty are not saved. Fix the table, then rerun the
+      snapshot. A file retired on purpose fails too, so exclude it here when
+      that happens. Returns one row per region and file with no open version.
     config:
       severity: error
 
