@@ -104,6 +104,7 @@ with
             test_type,
             administration_period,
             test_date,
+            assessment_date,
             _dbt_source_project,
             proficiency_level,
             score_source,
@@ -115,6 +116,8 @@ with
             response_type_description,
             proficiency_level_change_since_first_period,
             proficiency_level_change_since_second_period,
+            vendor_growth_rating_since_prior_period,
+            vendor_growth_rating_since_first_period,
 
             illuminate_subject_area as illuminate_subject,
         from {{ ref("int_assessments__benchmark_scores") }}
@@ -126,7 +129,7 @@ with
                 and test_date is not null
                 and scale_score is not null
             )
-            or (score_source = 'dibels' and test_date is not null)
+            or (score_source = 'dibels' and assessment_date is not null)
     ),
 
     -- Domain-level rows. module_code stays the subject so these rows hash to
@@ -141,6 +144,7 @@ with
             `subject` as raw_subject,
             test_round as administration_period,
             completion_date as test_date,
+            completion_date as assessment_date,
             _dbt_source_project,
 
             relative_placement as proficiency_level,
@@ -159,6 +163,8 @@ with
             cast(null as numeric) as national_percentile,
             cast(null as int64) as proficiency_level_change_since_first_period,
             cast(null as int64) as proficiency_level_change_since_second_period,
+            cast(null as string) as vendor_growth_rating_since_prior_period,
+            cast(null as string) as vendor_growth_rating_since_first_period,
 
             -- Matched on labels, not an ordinal, because no per-domain
             -- equivalent of overall_relative_placement_int exists upstream. The
@@ -184,6 +190,7 @@ with
             d.test_type,
             d.administration_period,
             d.test_date,
+            d.assessment_date,
             d._dbt_source_project,
             d.proficiency_level,
             d.score_source,
@@ -195,6 +202,8 @@ with
             d.response_type_description,
             d.proficiency_level_change_since_first_period,
             d.proficiency_level_change_since_second_period,
+            d.vendor_growth_rating_since_prior_period,
+            d.vendor_growth_rating_since_first_period,
 
             coalesce(x.illuminate_subject_area, d.raw_subject) as illuminate_subject,
         from iready_domain_scores_raw as d
@@ -214,6 +223,7 @@ with
             test_type,
             administration_period,
             test_date,
+            assessment_date,
             _dbt_source_project,
             proficiency_level,
             score_source,
@@ -226,6 +236,8 @@ with
             assessment_id,
             proficiency_level_change_since_first_period,
             proficiency_level_change_since_second_period,
+            vendor_growth_rating_since_prior_period,
+            vendor_growth_rating_since_first_period,
 
             illuminate_subject_area as illuminate_subject,
         from {{ ref("int_assessments__benchmark_scores") }}
@@ -277,6 +289,7 @@ with
             test_type,
             administration_period,
             test_date,
+            assessment_date,
             _dbt_source_project,
             proficiency_level,
             score_source,
@@ -288,6 +301,8 @@ with
             response_type_description,
             proficiency_level_change_since_first_period,
             proficiency_level_change_since_second_period,
+            vendor_growth_rating_since_prior_period,
+            vendor_growth_rating_since_first_period,
             illuminate_subject,
         from benchmark_scores
 
@@ -302,6 +317,7 @@ with
             test_type,
             administration_period,
             test_date,
+            assessment_date,
             _dbt_source_project,
             proficiency_level,
             score_source,
@@ -313,6 +329,8 @@ with
             response_type_description,
             proficiency_level_change_since_first_period,
             proficiency_level_change_since_second_period,
+            vendor_growth_rating_since_prior_period,
+            vendor_growth_rating_since_first_period,
             illuminate_subject,
         from star_scores
 
@@ -327,6 +345,7 @@ with
             test_type,
             administration_period,
             test_date,
+            assessment_date,
             _dbt_source_project,
             proficiency_level,
             score_source,
@@ -338,6 +357,8 @@ with
             response_type_description,
             proficiency_level_change_since_first_period,
             proficiency_level_change_since_second_period,
+            vendor_growth_rating_since_prior_period,
+            vendor_growth_rating_since_first_period,
             illuminate_subject,
         from iready_domain_scores
     ),
@@ -451,6 +472,8 @@ select
 
     cast(null as int64) as proficiency_level_change_since_first_period,
     cast(null as int64) as proficiency_level_change_since_second_period,
+    cast(null as string) as vendor_growth_rating_since_prior_period,
+    cast(null as string) as vendor_growth_rating_since_first_period,
 
     cast(null as bool) as is_progress_goal_met,
     cast(null as numeric) as progress_goal_score,
@@ -552,6 +575,8 @@ select
     cast(null as bool) as is_far_below,
     cast(null as int64) as proficiency_level_change_since_first_period,
     cast(null as int64) as proficiency_level_change_since_second_period,
+    cast(null as string) as vendor_growth_rating_since_prior_period,
+    cast(null as string) as vendor_growth_rating_since_first_period,
 
     cast(null as bool) as is_progress_goal_met,
     cast(null as numeric) as progress_goal_score,
@@ -636,7 +661,7 @@ select
     sr.student_section_enrollment_key,
 
     va.test_date as test_date_key,
-    va.test_date as assessment_date_key,
+    va.assessment_date as assessment_date_key,
 
     va.scale_score,
 
@@ -657,6 +682,8 @@ select
 
     va.proficiency_level_change_since_first_period,
     va.proficiency_level_change_since_second_period,
+    va.vendor_growth_rating_since_prior_period,
+    va.vendor_growth_rating_since_first_period,
 
     cast(null as bool) as is_progress_goal_met,
     cast(null as numeric) as progress_goal_score,
@@ -685,7 +712,7 @@ left join
     reporting_terms as rt
     on sr.powerschool_school_id = rt.school_id
     and sr.region = rt.region
-    and va.test_date between rt.`start_date` and rt.end_date
+    and va.assessment_date between rt.`start_date` and rt.end_date
 
 union all
 
@@ -755,6 +782,8 @@ select
     cast(null as bool) as is_far_below,
     cast(null as int64) as proficiency_level_change_since_first_period,
     cast(null as int64) as proficiency_level_change_since_second_period,
+    cast(null as string) as vendor_growth_rating_since_prior_period,
+    cast(null as string) as vendor_growth_rating_since_first_period,
 
     pm.is_aimline_met as is_progress_goal_met,
     pm.aimline_score_goal as progress_goal_score,

@@ -79,6 +79,17 @@ models:
         description: >-
           Date the assessment was completed. The iReady completion date, the
           STAR completed date, or the DIBELS client date.
+      - name: assessment_date
+        data_type: date
+        description: >-
+          Date the score anchors to in time. The test date, except on a DIBELS
+          Benchmark row Amplify sent with no date (a sitting with measure scores
+          but no Composite), which takes the last day of its window, as an
+          untested student's expected window does. Null only where test_date is
+          null on iReady, STAR and progress monitoring rows.
+        config:
+          meta:
+            contains_pii: true
       - name: raw_subject
         data_type: string
         description: >-
@@ -183,6 +194,26 @@ models:
         config:
           meta:
             contains_pii: true
+      - name: vendor_growth_rating_since_prior_period
+        data_type: string
+        description: >-
+          DIBELS Benchmark only. Amplify's growth rating for the measure since
+          the student's previous Benchmark window, Well Below Average through
+          Well Above Average, or Tested Out or Discontinued. Null on BOY rows,
+          which have no prior window, and on every other family.
+        config:
+          meta:
+            contains_pii: true
+      - name: vendor_growth_rating_since_first_period
+        data_type: string
+        description: >-
+          DIBELS Benchmark only. Amplify's growth rating for the measure since
+          the student's BOY window, on the same scale as
+          vendor_growth_rating_since_prior_period. Set on EOY rows only; null on
+          every other family.
+        config:
+          meta:
+            contains_pii: true
       - name: is_aimline_met
         data_type: boolean
         description: >-
@@ -280,7 +311,10 @@ unit_tests:
               cast(null as string) as overall_aimline_composite_level,
               true as is_latest_in_year,
               cast(null as int64) as measure_standard_level_change_since_boy,
-              cast(null as int64) as measure_standard_level_change_since_moy
+              cast(null as int64) as measure_standard_level_change_since_moy,
+              cast(null as date) as end_date,
+              cast(null as string) as measure_semester_growth,
+              cast(null as string) as measure_year_growth
           union all
           select
               'kippnewark' as _dbt_source_project,
@@ -302,7 +336,10 @@ unit_tests:
               cast(null as string) as overall_aimline_composite_level,
               true as is_latest_in_year,
               cast(null as int64) as measure_standard_level_change_since_boy,
-              cast(null as int64) as measure_standard_level_change_since_moy
+              cast(null as int64) as measure_standard_level_change_since_moy,
+              cast(null as date) as end_date,
+              cast(null as string) as measure_semester_growth,
+              cast(null as string) as measure_year_growth
       - input: ref('int_assessments__dibels_pm_expected')
         format: sql
         rows: |
@@ -383,7 +420,10 @@ unit_tests:
               cast(null as string) as overall_aimline_composite_level,
               true as is_latest_in_year,
               cast(null as int64) as measure_standard_level_change_since_boy,
-              cast(null as int64) as measure_standard_level_change_since_moy
+              cast(null as int64) as measure_standard_level_change_since_moy,
+              cast(null as date) as end_date,
+              cast(null as string) as measure_semester_growth,
+              cast(null as string) as measure_year_growth
           union all
           select
               'kippnewark' as _dbt_source_project,
@@ -405,7 +445,10 @@ unit_tests:
               cast(null as string) as overall_aimline_composite_level,
               true as is_latest_in_year,
               cast(null as int64) as measure_standard_level_change_since_boy,
-              cast(null as int64) as measure_standard_level_change_since_moy
+              cast(null as int64) as measure_standard_level_change_since_moy,
+              cast(null as date) as end_date,
+              cast(null as string) as measure_semester_growth,
+              cast(null as string) as measure_year_growth
           union all
           select
               'kippnewark' as _dbt_source_project,
@@ -427,7 +470,10 @@ unit_tests:
               cast(null as string) as overall_aimline_composite_level,
               cast(null as bool) as is_latest_in_year,
               cast(null as int64) as measure_standard_level_change_since_boy,
-              cast(null as int64) as measure_standard_level_change_since_moy
+              cast(null as int64) as measure_standard_level_change_since_moy,
+              cast(null as date) as end_date,
+              cast(null as string) as measure_semester_growth,
+              cast(null as string) as measure_year_growth
       - input: ref('int_assessments__dibels_pm_expected')
         format: sql
         rows: |
@@ -523,6 +569,9 @@ unit_tests:
               cast(null as bool) as is_latest_in_year,
               cast(null as int64) as measure_standard_level_change_since_boy,
               cast(null as int64) as measure_standard_level_change_since_moy,
+              cast(null as date) as end_date,
+              cast(null as string) as measure_semester_growth,
+              cast(null as string) as measure_year_growth,
               'Below Benchmark' as overall_aimline_composite_level,
               2 as round_number,
               1 as rn_highest,
@@ -545,6 +594,9 @@ unit_tests:
               cast(null as bool) as is_latest_in_year,
               cast(null as int64) as measure_standard_level_change_since_boy,
               cast(null as int64) as measure_standard_level_change_since_moy,
+              cast(null as date) as end_date,
+              cast(null as string) as measure_semester_growth,
+              cast(null as string) as measure_year_growth,
               cast(null as string) as overall_aimline_composite_level,
               2 as round_number,
               1 as rn_highest,
@@ -684,6 +736,9 @@ unit_tests:
               cast(null as bool) as is_latest_in_year,
               cast(null as int64) as measure_standard_level_change_since_boy,
               cast(null as int64) as measure_standard_level_change_since_moy,
+              cast(null as date) as end_date,
+              cast(null as string) as measure_semester_growth,
+              cast(null as string) as measure_year_growth,
               'Below Benchmark' as overall_aimline_composite_level,
               2 as round_number,
               1 as rn_highest,
@@ -796,6 +851,9 @@ unit_tests:
               cast(null as bool) as is_latest_in_year,
               cast(null as int64) as measure_standard_level_change_since_boy,
               cast(null as int64) as measure_standard_level_change_since_moy,
+              cast(null as date) as end_date,
+              cast(null as string) as measure_semester_growth,
+              cast(null as string) as measure_year_growth,
               'Below Benchmark' as overall_aimline_composite_level,
               2 as round_number,
               1 as rn_highest,
@@ -904,3 +962,97 @@ unit_tests:
           is_two_rounds_below_aimline: null
           aimline_category: null
           is_round_complete: false
+
+  - name: int_assessments__benchmark_scores__dibels_undated_sitting_and_growth
+    description: >-
+      A DIBELS Benchmark measure row Amplify sent with no date keeps a null test
+      date and anchors on its window's last day. A dated row anchors on its own
+      date. Amplify's semester and year growth ratings pass through as the two
+      vendor growth ratings.
+    model: int_assessments__benchmark_scores
+    given:
+      - input: ref('int_assessments__iready_diagnostic_results')
+        rows: []
+      - input: ref('stg_renlearn__star')
+        rows: []
+      - input: ref('int_assessments__dibels_all_assessments')
+        format: sql
+        rows: |
+          select
+              'kippnewark' as _dbt_source_project,
+              7 as student_number,
+              2025 as academic_year,
+              'EOY' as period,
+              date('2026-05-20') as client_date,
+              40 as measure_standard_score,
+              20 as measure_percentile,
+              'Below Benchmark' as measure_standard_level,
+              2 as measure_standard_level_int,
+              'Below/Well Below' as aggregated_measure_standard_level,
+              'Reading Fluency (ORF)' as measure_standard,
+              'Oral Reading Fluency' as measure_name,
+              'Benchmark' as assessment_type,
+              cast(null as int64) as round_number,
+              cast(null as int64) as rn_highest,
+              cast(null as string) as measure_name_code,
+              cast(null as string) as overall_aimline_composite_level,
+              true as is_latest_in_year,
+              cast(null as int64) as measure_standard_level_change_since_boy,
+              cast(null as int64) as measure_standard_level_change_since_moy,
+              date('2026-06-05') as end_date,
+              'Average' as measure_semester_growth,
+              'Well Above Average' as measure_year_growth
+          union all
+          select
+              'kippnewark', 8, 2025, 'EOY', cast(null as date), 30, 10,
+              'Well Below Benchmark', 1, 'Below/Well Below',
+              'Reading Fluency (ORF)', 'Oral Reading Fluency', 'Benchmark',
+              null, null, null, null, true, null, null, date('2026-06-05'),
+              'Tested Out', 'Tested Out'
+      - input: ref('int_assessments__dibels_pm_expected')
+        format: sql
+        rows: |
+          select
+              cast(null as int64) as academic_year,
+              cast(null as int64) as student_number,
+              cast(null as string) as _dbt_source_project,
+              cast(null as string) as model_type,
+              cast(null as string) as expected_round_label,
+              cast(null as string) as expected_measure_standard,
+              cast(null as string) as expected_measure_name_code,
+              cast(null as date) as client_date,
+              cast(null as int64) as met_measure_standard_goal,
+              cast(null as int64) as met_measure_name_code_goal,
+              cast(null as int64) as met_pm_round_overall_criteria,
+              cast(null as int64) as met_admin_benchmark_goal,
+              cast(null as int64) as missed_aimline_consecutive,
+              cast(null as float64) as goal,
+              cast(null as string) as aimline_round_category,
+              cast(null as float64) as aimline_season_student_goal,
+              cast(null as string) as aimline_category,
+              cast(null as string) as measure_name_code_benchmark_status,
+              cast(null as string) as measure_name_code_aimline_benchmark_status,
+              cast(null as string) as round_benchmark_status,
+              cast(null as bool) as completed_test_round,
+              cast(null as int64) as rn_measure_name_code,
+              cast(null as int64) as rn_round,
+          from unnest([1])
+          where false
+      - input: ref('stg_google_sheets__assessments__vendor_subject_crosswalk')
+        rows: []
+    expect:
+      rows:
+        - {
+            student_number: 7,
+            test_date: 2026-05-20,
+            assessment_date: 2026-05-20,
+            vendor_growth_rating_since_prior_period: Average,
+            vendor_growth_rating_since_first_period: Well Above Average,
+          }
+        - {
+            student_number: 8,
+            test_date: null,
+            assessment_date: 2026-06-05,
+            vendor_growth_rating_since_prior_period: Tested Out,
+            vendor_growth_rating_since_first_period: Tested Out,
+          }

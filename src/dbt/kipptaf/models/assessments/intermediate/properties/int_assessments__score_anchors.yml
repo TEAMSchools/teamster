@@ -261,8 +261,24 @@ unit_tests:
             }
       - input: ref('int_assessments__state_scores')
         rows: []
+      # sql format: assessment_date is new on this model
       - input: ref('int_assessments__benchmark_scores')
-        rows: []
+        format: sql
+        rows: |
+          select
+              cast(null as string) as score_source,
+              cast(null as int64) as student_number,
+              cast(null as int64) as academic_year,
+              cast(null as string) as administration_period,
+              cast(null as string) as raw_subject,
+              cast(null as string) as illuminate_subject_area,
+              cast(null as string) as _dbt_source_project,
+              cast(null as date) as test_date,
+              cast(null as date) as assessment_date,
+              cast(null as numeric) as scale_score,
+              cast(null as string) as response_type
+          from unnest([1])
+          where false
       - input: ref('int_assessments__benchmark_expected_tests')
         rows: []
       - input: ref('int_assessments__dibels_pm_expected')
@@ -338,6 +354,7 @@ unit_tests:
               'Text Study' as illuminate_subject_area,
               'kippnewark' as _dbt_source_project,
               date('2024-09-15') as test_date,
+              date('2024-09-15') as assessment_date,
               cast(650 as numeric) as scale_score,
               'overall' as response_type
           union all
@@ -350,6 +367,7 @@ unit_tests:
               'Text Study' as illuminate_subject_area,
               'kippnewark' as _dbt_source_project,
               date('2024-09-15') as test_date,
+              date('2024-09-15') as assessment_date,
               cast(650 as numeric) as scale_score,
               'overall' as response_type
           union all
@@ -362,6 +380,7 @@ unit_tests:
               'Text Study' as illuminate_subject_area,
               'kippnewark' as _dbt_source_project,
               date('2024-09-22') as test_date,
+              date('2024-09-22') as assessment_date,
               cast(655 as numeric) as scale_score,
               'overall' as response_type
       - input: ref('int_assessments__benchmark_expected_tests')
@@ -418,10 +437,11 @@ unit_tests:
       anchors on that test date. Student 11 was expected but not tested and
       anchors on the window's last day. Student 10's own score row is in scope
       and adds no second anchor. Student 12 is outside the scaffold and anchors
-      on the date of a non-Composite measure. In PM round BOY->MOY R3, student
-      10's 2 method rows give one anchor on the later probe date, and student
-      11, untested, anchors on the round's last day. Every row takes the
-      crosswalk's subject.
+      on the date of a non-Composite measure. Student 13 is outside the scaffold
+      with an undated sitting and anchors on its window's last day, the score's
+      assessment date. In PM round BOY->MOY R3, student 10's 2 method rows give
+      one anchor on the later probe date, and student 11, untested, anchors on
+      the round's last day. Every row takes the crosswalk's subject.
     model: int_assessments__score_anchors
     given:
       - input: ref('int_assessments__scaffold')
@@ -494,6 +514,7 @@ unit_tests:
               'Text Study' as illuminate_subject_area,
               'kippnewark' as _dbt_source_project,
               date('2025-09-05') as test_date,
+              date('2025-09-05') as assessment_date,
               cast(400 as numeric) as scale_score,
               'group' as response_type
           union all
@@ -506,8 +527,22 @@ unit_tests:
               'Text Study' as illuminate_subject_area,
               'kippnewark' as _dbt_source_project,
               date('2025-09-10') as test_date,
+              date('2025-09-10') as assessment_date,
               cast(40 as numeric) as scale_score,
               'group' as response_type
+          union all
+          select
+              'dibels' as score_source,
+              13 as student_number,
+              2025 as academic_year,
+              'BOY' as administration_period,
+              'DIBELS' as raw_subject,
+              'Text Study' as illuminate_subject_area,
+              'kippnewark' as _dbt_source_project,
+              cast(null as date) as test_date,
+              date('2025-09-12') as assessment_date,
+              cast(30 as numeric) as scale_score,
+              'standard' as response_type
       - input: ref('int_assessments__state_expected_tests')
         format: sql
         rows: |
@@ -552,6 +587,14 @@ unit_tests:
             administration_period: BOY,
             subject_area: Text Study,
             anchor_date: 2025-09-10,
+            source_type: dibels,
+          }
+        - {
+            student_number: 13,
+            academic_year: 2025,
+            administration_period: BOY,
+            subject_area: Text Study,
+            anchor_date: 2025-09-12,
             source_type: dibels,
           }
         - {
@@ -605,8 +648,24 @@ unit_tests:
               'Mathematics' as illuminate_subject_area,
               'kippnewark' as _dbt_source_project,
               cast(null as date) as test_date
+      # sql format: assessment_date is new on this model
       - input: ref('int_assessments__benchmark_scores')
-        rows: []
+        format: sql
+        rows: |
+          select
+              cast(null as string) as score_source,
+              cast(null as int64) as student_number,
+              cast(null as int64) as academic_year,
+              cast(null as string) as administration_period,
+              cast(null as string) as raw_subject,
+              cast(null as string) as illuminate_subject_area,
+              cast(null as string) as _dbt_source_project,
+              cast(null as date) as test_date,
+              cast(null as date) as assessment_date,
+              cast(null as numeric) as scale_score,
+              cast(null as string) as response_type
+          from unnest([1])
+          where false
       - input: ref('int_assessments__benchmark_expected_tests')
         rows: []
       - input: ref('int_assessments__dibels_pm_expected')

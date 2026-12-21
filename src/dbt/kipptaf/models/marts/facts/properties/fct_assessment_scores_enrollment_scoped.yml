@@ -82,9 +82,11 @@ models:
           administration date where the administration records one (internal
           Illuminate and Focus Assessments, and college), otherwise the
           student's test date (state and vendor administrations span a window
-          and carry no single date). Populated for every row, so academic year
-          resolves for all sources — unlike the administration date alone, which
-          is null for state and vendor rows.
+          and carry no single date). A DIBELS Benchmark sitting Amplify sent
+          with no date (measure scores but no Composite) takes the last day of
+          its window. Populated for every row, so academic year resolves for all
+          sources — unlike the administration date alone, which is null for
+          state and vendor rows.
         config:
           meta:
             contains_pii: true
@@ -150,8 +152,8 @@ models:
       - name: term_key
         data_type: string
         description: >-
-          FK to dim_terms. The reporting quarter containing the date this score
-          was administered or taken, at the school of the section enrollment
+          FK to dim_terms. The reporting quarter containing the score's
+          assessment_date_key, at the school of the section enrollment
           int_assessments__resolved_section_enrollments resolved. Matched by
           date rather than through the section enrollment itself, whose term id
           is not quarter-specific. Null when no reporting quarter is defined for
@@ -166,12 +168,13 @@ models:
       - name: test_date_key
         data_type: date
         description: >-
-          FK to dim_dates. The date the assessment was taken. Populated for
-          state and vendor assessments (threaded from source); nullable for
-          internal rows that lack a recorded sitting date upstream. Equal to
-          assessment_date_key for every state and vendor row (those have no
-          administration date); the two differ only for internal and college
-          rows, where assessment_date_key uses the administration date.
+          FK to dim_dates. The date the assessment was taken, as the source
+          records it. Null for internal rows that lack a recorded sitting date
+          upstream, and for a DIBELS Benchmark sitting Amplify sent with no
+          date. Equal to assessment_date_key on every other state and vendor row
+          (those have no administration date); the two differ for internal and
+          college rows, where assessment_date_key uses the administration date,
+          and for undated DIBELS sittings, where it uses the window's last day.
         config:
           meta:
             contains_pii: true
@@ -396,6 +399,32 @@ models:
           meta:
             contains_pii: true
 
+      - name: vendor_growth_rating_since_prior_period
+        data_type: string
+        description: >-
+          The vendor's own growth rating for this measure since the student's
+          previous administration period, as the vendor labels it. DIBELS
+          Benchmark rows only, with Amplify's labels Well Below Average, Below
+          Average, Average, Above Average, Well Above Average, Tested Out and
+          Discontinued. Null on BOY rows, which have no prior period, and for
+          every other source.
+        config:
+          meta:
+            contains_pii: true
+            source_column: measure_semester_growth
+
+      - name: vendor_growth_rating_since_first_period
+        data_type: string
+        description: >-
+          The vendor's own growth rating for this measure since the student's
+          first administration period of the year, on the same labels as
+          vendor_growth_rating_since_prior_period. DIBELS Benchmark EOY rows
+          only; null on every other row and source.
+        config:
+          meta:
+            contains_pii: true
+            source_column: measure_year_growth
+
       - name: is_progress_goal_met
         data_type: boolean
         description: >-
@@ -525,6 +554,7 @@ unit_tests:
               2026 as academic_year,
               'BOY->MOY: R2' as administration_period,
               date('2026-10-20') as test_date,
+              date('2026-10-20') as assessment_date,
               'DIBELS' as raw_subject,
               'Composite' as module_code,
               cast(null as string) as discipline,
@@ -543,6 +573,8 @@ unit_tests:
               cast(null as string) as assessment_id,
               cast(null as int64) as proficiency_level_change_since_first_period,
               cast(null as int64) as proficiency_level_change_since_second_period,
+              cast(null as string) as vendor_growth_rating_since_prior_period,
+              cast(null as string) as vendor_growth_rating_since_first_period,
               false as is_aimline_met,
               cast(50 as numeric) as aimline_score_goal,
               true as is_padded_benchmark_met,
@@ -576,3 +608,103 @@ unit_tests:
           is_round_complete: false
           season_progress_goal_score: 70
           progress_goal_category: Below Aimline
+
+  - name: fct_assessment_scores_enrollment_scoped__dibels_undated_sitting
+    description: >-
+      A DIBELS Benchmark measure score from a sitting Amplify sent with no date
+      reaches the fact on its window's last day, with no test date, and carries
+      Amplify's growth ratings. A row with no date and no window end stays out.
+    model: fct_assessment_scores_enrollment_scoped
+    given:
+      - input: ref("int_assessments__response_rollup")
+        rows: []
+      - input: ref("int_assessments__assessments_members")
+        rows: []
+      - input: ref("int_assessments__assessments_canonical")
+        rows: []
+      - input: ref("int_assessments__performance_band_union")
+        rows: []
+      - input: ref("int_assessments__state_scores")
+        rows: []
+      - input: ref("int_assessments__iready_domain_unpivot")
+        rows: []
+      - input: ref("stg_google_sheets__assessments__vendor_subject_crosswalk")
+        rows: []
+      - input: ref("stg_google_sheets__reporting__terms")
+        rows: []
+      # sql format: assessment_date and the growth ratings are new upstream
+      - input: ref("int_assessments__benchmark_scores")
+        format: sql
+        rows: |
+          select
+              'dibels' as score_source,
+              'amplify' as source_system,
+              'Benchmark' as test_type,
+              'kippnewark' as _dbt_source_project,
+              1001 as student_number,
+              2025 as academic_year,
+              'EOY' as administration_period,
+              cast(null as date) as test_date,
+              date('2026-06-05') as assessment_date,
+              'DIBELS' as raw_subject,
+              'Composite' as module_code,
+              cast(null as string) as discipline,
+              cast(40 as numeric) as scale_score,
+              cast(20 as numeric) as national_percentile,
+              'Below Benchmark' as proficiency_level,
+              2 as proficiency_level_int,
+              false as is_mastery,
+              false as is_proficient,
+              'standard' as response_type,
+              'Reading Fluency (ORF)' as response_type_code,
+              'Oral Reading Fluency' as response_type_description,
+              cast(null as int64) as rn_subj_day,
+              cast(null as int64) as rn_subj_round,
+              true as is_latest_in_year,
+              cast(null as string) as assessment_id,
+              1 as proficiency_level_change_since_first_period,
+              0 as proficiency_level_change_since_second_period,
+              'Average' as vendor_growth_rating_since_prior_period,
+              'Above Average' as vendor_growth_rating_since_first_period,
+              cast(null as bool) as is_aimline_met,
+              cast(null as numeric) as aimline_score_goal,
+              cast(null as bool) as is_padded_benchmark_met,
+              cast(null as bool) as is_next_benchmark_met,
+              cast(null as bool) as is_two_rounds_below_aimline,
+              cast(null as bool) as is_round_complete,
+              cast(null as numeric) as aimline_season_score_goal,
+              cast(null as string) as aimline_category,
+              'DIBELS' as illuminate_subject_area,
+          union all
+          select
+              'dibels', 'amplify', 'Benchmark', 'kippnewark', 1002, 2025, 'EOY',
+              null, null, 'DIBELS', 'Composite', null, 30, 10,
+              'Well Below Benchmark', 1, false, false, 'standard',
+              'Reading Fluency (ORF)', 'Oral Reading Fluency', null, null, true,
+              null, null, null, null, null, null, null, null, null, null, null,
+              null, null, 'DIBELS'
+      - input: ref("int_assessments__resolved_section_enrollments")
+        rows:
+          - student_number: 1001
+            academic_year: 2025
+            administration_period: EOY
+            subject_area: DIBELS
+            _dbt_source_project: kippnewark
+            source_type: dibels
+            student_section_enrollment_key: section-a
+            resolution_type: subject_section
+          - student_number: 1002
+            academic_year: 2025
+            administration_period: EOY
+            subject_area: DIBELS
+            _dbt_source_project: kippnewark
+            source_type: dibels
+            student_section_enrollment_key: section-b
+            resolution_type: subject_section
+    expect:
+      rows:
+        - student_section_enrollment_key: section-a
+          test_date_key: null
+          assessment_date_key: 2026-06-05
+          vendor_growth_rating_since_prior_period: Average
+          vendor_growth_rating_since_first_period: Above Average
