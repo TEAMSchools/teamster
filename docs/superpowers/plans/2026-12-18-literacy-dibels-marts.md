@@ -71,3 +71,10 @@ rows only where `test_date is not null`, so it drops them (43 students for
 AY2026 BOY, each with a resolved section). Proposed: date them by the window's
 last day, as `int_assessments__score_anchors` anchors untested students. Changes
 a mart, so it stays in this PR.
+
+## Revision 2026-12-21: owner approval and scope
+
+The DIBELS owner approved every item on 2026-12-21. Items 1, 2 and 4 ship
+Cube-only in a separate Cube PR. This PR keeps the 3 mart items: 3 (growth
+rating), 5 (Mobility counts from the BM Goals sheet, as columns on
+`dim_assessment_goals`) and 6 (undated sittings on the window's last day).

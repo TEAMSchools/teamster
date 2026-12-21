@@ -831,12 +831,12 @@ goals for Cube. They read the same intermediates as the dashboard, so a student
 expected on the dashboard is expected in the marts. PM rows are described under
 _PM rounds in the marts_ below.
 
-| Mart                                               | One row per                                                                     | What it gives                                                                           |
-| -------------------------------------------------- | ------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
-| `bridge_assessment_expectations_enrollment_scoped` | Student, Benchmark window and test level, for a student with a resolved section | The section enrollment the window is reported under                                     |
-| `bridge_assessment_expectations_student_scoped`    | Student and Benchmark window, for a student with no resolved section            | The student                                                                             |
-| `dim_assessment_goals`                             | Benchmark window, school and grade (DIBELS rows)                                | Students needed At or Above Benchmark, school and region, for All Students, IEP and MLL |
-| `dim_assessment_goals`                             | PM round, measure, school and grade (DIBELS PM rows)                            | The internal method's word goals for the round                                          |
+| Mart                                               | One row per                                                                     | What it gives                                                                                                                 |
+| -------------------------------------------------- | ------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `bridge_assessment_expectations_enrollment_scoped` | Student, Benchmark window and test level, for a student with a resolved section | The section enrollment the window is reported under                                                                           |
+| `bridge_assessment_expectations_student_scoped`    | Student and Benchmark window, for a student with no resolved section            | The student                                                                                                                   |
+| `dim_assessment_goals`                             | Benchmark window, school and grade (DIBELS rows)                                | Students needed At or Above Benchmark, school and region, for All Students, IEP and MLL, and the counts the goal was set from |
+| `dim_assessment_goals`                             | PM round, measure, school and grade (DIBELS PM rows)                            | The internal method's word goals for the round                                                                                |
 
 DIBELS rows on the bridges are the ones whose administration's assessment has
 `type = 'dibels'` in `dim_assessments`. Benchmark rows are the DIBELS rows whose
@@ -864,6 +864,19 @@ leaves blank has no row; the sheet holds no IEP or MLL goals yet. A school the
 locations sheet does not list has no row, and its region count is left out of
 the region goal, until the goals sheet names the school by its abbreviation.
 
+A DIBELS Benchmark goal row sits on the window the goal is set at (the BM Goals
+sheet's `period`), and the goal is met at the next window (its
+`benchmark_goal_season`): set at BOY, met at MOY; set at MOY, met at EOY; never
+set at EOY. Beside the students needed, the row carries the counts the goal was
+set from, frozen when T&L set it, for the workbook's Mobility sheets:
+`school_students_count` and `region_students_count` (students in the grade),
+`school_students_at_above_count` and `region_students_at_above_count`, and the
+sheet's own gap, `school_students_at_above_gap` and
+`region_students_at_above_gap`. Below or Well Below is the students count less
+the At or Above count on every sheet row, so no column holds it. The gap is
+T&L's entry: it is 1.5 times the students needed less the At or Above count on
+most rows, but not all, so it is kept as entered.
+
 ### Counting Tested, Round Incomplete and Not Tested from the marts
 
 1. Take the DIBELS Benchmark rows of both bridges (administration `test_type`
@@ -881,6 +894,11 @@ Every Benchmark window expects a Composite, and mCLASS gives one whenever a
 student sits every expected measure. So "has a Composite" and "sat every
 expected measure" pick out the same students, and the count needs no list of
 expected measures. A full round with no Composite would read Round Incomplete.
+
+A sitting with no Composite comes from Amplify with no date. The scores fact
+keeps it on the window's last day, so a count from the marts finds these Round
+Incomplete students; see _A Benchmark sitting with no Composite has no date_
+under _Known issues_.
 
 A student-scoped row has no score in any scores fact today; see _Sectionless
 DIBELS scores are in no scores fact_ under _Known issues_.
@@ -928,6 +946,15 @@ rostered students with no score (level NA) in its total.
 student's BOY or MOY level onto every later row of the year, for the workbook's
 PM Student filter. Cube derives them from `proficiency_level` and the change
 columns, so no mart holds them.
+
+Amplify also rates each measure's growth itself, on percentile movement rather
+than level steps: Well Below Average through Well Above Average, Tested Out, or
+Discontinued. The scores fact carries Amplify's 2 ratings as they come, on
+DIBELS Benchmark rows only. `vendor_growth_rating_since_prior_period` is
+Amplify's semester growth (BOY to MOY on a MOY row, MOY to EOY on an EOY row),
+and `vendor_growth_rating_since_first_period` is its year growth (BOY to EOY,
+EOY rows only). The workbook's LP - Report Card Audit shows "Not applicable" for
+Q1, the semester rating for Q2 and Q3, and the year rating for Q4.
 
 ### PM rounds in the marts
 
@@ -1254,6 +1281,47 @@ inner join
 
 That query returns 0 while the gap is open. The size of the gap comes from the
 intermediate, `int_assessments__benchmark_expected_tests`, joined to its scores.
+
+### A Benchmark sitting with no Composite has no date
+
+Amplify sends no date for a Benchmark sitting that has measure scores but no
+Composite: `client_date` and `sync_date` are both null. Every undated Benchmark
+row in `int_assessments__dibels_all_assessments` is a measure row; none is a
+Composite. The dashboard reads these scores as they are: it shows the measure
+scores and counts the students Round Incomplete.
+
+The marts date these sittings by the window's last day, the way
+`int_assessments__score_anchors` anchors an untested student.
+`int_assessments__benchmark_scores` carries `assessment_date`, the test date or,
+on an undated DIBELS Benchmark row, the `end_date` of its window from the
+Expected Assessments sheet. `fct_assessment_scores_enrollment_scoped` keeps a
+DIBELS row when `assessment_date` is set and writes it to `assessment_date_key`,
+which also picks the reporting quarter. `test_date_key` stays null on these
+rows, because no one recorded a test date. A student outside the expectation
+scaffold (self-contained, out of district, not enrolled) with an undated sitting
+anchors on the same date. Before 2026-12-21 the fact kept DIBELS rows only when
+`test_date is not null`, so it dropped the whole sitting, and a count built on
+the marts (and Cube) read these students Not Tested and Round Incomplete as 0.
+
+The date changes no sitting pick: `rn_sitting` in
+`int_assessments__dibels_benchmark_student_summary` still keeps the SIS-grade
+sitting first, and an undated sitting reaches the marts only when it is the kept
+one.
+
+```sql
+select academic_year, `period`, count(distinct student_number) as n_students,
+from kipptaf_assessments.int_assessments__dibels_all_assessments
+where
+    assessment_type = 'Benchmark'
+    and client_date is null
+    and sync_date is null
+group by academic_year, `period`
+```
+
+The query counts every undated sitting, with or without a resolved section. Only
+those with a section reach the enrollment-scoped fact; the rest are also in
+_Sectionless DIBELS scores are in no scores fact_ above. In the fact they are
+the DIBELS Benchmark rows with a null `test_date_key`.
 
 ### The `%SC%` section exclusion over-matches on Miami's PowerSchool archive
 

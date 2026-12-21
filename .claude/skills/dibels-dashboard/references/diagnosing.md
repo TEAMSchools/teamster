@@ -10,6 +10,7 @@ anyone trusts it.
 - A whole region missing: read Amplify's file before tracing any join
 - Not Tested here, but Amplify shows a score: check the collision warn tests
 - Two Benchmark sittings in one window: the SIS-grade one wins
+- Round Incomplete in the marts: undated sittings sit on the window's last day
 - In the extract but not on the dashboard: three causes outside the SQL
 - The dashboard's BANs against the extract: a QA baseline
 - SY2026-2027 header rename: null ids are a column move, not missing data
@@ -101,6 +102,30 @@ matches does the later one win. This is academics' rule (approved under #6508,
 built in #6606), not a bug: do not switch `rn_sitting` back to "latest". The
 SIS-grade sitting can hold fewer scores than the other, such as Maze only. Then
 the student shows no composite for that window and gets no PM rows from it.
+
+## Round Incomplete in the marts: undated sittings sit on the window's last day
+
+A Benchmark sitting with measure scores but no Composite comes from Amplify with
+no `client_date` and no `sync_date`. The dashboard counts these students Round
+Incomplete and averages their measure scores. The scores fact keeps them too:
+`assessment_date_key` is the window's last day and `test_date_key` is null. Do
+not "fix" the null test date with an anchor, and do not filter the fact on
+`test_date_key is not null`: that drops these students and Round Incomplete
+reads 0 again, with Not Tested above the dashboard. Until 2026-12-21 the fact
+did exactly that. The rule and the query are under _A Benchmark sitting with no
+Composite has no date_ in the reference document's _Known issues_.
+
+Baseline, 2026-12-21, undated Benchmark sittings in
+`int_assessments__dibels_all_assessments` (any section): AY2025 BOY 161
+students, MOY 92, EOY 59; AY2026 BOY 90. 0 of those rows is a Composite. With a
+resolved section, AY2026 BOY: 43 students (cube-match diagnosis, 2026-12-18).
+
+After, 2026-12-21 (dev build of `fct_assessment_scores_enrollment_scoped`
+against prod): DIBELS Benchmark rows with a null `test_date_key`, all measure
+rows, each on its administration's `window_end_date`: AY2025 BOY 278 rows and
+143 students, MOY 155 and 85, EOY 85 and 58; AY2026 BOY 171 and 74. Of the 74,
+44 are on the expectation scaffold and 30 are outside it. 0 rows already in the
+fact changed date, reporting quarter or section.
 
 ## A whole region missing: read Amplify's file before tracing any join
 
