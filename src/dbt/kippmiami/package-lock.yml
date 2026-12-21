@@ -17,6 +17,8 @@ packages:
   name: focus
 - local: ../iready
   name: iready
+- local: ../powerschool
+  name: powerschool
 - local: ../renlearn
   name: renlearn
-sha1_hash: c48082a45e28d262f5b521a1da390de35d285757
+sha1_hash: aba524adf31cee5c98b4298c7639059bba1809bf

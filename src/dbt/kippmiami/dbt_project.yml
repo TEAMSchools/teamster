@@ -53,6 +53,32 @@ models:
         enforced: true
   iready:
     +materialized: table
+  # Temporary, for one archive rebuild: only the calendar_week chain is on, so
+  # the deploy can rebuild nothing else in the frozen kippmiami_powerschool
+  # archive. Remove the package again after the prod build. Refs #6827
+  powerschool:
+    +materialized: table
+    +enabled: false
+    sis:
+      staging:
+        dlt:
+          stg_powerschool__bell_schedule:
+            +enabled: true
+          stg_powerschool__cycle_day:
+            +enabled: true
+          stg_powerschool__schools:
+            +enabled: true
+          stg_powerschool__terms:
+            +enabled: true
+            +post-hook: delete from {{ this }} where yearid > 35
+          stg_powerschool__calendar_day:
+            +enabled: true
+            +post-hook: delete from {{ this }} where date_value >= '2026-07-01'
+      intermediate:
+        int_powerschool__calendar_day:
+          +enabled: true
+        int_powerschool__calendar_week:
+          +enabled: true
   renlearn:
     +materialized: table
     staging:

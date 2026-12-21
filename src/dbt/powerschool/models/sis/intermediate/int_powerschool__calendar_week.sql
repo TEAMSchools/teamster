@@ -64,6 +64,18 @@ with
             t.academic_year
     ),
 
+    school_year_in_session as (
+        select
+            schoolid,
+            yearid,
+
+            min(date_value) as first_in_session_day_school_year,
+            max(date_value) as last_in_session_day_school_year,
+        from {{ ref("int_powerschool__calendar_day") }}
+        where is_in_session
+        group by schoolid, yearid
+    ),
+
     window_calcs as (
         select
             *,
@@ -94,21 +106,26 @@ with
     )
 
 select
-    *,
+    wc.*,
+
+    sy.first_in_session_day_school_year,
+    sy.last_in_session_day_school_year,
 
     case
         when
-            academic_year = {{ var("current_academic_year") }}
+            wc.academic_year = {{ var("current_academic_year") }}
             and current_date('{{ var("local_timezone") }}')
-            between week_start_monday and week_end_sunday
+            between wc.week_start_monday and wc.week_end_sunday
         then true
         when
-            academic_year = {{ var("current_academic_year") }}
+            wc.academic_year = {{ var("current_academic_year") }}
             and current_date('{{ var("local_timezone") }}')
-            > date_add(last_week_start_school_year, interval 6 day)
-            and week_start_monday = last_week_start_school_year
+            > date_add(wc.last_week_start_school_year, interval 6 day)
+            and wc.week_start_monday = wc.last_week_start_school_year
         then true
         else false
     end as is_current_week_mon_sun,
 
-from window_calcs
+from window_calcs as wc
+left join
+    school_year_in_session as sy on wc.schoolid = sy.schoolid and wc.yearid = sy.yearid
