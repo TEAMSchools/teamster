@@ -514,16 +514,19 @@ data_tests:
           ref:
             name: int_assessments__assessments_members
 
-  - name: int_assessments__assessments_members__replacement_region_untagged
+  - name: int_assessments__assessments_members__region_untagged
     description: >-
-      A student on a replacement curriculum took an Illuminate assessment that
-      is not tagged for the student's region, or the student's school maps to no
-      region. Fix each row in one of two ways. If the region should give this
-      assessment, add the region to the assessment's regions_assessed tag in the
-      AppSheet Illuminate assessments extension. If the student should not have
-      taken it, remove the student's assessment in Illuminate. Until then,
-      int_assessments__scaffold drops the sitting, so its scores are missing
-      from the response roll-up, the report card feeds and the assessment star.
+      A student took an internal Illuminate assessment (grade 8 or below, in a
+      core subject) that is not tagged for the student's region, or the
+      student's school maps to no region. This covers every sitting, whether the
+      student is in the assessment's grade, on a replacement curriculum, or the
+      assessment has no tagged grade. Fix each row in one of two ways. If the
+      region should give this assessment, add the region to the assessment's
+      regions_assessed tag in the AppSheet Illuminate assessments extension. If
+      the student should not have taken it, remove the student's assessment in
+      Illuminate. Until then, int_assessments__scaffold drops the sitting, so
+      its scores are missing from the response roll-up, the report card feeds
+      and the assessment star.
     config:
       meta:
         dagster:

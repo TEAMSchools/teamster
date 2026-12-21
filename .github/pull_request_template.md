@@ -29,8 +29,9 @@
 - [ ] Update **due date** and **assignee** on the
       [TEAMster Asana Project](https://app.asana.com/0/1205971774138578/1205971926225838)
 - [ ] Review the **Claude Code Review** comment posted on this PR. Address valid
-      feedback; dismiss false positives with a brief reply explaining why.
-      (Claude is advisory — use your judgement, but don't ignore it.)
+      feedback; dismiss false positives with a brief reply explaining why. A
+      finding that cites a rule in a `.claude/rules/` file is fixed or left open
+      for the rule's owner, never dismissed; use your judgement on the rest.
 
 ### Dagster _(skip if no Dagster changes)_
 
