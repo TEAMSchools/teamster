@@ -5,8 +5,9 @@ models:
       read it. One row per student, academic year and discipline (ELA, Math),
       for every student enrolled that year. Holds the latest DIBELS composite
       level (ELA only), the student's bucket, last school year's state test
-      proficiency, the Florida FAST Low 25 flag and the New Jersey graduation
-      IEP exemption.
+      result (proficiency, scale score and level, plus the sublevel and
+      percentile rank in Florida), the Florida FAST Low 25 flag and the New
+      Jersey graduation IEP exemption.
     columns:
       - name: student_subject_annual_key
         data_type: string
@@ -80,6 +81,51 @@ models:
           meta:
             contains_pii: true
             source_column: int_assessments__state_scores.aggregated_proficiency
+      - name: prior_year_state_test_scale_score
+        data_type: int64
+        description: >-
+          The student's scale score on last school year's annual state test in
+          this discipline. In Florida that is last spring's FAST PM3. Null when
+          the student has no score.
+        config:
+          meta:
+            contains_pii: true
+            source_column: int_assessments__state_scores.scale_score
+      - name: prior_year_state_test_performance_level
+        data_type: int64
+        description: >-
+          The student's performance level, 1 to 5, on last school year's annual
+          state test in this discipline. Null when the student has no score.
+        config:
+          meta:
+            contains_pii: true
+            source_column: int_assessments__state_scores.performance_level
+      - name: prior_year_state_test_sublevel_number
+        data_type: int64
+        description: >-
+          Florida's sublevel, 1 to 8, of the student's FAST PM3 scale score last
+          spring, on the scale of the grade tested. 1 to 3 are Low, Mid and High
+          Level 1, 4 and 5 are Low and High Level 2, and 6 to 8 are Levels 3 to
+          5. Null outside Florida and when the student has no PM3 score.
+        config:
+          meta:
+            contains_pii: true
+            source_column: int_students__subject_years_scaffold.prior_year_fast_sublevel_number
+      - name: prior_year_state_test_percentile_rank
+        data_type: float64
+        description: >-
+          Where the student's FAST PM3 scale score last spring ranks, above 0 up
+          to 1, among the KIPP Miami students who took the same test grade and
+          subject and count for this school year. It is not a statewide
+          percentile. A student counts when they are on FTE survey 2, and on
+          survey 3 too once that survey loads; before survey 2 loads, every
+          currently enrolled student counts, so the rank shifts as survey data
+          arrives. Rounded to 4 places. Null outside Florida and for a student
+          who does not count.
+        config:
+          meta:
+            contains_pii: true
+            source_column: int_students__subject_years_scaffold.fast_dynamic_percentile_rank
       - name: is_prior_year_low_25
         data_type: boolean
         description: >-
@@ -133,7 +179,9 @@ unit_tests:
       each discipline's row from its own subject (FALSE with no pathway code),
       and the bucket is the year's latest assignment in the subject or Bucket 4
       when there is none. The Magoosh flag passes through from the subject row,
-      and the i-Ready exempt flag is TRUE with Magoosh or SIPPS.
+      and the i-Ready exempt flag is TRUE with Magoosh or SIPPS. Last school
+      year's scale score, level, sublevel and percentile rank pass through from
+      the subject row, and New Jersey rows carry the scale score and level only.
     model: fct_student_subject_status_annual
     overrides:
       vars:
@@ -152,10 +200,24 @@ unit_tests:
               'Level 3' as prior_year_aggregated_proficiency,
               0.6 as fast_dynamic_percentile_rank,
               false as is_magoosh,
-              true as is_sipps
+              true as is_sipps,
+              312 as prior_year_scale_score,
+              3 as prior_year_performance_level,
+              6 as prior_year_fast_sublevel_number
           union all
           select
-              7, 2025, 'kippmiami', 'Math', 'Math', cast(null as string), 0.2, false, true
+              7,
+              2025,
+              'kippmiami',
+              'Math',
+              'Math',
+              cast(null as string),
+              0.2,
+              false,
+              true,
+              cast(null as int64),
+              cast(null as int64),
+              cast(null as int64)
           union all
           select
               8,
@@ -166,7 +228,10 @@ unit_tests:
               'Level 4',
               cast(null as float64),
               false,
-              false
+              false,
+              745,
+              4,
+              cast(null as int64)
           union all
           select
               8,
@@ -177,7 +242,10 @@ unit_tests:
               cast(null as string),
               cast(null as float64),
               true,
-              false
+              false,
+              cast(null as int64),
+              cast(null as int64),
+              cast(null as int64)
       - input: ref("int_students__graduation_pathways")
         format: sql
         rows: |
@@ -229,6 +297,10 @@ unit_tests:
           is_graduation_iep_exempt: null
           is_magoosh: false
           is_iready_exempt: true
+          prior_year_state_test_scale_score: 312
+          prior_year_state_test_performance_level: 3
+          prior_year_state_test_sublevel_number: 6
+          prior_year_state_test_percentile_rank: 0.6
         - discipline: Math
           latest_dibels_composite_level: null
           bucket: Bucket 4
@@ -237,6 +309,10 @@ unit_tests:
           is_graduation_iep_exempt: null
           is_magoosh: false
           is_iready_exempt: true
+          prior_year_state_test_scale_score: null
+          prior_year_state_test_performance_level: null
+          prior_year_state_test_sublevel_number: null
+          prior_year_state_test_percentile_rank: 0.2
         - discipline: ELA
           latest_dibels_composite_level: null
           bucket: Bucket 4
@@ -245,6 +321,10 @@ unit_tests:
           is_graduation_iep_exempt: true
           is_magoosh: false
           is_iready_exempt: false
+          prior_year_state_test_scale_score: 745
+          prior_year_state_test_performance_level: 4
+          prior_year_state_test_sublevel_number: null
+          prior_year_state_test_percentile_rank: null
         - discipline: Math
           latest_dibels_composite_level: null
           bucket: Bucket 4
@@ -253,3 +333,7 @@ unit_tests:
           is_graduation_iep_exempt: false
           is_magoosh: true
           is_iready_exempt: true
+          prior_year_state_test_scale_score: null
+          prior_year_state_test_performance_level: null
+          prior_year_state_test_sublevel_number: null
+          prior_year_state_test_percentile_rank: null

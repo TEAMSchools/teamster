@@ -12,6 +12,10 @@ select
     sy.academic_year,
     sy.discipline,
     sy.is_magoosh,
+    sy.prior_year_scale_score as prior_year_state_test_scale_score,
+    sy.prior_year_performance_level as prior_year_state_test_performance_level,
+    sy.prior_year_fast_sublevel_number as prior_year_state_test_sublevel_number,
+    sy.fast_dynamic_percentile_rank as prior_year_state_test_percentile_rank,
 
     {{
         dbt_utils.generate_surrogate_key(
