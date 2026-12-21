@@ -47,8 +47,6 @@ views:
           - padded_benchmark_status
           - count_internal_students
           - pct_students_by_padded_benchmark_status
-          - composite_growth_since_first_period
-          - pct_expected_by_growth_since_first_period
 
       - join_path: student_assessment_expectations.student_assessment_administrations
         includes:
@@ -173,7 +171,6 @@ views:
             - window_end_date
             - test_type
             - round_status
-            - composite_growth_since_first_period
             - response_type_code
             - is_internal_expected
             - is_progress_goal_expected

@@ -732,9 +732,9 @@ cubes:
             administration_period to MOY for BOY to MOY, or to EOY for BOY to
             EOY, filter response_type to overall for the composite, and count
             with count_students. A student who missed either window has no group
-            here (a null group, or no row); the dashboard's Missing Assessment
-            group is composite_growth_since_first_period on
-            student_assessment_expectations_view.
+            here (a null group, or no row); for the dashboard's groups with
+            Missing Assessment, use dibels_composite_growth_boy_to_moy or
+            dibels_composite_growth_boy_to_eoy.
 
       - name: proficiency_level_growth_since_second_period
         description: >-
@@ -762,8 +762,8 @@ cubes:
             The Literacy Dashboard's MOY to EOY growth groups. Filter
             response_type to overall for the composite, and count with
             count_students. A student who missed either window has no group here
-            (a null group, or no row); the dashboard's Missing Assessment group
-            comes from student_assessment_expectations_view.
+            (a null group, or no row); for the dashboard's groups with Missing
+            Assessment, use dibels_composite_growth_moy_to_eoy.
 
       # The Literacy Dashboard's PM Student filter (#6817): the start window's
       # level on every row of the student's year. Each change column is the
@@ -850,6 +850,133 @@ cubes:
             MOY to EOY growth: group by
             proficiency_level_growth_since_second_period and filter
             response_type to overall for the composite.
+
+      # The Literacy Dashboard's composite growth groups with its Missing
+      # Assessment group (#6817): 1 group per student and year, read from
+      # the student's rostered composites in every window and school of the
+      # year, so it is the same on every row of the student's year. The ELSE
+      # branch is the dashboard's: anything not 2+, 1 or 0 is negative.
+      - name: dibels_composite_growth_boy_to_moy
+        description: >-
+          The student's DIBELS Benchmark composite growth from BOY to MOY in the
+          school year: 2+ Level Growth, 1 Level Growth, No Change or 1+ Negative
+          Growth, or Missing Assessment when the student has no rostered
+          composite in 1 or both windows. The same on every DIBELS Benchmark row
+          of the student's year; null for every other source and DIBELS Progress
+          Monitoring.
+        sql: >-
+          CASE
+            WHEN {student_assessments.assessment_type} IS DISTINCT FROM 'dibels'
+              OR {student_assessment_administrations.test_type}
+                IS DISTINCT FROM 'Benchmark'
+              THEN NULL
+            WHEN
+              {student_subjects_annual._dibels_composite_change_boy_to_moy}
+              IS NULL
+              THEN 'Missing Assessment'
+            WHEN
+              {student_subjects_annual._dibels_composite_change_boy_to_moy}
+              >= 2
+              THEN '2+ Level Growth'
+            WHEN
+              {student_subjects_annual._dibels_composite_change_boy_to_moy}
+              = 1
+              THEN '1 Level Growth'
+            WHEN
+              {student_subjects_annual._dibels_composite_change_boy_to_moy}
+              = 0
+              THEN 'No Change'
+            ELSE '1+ Negative Growth'
+          END
+        type: string
+        public: true
+        meta:
+          contains_pii: true
+          ai_context: &composite_growth_context >-
+            The Literacy Dashboard's composite growth groups. Count with
+            count_students_with_dibels_composite grouped by a
+            dibels_composite_growth_ dimension; a group's share is its count
+            over the sum of the groups' counts in the same slice. Filter
+            academic_year to 1 year and leave administration_period unfiltered:
+            the dashboard counts every student with a composite in any window of
+            the year, so a student who missed a window reads Missing Assessment
+            rather than dropping out.
+
+      - name: dibels_composite_growth_boy_to_eoy
+        description: >-
+          The student's DIBELS Benchmark composite growth from BOY to EOY in the
+          school year: 2+ Level Growth, 1 Level Growth, No Change or 1+ Negative
+          Growth, or Missing Assessment when the student has no rostered
+          composite in 1 or both windows. The same on every DIBELS Benchmark row
+          of the student's year; null for every other source and DIBELS Progress
+          Monitoring.
+        sql: >-
+          CASE
+            WHEN {student_assessments.assessment_type} IS DISTINCT FROM 'dibels'
+              OR {student_assessment_administrations.test_type}
+                IS DISTINCT FROM 'Benchmark'
+              THEN NULL
+            WHEN
+              {student_subjects_annual._dibels_composite_change_boy_to_eoy}
+              IS NULL
+              THEN 'Missing Assessment'
+            WHEN
+              {student_subjects_annual._dibels_composite_change_boy_to_eoy}
+              >= 2
+              THEN '2+ Level Growth'
+            WHEN
+              {student_subjects_annual._dibels_composite_change_boy_to_eoy}
+              = 1
+              THEN '1 Level Growth'
+            WHEN
+              {student_subjects_annual._dibels_composite_change_boy_to_eoy}
+              = 0
+              THEN 'No Change'
+            ELSE '1+ Negative Growth'
+          END
+        type: string
+        public: true
+        meta:
+          contains_pii: true
+          ai_context: *composite_growth_context
+
+      - name: dibels_composite_growth_moy_to_eoy
+        description: >-
+          The student's DIBELS Benchmark composite growth from MOY to EOY in the
+          school year: 2+ Level Growth, 1 Level Growth, No Change or 1+ Negative
+          Growth, or Missing Assessment when the student has no rostered
+          composite in 1 or both windows. The same on every DIBELS Benchmark row
+          of the student's year; null for every other source and DIBELS Progress
+          Monitoring.
+        sql: >-
+          CASE
+            WHEN {student_assessments.assessment_type} IS DISTINCT FROM 'dibels'
+              OR {student_assessment_administrations.test_type}
+                IS DISTINCT FROM 'Benchmark'
+              THEN NULL
+            WHEN
+              {student_subjects_annual._dibels_composite_change_moy_to_eoy}
+              IS NULL
+              THEN 'Missing Assessment'
+            WHEN
+              {student_subjects_annual._dibels_composite_change_moy_to_eoy}
+              >= 2
+              THEN '2+ Level Growth'
+            WHEN
+              {student_subjects_annual._dibels_composite_change_moy_to_eoy}
+              = 1
+              THEN '1 Level Growth'
+            WHEN
+              {student_subjects_annual._dibels_composite_change_moy_to_eoy}
+              = 0
+              THEN 'No Change'
+            ELSE '1+ Negative Growth'
+          END
+        type: string
+        public: true
+        meta:
+          contains_pii: true
+          ai_context: *composite_growth_context
 
       # The same mapping is composite_expectations in
       # rpt_deanslist__reading_levels; a label change goes in both.
@@ -1144,21 +1271,111 @@ cubes:
         meta:
           contains_pii: true
 
-      # Read by composite_growth_since_first_period on
-      # student_assessment_expectations. A Benchmark expectation reaches 1
-      # window's scores for 1 student; MAX keeps 1 change if the window holds 2
-      # composites.
-      - name: _composite_change_since_first_period
+      # The student's DIBELS Benchmark composite level in each window, read by
+      # student_subjects_annual's sub_query dimensions for the Literacy
+      # Dashboard's growth groups (#6817). Only composites on the window's
+      # roster count, as on the dashboard, and AVG matches its level average
+      # when a window holds 2 composites. Well Below Benchmark is 1, Above 4.
+      - name: _boy_composite_level
         description: >-
-          The composite's level change since the year's first administration
-          period.
-        sql: "{CUBE}.proficiency_level_change_since_first_period"
-        type: max
+          The average DIBELS Benchmark composite level, from 1 (Well Below
+          Benchmark) to 4 (Above Benchmark), over the rostered BOY composites.
+        sql: >-
+          CASE {CUBE}.proficiency_level
+            WHEN 'Well Below Benchmark' THEN 1
+            WHEN 'Below Benchmark' THEN 2
+            WHEN 'At Benchmark' THEN 3
+            WHEN 'Above Benchmark' THEN 4
+          END
+        type: avg
         public: false
         filters:
-          - sql: "{CUBE}.response_type = 'overall'"
+          - sql: >-
+              {student_assessments.assessment_type} = 'dibels' AND
+              {student_assessment_administrations.test_type} = 'Benchmark' AND
+              {CUBE}.response_type = 'overall' AND {is_expected}
+          - sql:
+              "{student_assessment_administrations.administration_period} =
+              'BOY'"
         meta:
-          contains_pii: true
+          contains_pii: false
+
+      - name: _moy_composite_level
+        description: >-
+          The average DIBELS Benchmark composite level, from 1 (Well Below
+          Benchmark) to 4 (Above Benchmark), over the rostered MOY composites.
+        sql: >-
+          CASE {CUBE}.proficiency_level
+            WHEN 'Well Below Benchmark' THEN 1
+            WHEN 'Below Benchmark' THEN 2
+            WHEN 'At Benchmark' THEN 3
+            WHEN 'Above Benchmark' THEN 4
+          END
+        type: avg
+        public: false
+        filters:
+          - sql: >-
+              {student_assessments.assessment_type} = 'dibels' AND
+              {student_assessment_administrations.test_type} = 'Benchmark' AND
+              {CUBE}.response_type = 'overall' AND {is_expected}
+          - sql:
+              "{student_assessment_administrations.administration_period} =
+              'MOY'"
+        meta:
+          contains_pii: false
+
+      - name: _eoy_composite_level
+        description: >-
+          The average DIBELS Benchmark composite level, from 1 (Well Below
+          Benchmark) to 4 (Above Benchmark), over the rostered EOY composites.
+        sql: >-
+          CASE {CUBE}.proficiency_level
+            WHEN 'Well Below Benchmark' THEN 1
+            WHEN 'Below Benchmark' THEN 2
+            WHEN 'At Benchmark' THEN 3
+            WHEN 'Above Benchmark' THEN 4
+          END
+        type: avg
+        public: false
+        filters:
+          - sql: >-
+              {student_assessments.assessment_type} = 'dibels' AND
+              {student_assessment_administrations.test_type} = 'Benchmark' AND
+              {CUBE}.response_type = 'overall' AND {is_expected}
+          - sql:
+              "{student_assessment_administrations.administration_period} =
+              'EOY'"
+        meta:
+          contains_pii: false
+
+      # The level change per student, read by student_subjects_annual. Null
+      # when either window has no rostered composite.
+      - name: _composite_change_boy_to_moy
+        description: >-
+          The MOY composite level minus the BOY composite level.
+        sql: "{_moy_composite_level} - {_boy_composite_level}"
+        type: number
+        public: false
+        meta:
+          contains_pii: false
+
+      - name: _composite_change_boy_to_eoy
+        description: >-
+          The EOY composite level minus the BOY composite level.
+        sql: "{_eoy_composite_level} - {_boy_composite_level}"
+        type: number
+        public: false
+        meta:
+          contains_pii: false
+
+      - name: _composite_change_moy_to_eoy
+        description: >-
+          The EOY composite level minus the MOY composite level.
+        sql: "{_eoy_composite_level} - {_moy_composite_level}"
+        type: number
+        public: false
+        meta:
+          contains_pii: false
 
       # Exact count_distinct: non-additive, so proficiency_rollup cannot serve
       # it and every query using it reads the fact. Fast enough at standard
@@ -1437,9 +1654,10 @@ cubes:
             by the growth group rather than filtering on it: a filter can reach
             the denominator and read 100%. The Literacy Dashboard's growth
             shares also count students who missed a window (Missing Assessment),
-            so this reads higher than the dashboard; for its share, use
-            pct_expected_by_growth_since_first_period on
-            student_assessment_expectations_view.
+            so this reads higher than the dashboard; for its groups, use
+            count_students_with_dibels_composite by
+            dibels_composite_growth_boy_to_moy or
+            dibels_composite_growth_boy_to_eoy.
 
       - name: _count_students_with_growth_since_second_period
         description: >-
@@ -1496,7 +1714,9 @@ cubes:
             group rather than filtering on it: a filter can reach the
             denominator and read 100%. The Literacy Dashboard's growth shares
             also count students who missed a window (Missing Assessment), so
-            this reads higher than the dashboard.
+            this reads higher than the dashboard; for its groups, use
+            count_students_with_dibels_composite by
+            dibels_composite_growth_moy_to_eoy.
 
       # DIBELS Benchmark level shares (#6817), built like pct_students_at_level.
       # The Literacy Dashboard's LP - Board Report also counts rostered students
@@ -1558,6 +1778,29 @@ cubes:
             100%. Grouped also by first_period_proficiency_level, each start
             level is its own 100%. To count only the window's roster, as the
             Literacy Dashboard does, filter is_expected to true.
+
+      # Literacy Dashboard composite growth counts (#6817). No share measure:
+      # a multi-stage share over the growth groups' sub_query read the fact so
+      # many times that BigQuery refused to plan it. The total is every
+      # student with a rostered composite in the slice, Missing Assessment
+      # included.
+      - name: count_students_with_dibels_composite
+        description: >-
+          Distinct students with a DIBELS Benchmark composite on the window's
+          roster (is_expected) in the filtered slice, each counted once however
+          many enrollments they had. Grouped by a dibels_composite_growth_
+          dimension, the students in each growth group.
+        sql: "{students.student_key}"
+        type: count_distinct
+        public: true
+        filters:
+          - sql: >-
+              {student_assessments.assessment_type} = 'dibels' AND
+              {student_assessment_administrations.test_type} = 'Benchmark' AND
+              {CUBE}.response_type = 'overall' AND {is_expected}
+        meta:
+          contains_pii: false
+          ai_context: *composite_growth_context
 
       # i-Ready placement shares, built like pct_students_at_level. The APM
       # dashboard's Board - Distro by Round sheet also counts enrolled students

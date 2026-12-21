@@ -311,56 +311,6 @@ cubes:
             a student once per level. Count with count_internal_students, or
             read pct_students_by_padded_benchmark_status grouped by it.
 
-      - name: _composite_change_since_first_period
-        description: >-
-          Levels the student's composite moved since the year's first window,
-          from this window's composite.
-        sql: "{student_assessment_scores._composite_change_since_first_period}"
-        type: number
-        sub_query: true
-        public: false
-        meta:
-          contains_pii: true
-
-      # The Literacy Dashboard's composite growth groups with its Missing
-      # Assessment group (#6817), on the end window's expected row. The
-      # labels match proficiency_level_growth_since_first_period on the
-      # scores cube.
-      - name: composite_growth_since_first_period
-        description: >-
-          The DIBELS Benchmark composite's growth since the year's first window
-          (BOY), on a later window's expected row: 2+ Level Growth (up 2 or more
-          levels), 1 Level Growth, No Change, 1+ Negative Growth (down 1 or
-          more), or Missing Assessment when the student has no composite in this
-          window or in the first. Null on BOY rows and on every row that is not
-          DIBELS Benchmark.
-        sql: >-
-          CASE
-            WHEN {student_assessments.assessment_type} IS DISTINCT FROM 'dibels'
-              OR {student_assessment_administrations.test_type}
-                IS DISTINCT FROM 'Benchmark'
-              OR {student_assessment_administrations.administration_period}
-                = 'BOY'
-              THEN NULL
-            WHEN {_composite_change_since_first_period} >= 2
-              THEN '2+ Level Growth'
-            WHEN {_composite_change_since_first_period} = 1
-              THEN '1 Level Growth'
-            WHEN {_composite_change_since_first_period} = 0 THEN 'No Change'
-            WHEN {_composite_change_since_first_period} < 0
-              THEN '1+ Negative Growth'
-            ELSE 'Missing Assessment'
-          END
-        type: string
-        public: true
-        meta:
-          contains_pii: true
-          ai_context: >-
-            Filter administration_period to MOY for BOY to MOY growth or to EOY
-            for BOY to EOY, and read pct_expected_by_growth_since_first_period
-            or count_expected grouped by it. A window that has not opened yet
-            reads all Missing Assessment.
-
     # The bridge is 1 row per student section enrollment and administration,
     # and also holds internal, state and DIBELS PM expectations. Every count
     # filters to DIBELS through the administration's assessment and to
@@ -854,45 +804,3 @@ cubes:
             that filter counts a student once per level, so the shares can add
             past 100%. Group by the status rather than filtering on it: a filter
             can reach the denominator and read 100%.
-
-      # Composite growth shares with Missing Assessment in the total (#6817).
-      # count_expected is 1 per student and window, so it counts students.
-      - name: _count_expected_all_growth_groups
-        description: >-
-          count_expected over every composite_growth_since_first_period group of
-          the query's other dimensions. Denominator of
-          pct_expected_by_growth_since_first_period.
-        multi_stage: true
-        sql: "{count_expected}"
-        type: sum
-        grain:
-          exclude:
-            - composite_growth_since_first_period
-        public: false
-        meta:
-          contains_pii: false
-
-      - name: pct_expected_by_growth_since_first_period
-        description: >-
-          Grain: DIBELS Benchmark only. Of the students expected to test in a
-          window after BOY, the percent in each
-          composite_growth_since_first_period group, Missing Assessment
-          included, so a student who missed either window stays in the total.
-          The scores view's pct_students_by_growth_since_first_period leaves
-          those students out. Read it grouped by
-          composite_growth_since_first_period.
-        multi_stage: true
-        sql:
-          "1.0 * {count_expected} / NULLIF({_count_expected_all_growth_groups},
-          0)"
-        type: number
-        format: percent
-        public: true
-        meta:
-          contains_pii: false
-          ai_context: >-
-            The Literacy Dashboard's composite growth shares. Filter
-            administration_period to MOY (BOY to MOY) or EOY (BOY to EOY) and
-            group by composite_growth_since_first_period. Group by the growth
-            group rather than filtering on it: a filter can reach the
-            denominator and read 100%.
