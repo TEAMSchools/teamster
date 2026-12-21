@@ -93,6 +93,7 @@ views:
           - first_period_proficiency_level
           - second_period_proficiency_level
           - dibels_benchmark_expectation
+          - is_expected
           - iready_placement_3_level
           - iready_placement_number
 
@@ -348,6 +349,7 @@ views:
             - response_type_description
             - response_type_root_description
             - is_replacement
+            - is_expected
         - name: Progress Monitoring
           members:
             - pm_season

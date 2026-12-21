@@ -733,7 +733,8 @@ cubes:
             EOY, filter response_type to overall for the composite, and count
             with count_students. A student who missed either window has no group
             here (a null group, or no row); the dashboard's Missing Assessment
-            group comes from student_assessment_expectations_view.
+            group is composite_growth_since_first_period on
+            student_assessment_expectations_view.
 
       - name: proficiency_level_growth_since_second_period
         description: >-
@@ -873,6 +874,30 @@ cubes:
           ai_context: >-
             The Literacy Dashboard's Composite Expectations: filter
             response_type to overall and administration_period to 1 window.
+
+      # The Literacy Dashboard's roster rule (#6817). The fact keeps every
+      # sitting that resolves to a section, so the roster is read through the
+      # expectation join, which matches a score at its own level only.
+      - name: is_expected
+        description: >-
+          True when the score answers a row of the expected-test roster: a
+          whole-test expectation answers the overall and not_taken rows, and a
+          measure-level expectation the rows at its own level. False otherwise,
+          including every standard and group row under a whole-test expectation.
+          On DIBELS Benchmark the roster holds the students enrolled during the
+          window, leaving out NJ self-contained students.
+        sql: >-
+          {student_assessment_expectations.assessment_expectation_key} IS NOT
+          NULL
+        type: boolean
+        public: true
+        meta:
+          contains_pii: true
+          ai_context: >-
+            The Literacy Dashboard counts a DIBELS Benchmark composite only for
+            a student on that window's roster: filter is_expected to true and
+            response_type to overall to match its composite counts and level
+            shares. Leave it off for every other question.
 
       # The same mapping is placement_3_level in stg_iready__diagnostic_results;
       # a label change goes in both.
@@ -1083,6 +1108,57 @@ cubes:
           - sql: "{CUBE}.is_two_rounds_below_progress_goal"
         meta:
           contains_pii: false
+
+      # Internal method verdicts, read by padded_benchmark_status on
+      # student_assessment_expectations like the progress goal categories
+      # above.
+      - name: _round_padded_benchmark_status
+        description: >-
+          Met or Not Met against the padded benchmark standard, from the round's
+          overall row.
+        sql: >-
+          CASE
+            WHEN {CUBE}.is_padded_benchmark_met THEN 'Met'
+            WHEN NOT {CUBE}.is_padded_benchmark_met THEN 'Not Met'
+          END
+        type: max
+        public: false
+        filters:
+          - sql: "{CUBE}.response_type = 'overall'"
+        meta:
+          contains_pii: true
+
+      - name: _standard_padded_benchmark_status
+        description: >-
+          Met or Not Met against the padded benchmark standard, from the measure
+          standard's row.
+        sql: >-
+          CASE
+            WHEN {CUBE}.is_padded_benchmark_met THEN 'Met'
+            WHEN NOT {CUBE}.is_padded_benchmark_met THEN 'Not Met'
+          END
+        type: max
+        public: false
+        filters:
+          - sql: "{CUBE}.response_type = 'standard'"
+        meta:
+          contains_pii: true
+
+      # Read by composite_growth_since_first_period on
+      # student_assessment_expectations. A Benchmark expectation reaches 1
+      # window's scores for 1 student; MAX keeps 1 change if the window holds 2
+      # composites.
+      - name: _composite_change_since_first_period
+        description: >-
+          The composite's level change since the year's first administration
+          period.
+        sql: "{CUBE}.proficiency_level_change_since_first_period"
+        type: max
+        public: false
+        filters:
+          - sql: "{CUBE}.response_type = 'overall'"
+        meta:
+          contains_pii: true
 
       # Exact count_distinct: non-additive, so proficiency_rollup cannot serve
       # it and every query using it reads the fact. Fast enough at standard
@@ -1361,7 +1437,9 @@ cubes:
             by the growth group rather than filtering on it: a filter can reach
             the denominator and read 100%. The Literacy Dashboard's growth
             shares also count students who missed a window (Missing Assessment),
-            so this reads higher than the dashboard.
+            so this reads higher than the dashboard; for its share, use
+            pct_expected_by_growth_since_first_period on
+            student_assessment_expectations_view.
 
       - name: _count_students_with_growth_since_second_period
         description: >-
@@ -1478,7 +1556,8 @@ cubes:
             a student at every level they reached. Group by the level rather
             than filtering on it: a filter can reach the denominator and read
             100%. Grouped also by first_period_proficiency_level, each start
-            level is its own 100%.
+            level is its own 100%. To count only the window's roster, as the
+            Literacy Dashboard does, filter is_expected to true.
 
       # i-Ready placement shares, built like pct_students_at_level. The APM
       # dashboard's Board - Distro by Round sheet also counts enrolled students

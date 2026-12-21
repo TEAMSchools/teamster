@@ -1,0 +1,31 @@
+cubes:
+  # The scores fact a second time, joined from student_assessment_expectations
+  # on the overall row only, so a measure-standard expectation can read its
+  # round's result. The student_assessment_scores join reaches only the scores
+  # at the expectation's own level. A fresh cube rather than extends, which
+  # would inherit that cube's joins.
+  - name: student_assessment_overall_scores
+    public: false
+    sql_table: kipptaf_marts.fct_assessment_scores_enrollment_scoped
+
+    dimensions:
+      - name: assessment_score_key
+        description: Surrogate key. Primary key for this fact table.
+        sql: assessment_score_key
+        type: string
+        primary_key: true
+        meta:
+          contains_pii: true
+
+    measures:
+      # Read by student_assessment_expectations' _overall_progress_goal_category.
+      # The join reaches 1 round's overall row for 1 student.
+      - name: _progress_goal_category
+        description: >-
+          T&L's round bucket under the progress goal method, from the round's
+          overall row.
+        sql: "{CUBE}.progress_goal_category"
+        type: max
+        public: false
+        meta:
+          contains_pii: true
