@@ -124,7 +124,7 @@ sheets:
       SELECT student_number{dims}, aimline_category AS value_1
       FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
       WHERE model_type = 'Aimline' AND enroll_status = 0
-        AND expected_round_selection = 'Current' AND {where}
+        AND expected_round_selection = 'Current' AND {where} AND student_number IS NOT NULL
     student_column: student_number
     cube_rows_query:
       dimensions:
@@ -246,7 +246,7 @@ sheets:
       SELECT student_number{dims}, aimline_category AS value_1
       FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
       WHERE model_type = 'Aimline' AND enroll_status = 0
-        AND expected_round_selection = 'Current' AND {where}
+        AND expected_round_selection = 'Current' AND {where} AND student_number IS NOT NULL
     student_column: student_number
     cube_rows_query:
       dimensions:
@@ -371,7 +371,7 @@ sheets:
       SELECT student_number{dims}, CAST(missed_aimline_consecutive = 1 AS STRING) AS value_1
       FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
       WHERE model_type = 'Aimline' AND enroll_status = 0
-        AND expected_round_selection = 'Current' AND {where}
+        AND expected_round_selection = 'Current' AND {where} AND student_number IS NOT NULL
     student_column: student_number
     cube_rows_query:
       dimensions:
@@ -497,7 +497,7 @@ sheets:
       SELECT student_number{dims}, aimline_category AS value_1
       FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
       WHERE model_type = 'Aimline' AND enroll_status = 0
-        AND expected_round_selection = 'Current' AND {where}
+        AND expected_round_selection = 'Current' AND {where} AND student_number IS NOT NULL
     student_column: student_number
     cube_rows_query:
       dimensions:
@@ -621,7 +621,7 @@ sheets:
       SELECT student_number{dims}
       FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
       WHERE model_type = 'Aimline' AND enroll_status = 0
-        AND expected_round_selection = 'Current' AND {where}
+        AND expected_round_selection = 'Current' AND {where} AND student_number IS NOT NULL
     student_column: student_number
     cube_rows_query:
       dimensions:
@@ -743,7 +743,7 @@ sheets:
       SELECT student_number{dims}, aimline_category AS value_1
       FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
       WHERE model_type = 'Aimline' AND enroll_status = 0
-        AND expected_round_selection = 'Current' AND {where}
+        AND expected_round_selection = 'Current' AND {where} AND student_number IS NOT NULL
     student_column: student_number
     cube_rows_query:
       dimensions:
@@ -868,7 +868,7 @@ sheets:
       SELECT aimline_category, school, student_number{dims}
       FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
       WHERE model_type = 'Aimline' AND enroll_status = 0
-        AND expected_round_selection = 'Current' AND {where}
+        AND expected_round_selection = 'Current' AND {where} AND student_number IS NOT NULL
     student_column: student_number
     cube_rows_query:
       dimensions:
@@ -994,7 +994,7 @@ sheets:
       SELECT expected_measure_standard, student_number{dims}, CAST(missed_aimline_consecutive = 1 AS STRING) AS value_1
       FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
       WHERE model_type = 'Aimline' AND enroll_status = 0
-        AND expected_round_selection = 'Current' AND {where}
+        AND expected_round_selection = 'Current' AND {where} AND student_number IS NOT NULL
     student_column: student_number
     cube_rows_query:
       dimensions:
@@ -1116,7 +1116,7 @@ sheets:
     rows_sql: |-
       SELECT aimline_category, expected_round_number, student_number{dims}
       FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
-      WHERE model_type = 'Aimline' AND enroll_status = 0 AND {where}
+      WHERE model_type = 'Aimline' AND enroll_status = 0 AND {where} AND student_number IS NOT NULL
     student_column: student_number
     cube_rows_query:
       dimensions:
@@ -1237,7 +1237,7 @@ sheets:
     rows_sql: |-
       SELECT school, expected_test, measure_standard_level, schedule_student_number{dims}
       FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
-      WHERE model_type = 'BM' AND measure_standard = 'Composite' AND {where}
+      WHERE model_type = 'BM' AND measure_standard = 'Composite' AND {where} AND schedule_student_number IS NOT NULL
     student_column: schedule_student_number
     cube_rows_query:
       dimensions:
@@ -1349,7 +1349,7 @@ sheets:
       SELECT student_number{dims}
       FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
       WHERE model_type = 'Internal' AND enroll_status = 0
-        AND expected_round_selection = 'Current' AND iep_status IN ('Has IEP', 'No IEP') AND {where}
+        AND expected_round_selection = 'Current' AND iep_status IN ('Has IEP', 'No IEP') AND {where} AND student_number IS NOT NULL
     student_column: student_number
     cube_rows_query:
       dimensions:
@@ -1453,7 +1453,7 @@ sheets:
     rows_sql: |-
       SELECT expected_test, schedule_student_number{dims}
       FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
-      WHERE model_type = 'BM' AND {where}
+      WHERE model_type = 'BM' AND {where} AND schedule_student_number IS NOT NULL
     student_column: schedule_student_number
     cube_rows_query:
       dimensions:
@@ -1612,7 +1612,7 @@ sheets:
             WHEN d = 1 THEN '1 Level Growth' WHEN d = 0 THEN 'No Change' ELSE '1+ Negative Growth' END AS growth
         FROM s
       )
-      SELECT region, school, growth, schedule_student_number{dims} FROM c
+      SELECT region, school, growth, schedule_student_number{dims} FROM c WHERE schedule_student_number IS NOT NULL
     student_column: schedule_student_number
     cube_rows_query:
       dimensions:
@@ -1717,7 +1717,7 @@ sheets:
       SELECT region, schedule_student_number{dims}
       FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
       WHERE enroll_status = 0 AND participation_group = 'Combo'
-        AND expected_round_selection = 'BOY' AND {where}
+        AND expected_round_selection = 'BOY' AND {where} AND schedule_student_number IS NOT NULL
     student_column: schedule_student_number
     cube_rows_query:
       dimensions:
@@ -1814,7 +1814,7 @@ sheets:
       SELECT school, grade_level, schedule_student_number{dims}
       FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
       WHERE enroll_status = 0 AND participation_group = 'Combo'
-        AND expected_round_selection = 'BOY' AND {where}
+        AND expected_round_selection = 'BOY' AND {where} AND schedule_student_number IS NOT NULL
     student_column: schedule_student_number
     cube_rows_query:
       dimensions:
@@ -1918,7 +1918,7 @@ sheets:
       SELECT region, schedule_student_number{dims}
       FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
       WHERE enroll_status = 0 AND participation_group = 'Combo'
-        AND expected_round_selection = 'Current' AND {where}
+        AND expected_round_selection = 'Current' AND {where} AND schedule_student_number IS NOT NULL
     student_column: schedule_student_number
     cube_rows_query:
       dimensions:
@@ -2022,7 +2022,7 @@ sheets:
       SELECT school, grade_level, schedule_student_number{dims}
       FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
       WHERE enroll_status = 0 AND participation_group = 'Combo'
-        AND expected_round_selection = 'Current' AND {where}
+        AND expected_round_selection = 'Current' AND {where} AND schedule_student_number IS NOT NULL
     student_column: schedule_student_number
     cube_rows_query:
       dimensions:
@@ -2247,7 +2247,7 @@ sheets:
             WHEN d = 1 THEN '1 Level Growth' WHEN d = 0 THEN 'No Change' ELSE '1+ Negative Growth' END AS growth
         FROM s
       )
-      SELECT grade_level, section_number, growth, schedule_student_number{dims} FROM c
+      SELECT grade_level, section_number, growth, schedule_student_number{dims} FROM c WHERE schedule_student_number IS NOT NULL
     student_column: schedule_student_number
     cube_rows_query:
       dimensions:
@@ -2361,7 +2361,7 @@ sheets:
     rows_sql: |-
       SELECT academic_year, expected_test, measure_standard_level, schedule_student_number{dims}
       FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
-      WHERE model_type = 'BM' AND measure_standard = 'Composite' AND {where}
+      WHERE model_type = 'BM' AND measure_standard = 'Composite' AND {where} AND schedule_student_number IS NOT NULL
     student_column: schedule_student_number
     cube_rows_query:
       dimensions:
@@ -2470,7 +2470,7 @@ sheets:
     rows_sql: |-
       SELECT academic_year, expected_test, cohort, measure_standard_level, schedule_student_number{dims}
       FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
-      WHERE model_type = 'BM' AND measure_standard = 'Composite' AND {where}
+      WHERE model_type = 'BM' AND measure_standard = 'Composite' AND {where} AND schedule_student_number IS NOT NULL
     student_column: schedule_student_number
     cube_rows_query:
       dimensions:
@@ -2691,7 +2691,7 @@ sheets:
     rows_sql: |-
       SELECT region, school, measure_standard_level, schedule_student_number{dims}
       FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
-      WHERE model_type = 'BM' AND measure_standard = 'Composite' AND measure_standard_level IS NOT NULL AND {where}
+      WHERE model_type = 'BM' AND measure_standard = 'Composite' AND measure_standard_level IS NOT NULL AND {where} AND schedule_student_number IS NOT NULL
     student_column: schedule_student_number
     cube_rows_query:
       dimensions:
@@ -2855,7 +2855,7 @@ sheets:
     rows_sql: |-
       SELECT grade_level, expected_test, measure_standard_level, schedule_student_number{dims}
       FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
-      WHERE model_type = 'BM' AND measure_standard = 'Composite' AND measure_standard_level IS NOT NULL AND {where}
+      WHERE model_type = 'BM' AND measure_standard = 'Composite' AND measure_standard_level IS NOT NULL AND {where} AND schedule_student_number IS NOT NULL
     student_column: schedule_student_number
     cube_rows_query:
       dimensions:
@@ -3027,7 +3027,7 @@ sheets:
       SELECT academic_year, state, expected_test, grade_level, expected_measure_standard, schedule_student_number{dims}
       FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
       WHERE model_type = 'BM' AND grade_level IN (0, 1, 2) AND region IS NOT NULL AND academic_year IN (2025, 2026)
-        AND expected_measure_standard != 'Composite' AND {where} AND measure_standard_score IS NOT NULL
+        AND expected_measure_standard != 'Composite' AND {where} AND measure_standard_score IS NOT NULL AND schedule_student_number IS NOT NULL
     student_column: schedule_student_number
     cube_rows_query:
       dimensions:
@@ -3050,6 +3050,10 @@ sheets:
           operator: equals
           values:
             - standard
+        # A student counts in a cell only with a score there, as the
+        # dashboard's rows_sql requires; avg_scale_score skips nulls too.
+        - member: student_assessment_scores_view.scale_score
+          operator: set
         - member: student_assessment_scores_view.grade_level
           operator: in
           values:
@@ -3211,7 +3215,7 @@ sheets:
       SELECT academic_year, region, expected_test, grade_level, expected_measure_standard, schedule_student_number{dims}
       FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
       WHERE model_type = 'BM' AND grade_level IN (0, 1, 2) AND region IS NOT NULL AND academic_year IN (2025, 2026)
-        AND expected_measure_standard != 'Composite' AND {where} AND measure_standard_score IS NOT NULL
+        AND expected_measure_standard != 'Composite' AND {where} AND measure_standard_score IS NOT NULL AND schedule_student_number IS NOT NULL
     student_column: schedule_student_number
     cube_rows_query:
       dimensions:
@@ -3234,6 +3238,10 @@ sheets:
           operator: equals
           values:
             - standard
+        # A student counts in a cell only with a score there, as the
+        # dashboard's rows_sql requires; avg_scale_score skips nulls too.
+        - member: student_assessment_scores_view.scale_score
+          operator: set
         - member: student_assessment_scores_view.grade_level
           operator: in
           values:
@@ -3390,7 +3398,7 @@ sheets:
       SELECT academic_year, school, expected_test, grade_level, expected_measure_standard, schedule_student_number{dims}
       FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
       WHERE model_type = 'BM' AND grade_level IN (0, 1, 2) AND region IS NOT NULL AND academic_year IN (2025, 2026)
-        AND expected_measure_standard != 'Composite' AND {where} AND measure_standard_score IS NOT NULL
+        AND expected_measure_standard != 'Composite' AND {where} AND measure_standard_score IS NOT NULL AND schedule_student_number IS NOT NULL
     student_column: schedule_student_number
     cube_rows_query:
       dimensions:
@@ -3413,6 +3421,10 @@ sheets:
           operator: equals
           values:
             - standard
+        # A student counts in a cell only with a score there, as the
+        # dashboard's rows_sql requires; avg_scale_score skips nulls too.
+        - member: student_assessment_scores_view.scale_score
+          operator: set
         - member: student_assessment_scores_view.grade_level
           operator: in
           values:
@@ -3573,7 +3585,7 @@ sheets:
       SELECT academic_year, school, advisory, expected_test, grade_level, expected_measure_standard, schedule_student_number{dims}
       FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
       WHERE model_type = 'BM' AND grade_level IN (0, 1, 2) AND region IS NOT NULL AND academic_year IN (2025, 2026)
-        AND expected_measure_standard != 'Composite' AND {where} AND measure_standard_score IS NOT NULL
+        AND expected_measure_standard != 'Composite' AND {where} AND measure_standard_score IS NOT NULL AND schedule_student_number IS NOT NULL
     student_column: schedule_student_number
     cube_rows_query:
       dimensions:
@@ -3597,6 +3609,10 @@ sheets:
           operator: equals
           values:
             - standard
+        # A student counts in a cell only with a score there, as the
+        # dashboard's rows_sql requires; avg_scale_score skips nulls too.
+        - member: student_assessment_scores_view.scale_score
+          operator: set
         - member: student_assessment_scores_view.grade_level
           operator: in
           values:
@@ -3779,7 +3795,7 @@ sheets:
           IFNULL(measure_standard_level, 'Blank') AS measure_standard_level)
         FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
         WHERE model_type = 'BM' AND expected_test = 'BOY' AND enroll_status = 0)
-      WHERE {where}
+      WHERE {where} AND schedule_student_number IS NOT NULL
     student_column: schedule_student_number
     cube_rows_query:
       dimensions:
