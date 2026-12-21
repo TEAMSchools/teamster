@@ -4498,7 +4498,7 @@ rules:
         AND x.response_type_code IS NULL
       WHERE a.type = 'dibels' AND aa.test_type = 'Benchmark' AND x.assessment_expectation_key IS NULL
     expected: [280, 450]
-    kind: owner_question
+    kind: cube_fix
     task: https://app.asana.com/1/913513768672/task/1221667171527141
     sheets:
       - Region Overview BM - Composite Performance by School
@@ -4527,7 +4527,7 @@ rules:
       HAVING COUNTIF(measure_standard != 'Composite' AND measure_standard_level IS NOT NULL) > 0
         AND COUNTIF(measure_standard = 'Composite' AND measure_standard_level IS NOT NULL) = 0
     expected: [320, 500]
-    kind: owner_question
+    kind: cube_fix
     task: https://app.asana.com/1/913513768672/task/1221667779440053
     sheets:
       - LP - Report Card Audit
@@ -4548,7 +4548,7 @@ rules:
       WHERE model_type = 'BM' AND expected_test = 'BOY' AND enroll_status = 0
         AND measure_standard IS NULL AND schedule_student_number IS NOT NULL
     expected: [350, 550]
-    kind: owner_question
+    kind: deliberate
     task: https://app.asana.com/1/913513768672/task/1221672379256481
     sheets:
       - LP - Report Card Audit
