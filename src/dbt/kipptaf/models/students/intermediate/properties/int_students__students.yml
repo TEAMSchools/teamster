@@ -130,13 +130,6 @@ models:
         config:
           meta:
             contains_pii: true
-      - name: college_match_gpa_band
-        description: >-
-          college_match_gpa in KIPP Forward's bands: 3.50+, 3.00-3.49,
-          2.50-2.99, 2.00-2.49, <2.00, or No GPA when the GPA is null.
-        config:
-          meta:
-            contains_pii: true
       - name: student_email
         description: >-
           The student's Google Workspace address at the teamstudents.org domain.

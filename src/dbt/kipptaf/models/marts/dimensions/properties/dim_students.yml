@@ -79,11 +79,11 @@ models:
             source_model: int_students__students
             source_column: salesforce_contact_id
             contains_pii: true
-      - name: ktc_cohort
+      - name: high_school_class_year
         data_type: int64
         description: >-
-          The student's KIPP Through College cohort: the high school class year
-          on their KIPP Alumni Database contact. It can differ from the
+          The high school class the student belongs to, as KIPP Forward tracks
+          it: the class year on their alumni contact. It can differ from the
           graduation year of their enrollment. Null for students with no alumni
           contact or no class year on it.
         config:
@@ -106,15 +106,6 @@ models:
             source_system: Salesforce (KIPPADB)
             source_model: int_students__students
             source_column: college_match_display_gpa
-
-      - name: college_match_gpa_band
-        data_type: string
-        description: >-
-          college_match_gpa in KIPP Forward's bands: 3.50+, 3.00-3.49,
-          2.50-2.99, 2.00-2.49, <2.00, or No GPA when the GPA is null.
-        config:
-          meta:
-            contains_pii: true
 
       - name: email
         data_type: string

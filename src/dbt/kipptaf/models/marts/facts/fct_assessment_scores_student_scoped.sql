@@ -163,8 +163,6 @@ left join
     on ca.test_type = b.test_type
     and ca.scope = b.scope
     and ca.subject_area = b.subject_area
-    -- every sitting is held to this year's benchmarks, as CARAT reports them
-    and b.academic_year = {{ var("current_academic_year") }}
 
 union all
 
@@ -230,8 +228,6 @@ left join
     on pa.test_type = b.test_type
     and pa.scope = b.scope
     and pa.subject_area = b.subject_area
-    -- every sitting is held to this year's benchmarks, as CARAT reports them
-    and b.academic_year = {{ var("current_academic_year") }}
 
 union all
 

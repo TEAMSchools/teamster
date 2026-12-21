@@ -1,16 +1,16 @@
 models:
   - name: int_assessments__college_benchmarks
     description: >-
-      KIPP Forward's two readiness benchmarks for each college-entrance test
-      section, from the CARAT scaffold sheet. One row per academic year, test
-      type (Official or Practice), test and section. A section with no
-      College-Ready benchmark (ACT English and Science, the SAT and PSAT
-      subscores) has no row.
+      The readiness benchmarks every college-entrance sitting is held to, as
+      CARAT reports them: the current year's benchmarks for each test type, test
+      and section, whatever year the sitting was in. One row per test type
+      (Official or Practice), test and section. A section with no College-Ready
+      benchmark (ACT English and Science, the SAT and PSAT subscores) has no
+      row.
     data_tests:
       - dbt_utils.unique_combination_of_columns:
           arguments:
             combination_of_columns:
-              - academic_year
               - test_type
               - scope
               - subject_area
@@ -18,7 +18,9 @@ models:
             severity: error
     columns:
       - name: academic_year
-        description: The academic year the benchmarks apply to.
+        description: >-
+          The academic year whose benchmarks apply: the latest year at or before
+          the current one that the CARAT Scaffold sets them for.
       - name: test_type
         description: >-
           Official or Practice. The two share section names, so every join on

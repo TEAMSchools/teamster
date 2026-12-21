@@ -237,7 +237,23 @@ with
 
     -- KIPP Forward's college-entrance goals, set network-wide. A by-grade
     -- threshold the sheet states no goal for at that grade carries no grade
-    -- and only repeats the all-grades row, so it is left out.
+    -- and only repeats the all-grades row, so it is not a stated goal.
+    college_goal_rows as (
+        select
+            academic_year,
+            test_type,
+            grade_level,
+            expected_scope,
+            expected_subject_area,
+            expected_goal_subtype,
+            expected_goal_type,
+            expected_metric_goal,
+            expected_min_score,
+
+            goal_branch = 'All Grades' or grade_level is not null as is_stated_goal,
+        from {{ ref("int_google_sheets__kippfwd__goals_unpivot") }}
+    ),
+
     college_goals as (
         select
             academic_year,
@@ -252,8 +268,8 @@ with
             cast(expected_min_score as float64) as min_score,
 
             'college' as goal_scope,
-        from {{ ref("int_google_sheets__kippfwd__goals_unpivot") }}
-        where goal_branch = 'All Grades' or grade_level is not null
+        from college_goal_rows
+        where is_stated_goal
     )
 
 select

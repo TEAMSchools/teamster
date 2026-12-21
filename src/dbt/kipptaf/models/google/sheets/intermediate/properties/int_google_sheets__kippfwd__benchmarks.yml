@@ -1,0 +1,113 @@
+models:
+  - name: int_google_sheets__kippfwd__benchmarks
+    description: >-
+      KIPP Forward's two readiness benchmarks for each college-entrance test
+      section, from the CARAT Scaffold tab. One row per academic year, test type
+      (Official or Practice), test and section. A section with no College-Ready
+      benchmark (ACT English and Science, the SAT and PSAT subscores) has no
+      row. is_current_benchmark marks the year whose benchmarks apply now.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns:
+              - academic_year
+              - test_type
+              - scope
+              - subject_area
+          config:
+            severity: error
+    columns:
+      - name: academic_year
+        data_type: int64
+        description: The academic year the Scaffold sets the benchmarks for.
+      - name: test_type
+        data_type: string
+        description: >-
+          Official or Practice. The two share section names, so every join on
+          this model includes it.
+      - name: scope
+        data_type: string
+        description: The test, such as SAT, PSAT10, PSAT 8/9 or ACT.
+      - name: subject_area
+        data_type: string
+        description: >-
+          The section, such as Combined, EBRW or Math. Combined is the SAT or
+          PSAT total; Composite is the ACT total.
+      - name: hs_grad_ready_min_score
+        data_type: int64
+        description: The lowest scale score that counts as HS Grad-Ready.
+      - name: college_ready_min_score
+        data_type: int64
+        description: The lowest scale score that counts as College-Ready.
+      - name: is_current_benchmark
+        data_type: boolean
+        description: >-
+          True on the latest year at or before the current academic year that
+          the Scaffold sets this test, test type and section's benchmarks for.
+          When the academic year rolls over before the Scaffold has the new
+          year's rows, the previous year's benchmarks stay current. A year after
+          the current one is never current.
+
+unit_tests:
+  - name: unit_int_google_sheets__kippfwd__benchmarks_current_year
+    description: >-
+      With the current year at 2027, a section the Scaffold sets only for 2026
+      keeps 2026 as current. A section set for 2026 and 2028 keeps 2026, since
+      2028 has not started. A section set only for 2023 keeps 2023. Score Change
+      rows and rows with no College-Ready benchmark give none.
+    model: int_google_sheets__kippfwd__benchmarks
+    overrides:
+      vars:
+        current_academic_year: 2027
+    given:
+      - input: ref("stg_google_sheets__kippfwd__scaffold")
+        format: sql
+        rows: |
+          select
+            2026 as academic_year,
+            'Official' as expected_test_type,
+            'SAT' as expected_scope,
+            'Combined' as expected_subject_area,
+            'Scale Score' as expected_score_category,
+            880 as hs_grad_ready_min_score,
+            1010 as college_ready_min_score
+          union all
+          select 2026, 'Practice', 'SAT', 'Combined', 'Scale Score', 880, 1010
+          union all
+          select 2028, 'Practice', 'SAT', 'Combined', 'Scale Score', 900, 1030
+          union all
+          select 2023, 'Practice', 'ACT', 'Composite', 'Scale Score', 16, 21
+          union all
+          select 2026, 'Official', 'SAT', 'Combined', 'Score Change', 50, 100
+          union all
+          select 2026, 'Official', 'SAT', 'Reading', 'Scale Score', 20, null
+    expect:
+      rows:
+        - {
+            academic_year: 2026,
+            test_type: Official,
+            scope: SAT,
+            subject_area: Combined,
+            is_current_benchmark: true,
+          }
+        - {
+            academic_year: 2026,
+            test_type: Practice,
+            scope: SAT,
+            subject_area: Combined,
+            is_current_benchmark: true,
+          }
+        - {
+            academic_year: 2028,
+            test_type: Practice,
+            scope: SAT,
+            subject_area: Combined,
+            is_current_benchmark: false,
+          }
+        - {
+            academic_year: 2023,
+            test_type: Practice,
+            scope: ACT,
+            subject_area: Composite,
+            is_current_benchmark: true,
+          }

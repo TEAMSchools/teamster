@@ -196,20 +196,6 @@ select
     if(fa.student_number is not null, fa.city, p.city) as city,
     if(fa.student_number is not null, fa.state, p.state) as state,
     if(fa.student_number is not null, fa.zip, p.zip) as zip,
-
-    case
-        when adb.college_match_display_gpa >= 3.50
-        then '3.50+'
-        when adb.college_match_display_gpa >= 3.00
-        then '3.00-3.49'
-        when adb.college_match_display_gpa >= 2.50
-        then '2.50-2.99'
-        when adb.college_match_display_gpa >= 2.00
-        then '2.00-2.49'
-        when adb.college_match_display_gpa < 2.00
-        then '<2.00'
-        else 'No GPA'
-    end as college_match_gpa_band,
 from {{ ref("stg_powerschool__students") }} as p
 left join
     finalsite_address as fa
@@ -392,20 +378,6 @@ select
     cast(null as string) as city,
     cast(null as string) as state,
     cast(null as string) as zip,
-
-    case
-        when adb.college_match_display_gpa >= 3.50
-        then '3.50+'
-        when adb.college_match_display_gpa >= 3.00
-        then '3.00-3.49'
-        when adb.college_match_display_gpa >= 2.50
-        then '2.50-2.99'
-        when adb.college_match_display_gpa >= 2.00
-        then '2.00-2.49'
-        when adb.college_match_display_gpa < 2.00
-        then '<2.00'
-        else 'No GPA'
-    end as college_match_gpa_band,
 from {{ ref("int_focus__students") }} as s
 -- Joined on Focus's own prefixed id. Both sides are Focus-native, so
 -- stripping the 8400 prefix on each just to match them back up is a
