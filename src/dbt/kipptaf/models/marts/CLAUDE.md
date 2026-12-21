@@ -162,8 +162,8 @@ Marts default to `materialized: view`;
 exceptions. Before moving a table mart to a view, weigh its reads, not only its
 builds and tests: every read of a view pays for the view's query, so a mart read
 thousands of times a month can cost more as a view than its table builds cost.
-`dim_dates` stays a table because a range join filters it before the join only
-as a table. The table-materialized assessment marts share
+The restructure-measure-ship steps for that call are in the `table-minimization`
+skill. The table-materialized assessment marts share
 `int_assessments__response_rollup`'s cron tick — Cube is their only consumer,
 and its `proficiency_rollup` pre-aggregation follows the scores fact's rebuilds,
 so an eager view would buy no freshness.

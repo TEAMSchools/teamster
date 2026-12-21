@@ -11,10 +11,11 @@ models:
       restricted to students holding a valid enrollment status, and students in
       an out-of-district placement are excluded.
 
-      Network-wide, Miami included. Miami held 5,378 AY2026 rows in prod as of
-      2026-08-27, but that was a partial picture: the ES/MS assessment leg
-      dropped Miami on `not co.is_out_of_district`, which was null for Miami
-      until #5038, while the other union legs let it through. Ratified on #4996.
+      Every module type the assessment tagging app assigns is kept, WPP
+      included. An assessment with no module type is not an official assessment
+      and is left out, as is a week in which a student took no assessment.
+
+      Network-wide, Miami included.
     data_tests:
       - dbt_utils.unique_combination_of_columns:
           arguments:

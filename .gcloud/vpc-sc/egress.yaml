@@ -37,3 +37,18 @@
           - permission: bigquery.tables.getData
     resources:
       - projects/1084591168360
+
+# The Claude runner pilot's nodes sit on this project's Shared VPC, so their
+# image pulls from the pilot project's own registry leave the perimeter. A
+# pull's first registry request carries no identity, which only ANY_IDENTITY
+# matches; the rule stays limited to reading the pilot project's images.
+- title: claude-runner-nodes-pull-own-images
+  egressFrom:
+    identityType: ANY_IDENTITY
+  egressTo:
+    operations:
+      - serviceName: artifactregistry.googleapis.com
+        methodSelectors:
+          - method: artifactregistry.googleapis.com/DockerRead
+    resources:
+      - projects/512433820385

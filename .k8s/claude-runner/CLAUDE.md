@@ -13,7 +13,8 @@ Claude writes these files and never applies them. Every `kubectl`, `gcloud`,
 - `proxies/`: manifests for namespace `claude-proxies`. One file per proxy, plus
   `namespace.yaml` (default-deny) and `onepassword-items.yaml`.
 - `runner/`: the runner image, its session wrapper, and namespace
-  `claude-runner`: `job-template.yaml`, egress, the Oracle `OnePasswordItem`.
+  `claude-runner`: `job-template.yaml`, egress, the Oracle and known-hosts
+  `OnePasswordItem`s.
 - `orchestrator/`: the orchestrator image and `spawn-runner` hook, and namespace
   `claude-orchestrator`: the Deployment, its egress, the environment key's
   `OnePasswordItem`, `rbac.yaml` (the only RBAC), and `admission-policy.yaml`.
@@ -28,9 +29,9 @@ Claude writes these files and never applies them. Every `kubectl`, `gcloud`,
   reaches it: its NetworkPolicy has no ingress rule.
 - `claude-runner`: one runner Job per session. The pod mounts no service account
   token and has no RBAC, so a session reads only its own work order (mounted)
-  and PowerSchool's Oracle login (environment variables from a synced Secret).
-  The environment key stays in `claude-orchestrator`, which a session cannot
-  reach.
+  and PowerSchool's Oracle login (environment variables from a synced Secret),
+  plus the proxy's public SSH host key (`known_hosts`, mounted). The environment
+  key stays in `claude-orchestrator`, which a session cannot reach.
 - `claude-proxies`: every proxy and the 1Password operator's synced Secrets. The
   runner reaches only each proxy's port, never this namespace's API objects.
 
@@ -43,7 +44,7 @@ Claude writes these files and never applies them. Every `kubectl`, `gcloud`,
   pre-warm request). Its output never carries the work order, email, or account
   ID.
 - The template is baked into the orchestrator image: a `job-template.yaml` edit
-  needs an orchestrator rebuild.
+  needs an orchestrator rebuild, including the `known-hosts` volume.
 - The Role grants `create` on `jobs` and `secrets` and `get` on `jobs` in
   `claude-runner`, nothing else. RBAC cannot limit what a Job contains, so
   `admission-policy.yaml` denies a Job whose image, service account,
@@ -113,9 +114,8 @@ Claude writes these files and never applies them. Every `kubectl`, `gcloud`,
   would likely lock the orchestrator out of the internal endpoint.
 - No NetworkPolicy here covers the 1Password Connect server or operator. Connect
   reaches 1Password on 443 through the NAT.
-- The runner's FQDN allowlist assumes every Anthropic call, the git proxy
-  included, goes to `api.anthropic.com`. Unverified against the runner's network
-  requirements; a blocked connection in the first runner session is the sign.
+- `api.anthropic.com` is the only Anthropic host in the runner's FQDN allowlist,
+  and sessions run with it alone.
 - This repo is public, so the org, folder, billing account, and subnet ranges
   are not written here. To fill a `.gcloud/claude-runner/` placeholder, hand the
   user the lookup: `gcloud projects get-ancestors teamster-332318` (org and
@@ -127,21 +127,29 @@ Claude writes these files and never applies them. Every `kubectl`, `gcloud`,
 ## 1Password items
 
 The operator needs its own Connect server and a token for one vault of pilot
-copies (Part B of the plan, hand-off). Item titles are in each folder's
-`onepassword-items.yaml`. Each field name below is a Secret key a pod reads, so
-name the fields exactly. A built-in field can sync under a different key: verify
-with the check in `.k8s/CLAUDE.md`, _1Password Connect secret keys_.
+copies (Part B of the plan, hand-off). Copy each prod item from the Data Team
+vault whole, keeping its title and field names: the manifests read prod's keys.
+Item titles are in each folder's `onepassword-items.yaml`. Only the extras below
+are the pilot's own.
 
-| Item                             | Fields                                                                                                                            |
-| -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| Overgrad API Key                 | `api_key`                                                                                                                         |
-| DeansList Newark API Keys        | one field per school, named by the school id (digits only), plus `subdomain`                                                      |
-| Renaissance SFTP                 | `username`, `password`                                                                                                            |
-| Illuminate DB                    | `userlist.txt`: one line, `"<user>" "<password>"`                                                                                 |
-| Active Directory Bind            | `bind_dn`, `bind_password`, `ca.crt` (the AD CA certificate)                                                                      |
-| PowerSchool Newark SSH           | `username`, `password`, `known_hosts` (from `ssh-keyscan -t rsa -p <port> <host>`, in `[host]:port` form when the port is not 22) |
-| PowerSchool Newark Oracle        | `username`, `password`, `database` (the Oracle service name); synced into `claude-runner`                                         |
-| Claude Runner Environment Secret | `environment-secret`; synced into `claude-orchestrator` only                                                                      |
+| Pilot item (a copy of prod's, unless marked)  | What the pilot reads, and its own extras                                                                                                                                         |
+| --------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Overgrad API - Newark                         | `credential`                                                                                                                                                                     |
+| DeansList API - Newark                        | the whole item: one field per school id, plus `subdomain`                                                                                                                        |
+| RenLearning SFTP Exports - Miami              | `username`, `password`. Extra: `host_key`, the proxy's private host key (`ssh-keygen -t ecdsa -b 384 -N '' -f host_key`)                                                         |
+| Illuminate ODBC                               | `username`, `password`; PgBouncer writes its auth file from them at start                                                                                                        |
+| Active Directory Service Account              | `password`. Extra: `bind_dn`, the account's full DN (`distinguished_name` in `kipptaf_ldap.stg_ldap__user_person`); slapd rejects prod's `DOMAIN\user` `username`                |
+| PowerSchool SSH - Newark                      | `username`, `password`                                                                                                                                                           |
+| SSH Known Hosts                               | `known_hosts.txt`: the PowerSchool tunnel and `renlearn-sftp` check vendor host keys against it. Extra: the Renaissance host's ECDSA line (see _Third-party behavior_, sshpiper) |
+| PowerSchool DB - Newark                       | `username`, `password`, `database`; synced into `claude-runner`                                                                                                                  |
+| Claude Runner Known Hosts (pilot only)        | a Document item whose file is named `known_hosts.txt`: one line, `renlearn-sftp.claude-proxies.svc ecdsa-sha2-nistp384 <base64 from host_key.pub>`; synced into `claude-runner`  |
+| Claude Runner Environment Secret (pilot only) | `environment-secret`; synced into `claude-orchestrator` only                                                                                                                     |
+
+The operator re-reads items on a timer. To sync an item edit now, restart the
+operator, not the Connect server:
+`kubectl -n onepassword-connect rollout restart deploy/onepassword-connect-operator`.
+A mounted file updates in a running pod; a proxy that reads its Secret only at
+start needs its own restart after the sync.
 
 ## Runner settings
 
@@ -186,26 +194,33 @@ a password_. Do not widen it: no new proxy may pass a credential-changing call.
   (`token_uri`); change both together.
 - GKE metadata server (Workload Identity tokens): the runner and
   `directory-proxy` allow 169.254.169.252 port 988 and 169.254.169.254 port 80.
+  Those 2 are enough, Workload Identity included, under GKE Sandbox (gVisor).
   Google's network policy page reportedly also lists port 987 on .252 and, on
-  Dataplane V2, port 8080 on .254 (unverified: read only through search
-  summaries). If either pod fails to get a Google token, add those 2 ports to
-  both policies and their tests before suspecting IAM. Workload Identity inside
-  a GKE Sandbox (gVisor) pod is also unverified.
+  Dataplane V2, port 8080 on .254 (read only through search summaries). If a pod
+  ever fails to get a Google token, add those 2 ports to both policies and their
+  tests before suspecting IAM.
 - sshpiper (`farmer1992/sshpiperd`, `full-v1.6.4`): the YAML plugin cannot send
   a fixed password upstream. Its `to.password` field exists in the source, but
   `OverridePassword` returns nothing, and the README marks it unimplemented. The
   Kubernetes plugin can (`password_secret`), but it needs a service account,
   RBAC, and a CRD in `claude-proxies`. So `renlearn-sftp` uses the Lua plugin
   (`sshpiper_on_password` returns `host`, `username`, `password`,
-  `known_hosts_data`). Unverified: the plugin path `/sshpiperd/plugins/lua`,
-  that `io.open` works in its Lua state, and that the upstream table's password
-  key is `password`. Host keys regenerate in `/tmp` on each pod start, so the
-  runner's SFTP client must not pin the proxy's host key. The daemon runs with
-  `--disable-local-forwarding`, `--disable-remote-forwarding`, and
-  `--allowed-channel-types=session` (all present in the v1.6.4 `main.go`), so
-  the session cannot tunnel through the vendor server. The Lua
-  `known_hosts_data` must never be empty: an empty value skips upstream host-key
-  verification.
+  `known_hosts_data`) from the plugin at `/sshpiperd/plugins/lua`. The proxy
+  loads one fixed host key (`--server-key`, which turns off key generation) from
+  the RenLearning SFTP Exports - Miami item's `host_key`. The runner's
+  `SSHResource` checks it against the `known_hosts` mounted at
+  `/etc/secret-volume`, so rotating `host_key` means updating the Claude Runner
+  Known Hosts item too. The daemon runs with `--disable-local-forwarding`,
+  `--disable-remote-forwarding`, and `--allowed-channel-types=session` (all
+  present in the v1.6.4 `main.go`), so the session cannot tunnel through the
+  vendor server. The Lua `known_hosts_data` is the copy of prod's SSH Known
+  Hosts document, read whole; the script refuses an empty file, because an empty
+  value skips upstream host-key verification. sshpiper takes it as raw text and
+  finds the vendor's line among the other hosts. It negotiates ECDSA with the
+  Renaissance server, so the pilot copy needs that host's ECDSA line; prod's
+  file has only its ED25519 key. Scan both types in one
+  `ssh-keyscan -t ed25519,ecdsa <host>`, and take the ECDSA line only if the
+  scanned ED25519 key matches prod's.
 - PgBouncer (`edoburu/pgbouncer`, `v1.26.1-p1`): `auth_type = trust` still needs
   the user in `auth_file`. With no `user=` in `[databases]`, the client's own
   user selects the `auth_file` entry, and its password goes upstream. Empty

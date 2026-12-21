@@ -10,11 +10,12 @@ models:
       exist, and attendance is joined onto it downstream rather than the other
       way round.
 
-      Days come from dim_dates rather than the school calendar, because the
-      Focus calendar emits in-session days only and would leave Miami with no
-      break-day rows from AY2026 forward while the NJ regions had them. The
-      school calendar is instead left-joined to stamp is_in_session_day, so a
-      day the calendar does not carry is simply not in session.
+      Days are generated from each stint's window rather than read from the
+      school calendar, because the Focus calendar emits in-session days only and
+      would leave Miami with no break-day rows from AY2026 forward while the NJ
+      regions had them. The school calendar is instead left-joined to stamp
+      is_in_session_day, so a day the calendar does not carry is simply not in
+      session.
 
       Each stint's day window is clamped to its school's own academic year --
       from the year's first in-session day to its last, capped at today. That
@@ -227,18 +228,6 @@ unit_tests:
             membershipvalue: 1.0
             week_start_date: 2024-09-02
             week_end_date: 2024-09-06
-      - input: ref('dim_dates')
-        rows:
-          - date_key: 2024-09-01
-          - date_key: 2024-09-02
-          - date_key: 2024-09-03
-          - date_key: 2024-09-04
-          - date_key: 2024-09-05
-          - date_key: 2024-09-06
-          - date_key: 2024-09-07
-          - date_key: 2024-09-08
-          - date_key: 2024-09-09
-          - date_key: 2024-09-10
       - input: ref('int_students__calendar_week')
         rows:
           - schoolid: 101
@@ -260,12 +249,22 @@ unit_tests:
         rows:
           - schoolid: 101
             _dbt_source_project: kippnewark
+            academic_year: 2024
             term: Q1
             semester: S1
             term_start_date: 2024-09-03
             term_end_date: 2024-11-08
+          # another year's term over the same dates must not match
+          - schoolid: 101
+            _dbt_source_project: kippnewark
+            academic_year: 2023
+            term: Q4
+            semester: S2
+            term_start_date: 2024-09-03
+            term_end_date: 2024-11-08
           - schoolid: 101
             _dbt_source_project: kippcamden
+            academic_year: 2024
             term: Q2
             semester: S1
             term_start_date: 2024-09-01
@@ -388,12 +387,6 @@ unit_tests:
             insession: 1
             is_in_session: true
             membershipvalue: 1.0
-      - input: ref('dim_dates')
-        rows:
-          - date_key: 2024-09-03
-          - date_key: 2024-09-04
-          - date_key: 2024-09-05
-          - date_key: 2024-09-06
       - input: ref('int_students__calendar_week')
         rows:
           - schoolid: 201
@@ -405,6 +398,7 @@ unit_tests:
         rows:
           - schoolid: 201
             _dbt_source_project: kippmiami
+            academic_year: 2024
             term: Q1
             semester: S1
             term_start_date: 2024-09-03
@@ -463,14 +457,6 @@ unit_tests:
           union all select 101 as schoolid, 'kippnewark' as _dbt_source_project, 2024 as academic_year, date '2024-09-04' as date_value, 1 as insession, true as is_in_session, 1.0 as membershipvalue, date '2024-09-02' as week_start_date, date '2024-09-06' as week_end_date
           union all select 101 as schoolid, 'kippnewark' as _dbt_source_project, 2024 as academic_year, date '2024-09-05' as date_value, 1 as insession, true as is_in_session, 1.0 as membershipvalue, date '2024-09-02' as week_start_date, date '2024-09-06' as week_end_date
           union all select 101 as schoolid, 'kippnewark' as _dbt_source_project, 2024 as academic_year, date '2024-09-06' as date_value, 1 as insession, true as is_in_session, 1.0 as membershipvalue, date '2024-09-02' as week_start_date, date '2024-09-06' as week_end_date
-      - input: ref('dim_dates')
-        format: sql
-        rows: |
-          select date '2024-09-02' as date_key
-          union all select date '2024-09-03' as date_key
-          union all select date '2024-09-04' as date_key
-          union all select date '2024-09-05' as date_key
-          union all select date '2024-09-06' as date_key
       - input: ref('int_students__calendar_week')
         rows: []
       - input: ref('int_students__terms')
@@ -536,14 +522,6 @@ unit_tests:
           union all select 102 as schoolid, 'kippnewark' as _dbt_source_project, 2024 as academic_year, date '2024-09-04' as date_value, 1 as insession, true as is_in_session, 1.0 as membershipvalue, date '2024-09-02' as week_start_date, date '2024-09-06' as week_end_date
           union all select 102 as schoolid, 'kippnewark' as _dbt_source_project, 2024 as academic_year, date '2024-09-05' as date_value, 1 as insession, true as is_in_session, 1.0 as membershipvalue, date '2024-09-02' as week_start_date, date '2024-09-06' as week_end_date
           union all select 102 as schoolid, 'kippnewark' as _dbt_source_project, 2024 as academic_year, date '2024-09-06' as date_value, 1 as insession, true as is_in_session, 1.0 as membershipvalue, date '2024-09-02' as week_start_date, date '2024-09-06' as week_end_date
-      - input: ref('dim_dates')
-        format: sql
-        rows: |
-          select date '2024-09-02' as date_key
-          union all select date '2024-09-03' as date_key
-          union all select date '2024-09-04' as date_key
-          union all select date '2024-09-05' as date_key
-          union all select date '2024-09-06' as date_key
       - input: ref('int_students__calendar_week')
         rows: []
       - input: ref('int_students__terms')
@@ -603,14 +581,6 @@ unit_tests:
           union all select 101 as schoolid, 'kippnewark' as _dbt_source_project, 2024 as academic_year, date '2024-09-04' as date_value, 1 as insession, true as is_in_session, 1.0 as membershipvalue, date '2024-09-02' as week_start_date, date '2024-09-06' as week_end_date
           union all select 101 as schoolid, 'kippnewark' as _dbt_source_project, 2024 as academic_year, date '2024-09-05' as date_value, 1 as insession, true as is_in_session, 1.0 as membershipvalue, date '2024-09-02' as week_start_date, date '2024-09-06' as week_end_date
           union all select 101 as schoolid, 'kippnewark' as _dbt_source_project, 2024 as academic_year, date '2024-09-06' as date_value, 1 as insession, true as is_in_session, 1.0 as membershipvalue, date '2024-09-02' as week_start_date, date '2024-09-06' as week_end_date
-      - input: ref('dim_dates')
-        format: sql
-        rows: |
-          select date '2024-09-02' as date_key
-          union all select date '2024-09-03' as date_key
-          union all select date '2024-09-04' as date_key
-          union all select date '2024-09-05' as date_key
-          union all select date '2024-09-06' as date_key
       - input: ref('int_students__calendar_week')
         rows: []
       - input: ref('int_students__terms')
@@ -677,14 +647,6 @@ unit_tests:
           union all select 101 as schoolid, 'kippcamden' as _dbt_source_project, 2024 as academic_year, date '2024-09-04' as date_value, 1 as insession, true as is_in_session, 1.0 as membershipvalue, date '2024-09-02' as week_start_date, date '2024-09-06' as week_end_date
           union all select 101 as schoolid, 'kippcamden' as _dbt_source_project, 2024 as academic_year, date '2024-09-05' as date_value, 1 as insession, true as is_in_session, 1.0 as membershipvalue, date '2024-09-02' as week_start_date, date '2024-09-06' as week_end_date
           union all select 101 as schoolid, 'kippcamden' as _dbt_source_project, 2024 as academic_year, date '2024-09-06' as date_value, 1 as insession, true as is_in_session, 1.0 as membershipvalue, date '2024-09-02' as week_start_date, date '2024-09-06' as week_end_date
-      - input: ref('dim_dates')
-        format: sql
-        rows: |
-          select date '2024-09-02' as date_key
-          union all select date '2024-09-03' as date_key
-          union all select date '2024-09-04' as date_key
-          union all select date '2024-09-05' as date_key
-          union all select date '2024-09-06' as date_key
       - input: ref('int_students__calendar_week')
         rows: []
       - input: ref('int_students__terms')
@@ -754,14 +716,6 @@ unit_tests:
           union all select 101 as schoolid, 'kippnewark' as _dbt_source_project, 2024 as academic_year, date '2024-09-04' as date_value, 1 as insession, true as is_in_session, 1.0 as membershipvalue, date '2024-09-02' as week_start_date, date '2024-09-06' as week_end_date
           union all select 101 as schoolid, 'kippnewark' as _dbt_source_project, 2024 as academic_year, date '2024-09-05' as date_value, 1 as insession, true as is_in_session, 1.0 as membershipvalue, date '2024-09-02' as week_start_date, date '2024-09-06' as week_end_date
           union all select 101 as schoolid, 'kippnewark' as _dbt_source_project, 2024 as academic_year, date '2024-09-06' as date_value, 1 as insession, true as is_in_session, 1.0 as membershipvalue, date '2024-09-02' as week_start_date, date '2024-09-06' as week_end_date
-      - input: ref('dim_dates')
-        format: sql
-        rows: |
-          select date '2024-09-02' as date_key
-          union all select date '2024-09-03' as date_key
-          union all select date '2024-09-04' as date_key
-          union all select date '2024-09-05' as date_key
-          union all select date '2024-09-06' as date_key
       - input: ref('int_students__calendar_week')
         rows: []
       - input: ref('int_students__terms')
@@ -819,14 +773,6 @@ unit_tests:
           union all select 101 as schoolid, 'kippnewark' as _dbt_source_project, 2024 as academic_year, date '2024-09-04' as date_value, 1 as insession, true as is_in_session, 1.0 as membershipvalue, date '2024-09-02' as week_start_date, date '2024-09-06' as week_end_date
           union all select 101 as schoolid, 'kippnewark' as _dbt_source_project, 2024 as academic_year, date '2024-09-05' as date_value, 1 as insession, true as is_in_session, 1.0 as membershipvalue, date '2024-09-02' as week_start_date, date '2024-09-06' as week_end_date
           union all select 101 as schoolid, 'kippnewark' as _dbt_source_project, 2024 as academic_year, date '2024-09-06' as date_value, 1 as insession, true as is_in_session, 1.0 as membershipvalue, date '2024-09-02' as week_start_date, date '2024-09-06' as week_end_date
-      - input: ref('dim_dates')
-        format: sql
-        rows: |
-          select date '2024-09-02' as date_key
-          union all select date '2024-09-03' as date_key
-          union all select date '2024-09-04' as date_key
-          union all select date '2024-09-05' as date_key
-          union all select date '2024-09-06' as date_key
       - input: ref('int_students__calendar_week')
         rows: []
       - input: ref('int_students__terms')
@@ -887,14 +833,6 @@ unit_tests:
           union all select 101 as schoolid, 'kippnewark' as _dbt_source_project, 2024 as academic_year, date '2024-09-04' as date_value, 1 as insession, true as is_in_session, 1.0 as membershipvalue, date '2024-09-02' as week_start_date, date '2024-09-06' as week_end_date
           union all select 101 as schoolid, 'kippnewark' as _dbt_source_project, 2024 as academic_year, date '2024-09-05' as date_value, 1 as insession, true as is_in_session, 1.0 as membershipvalue, date '2024-09-02' as week_start_date, date '2024-09-06' as week_end_date
           union all select 101 as schoolid, 'kippnewark' as _dbt_source_project, 2024 as academic_year, date '2024-09-06' as date_value, 1 as insession, true as is_in_session, 1.0 as membershipvalue, date '2024-09-02' as week_start_date, date '2024-09-06' as week_end_date
-      - input: ref('dim_dates')
-        format: sql
-        rows: |
-          select date '2024-09-02' as date_key
-          union all select date '2024-09-03' as date_key
-          union all select date '2024-09-04' as date_key
-          union all select date '2024-09-05' as date_key
-          union all select date '2024-09-06' as date_key
       - input: ref('int_students__calendar_week')
         rows: []
       - input: ref('int_students__terms')
@@ -942,10 +880,6 @@ unit_tests:
         rows: |
           select 101 as schoolid, 'kippcamden' as _dbt_source_project, 2024 as academic_year, date '2024-09-02' as date_value, 1 as insession, true as is_in_session, 1.0 as membershipvalue, date '2024-09-02' as week_start_date, date '2024-09-06' as week_end_date
           union all select 102 as schoolid, 'kippnewark' as _dbt_source_project, 2024 as academic_year, date '2024-09-02' as date_value, 1 as insession, true as is_in_session, 1.0 as membershipvalue, date '2024-09-02' as week_start_date, date '2024-09-06' as week_end_date
-      - input: ref('dim_dates')
-        format: sql
-        rows: |
-          select date '2024-09-02' as date_key
       - input: ref('int_students__calendar_week')
         rows: []
       - input: ref('int_students__terms')
@@ -990,16 +924,6 @@ unit_tests:
           select 30 as schoolid, 'kippmiami' as _dbt_source_project, 2024 as academic_year, date '2024-09-03' as date_value, 1 as insession, true as is_in_session, 1.0 as membershipvalue, date '2024-09-02' as week_start_date, date '2024-09-06' as week_end_date
           union all select 30 as schoolid, 'kippmiami' as _dbt_source_project, 2024 as academic_year, date '2024-09-04' as date_value, 1 as insession, true as is_in_session, 1.0 as membershipvalue, date '2024-09-02' as week_start_date, date '2024-09-06' as week_end_date
           union all select 30 as schoolid, 'kippmiami' as _dbt_source_project, 2024 as academic_year, date '2024-09-05' as date_value, 1 as insession, true as is_in_session, 1.0 as membershipvalue, date '2024-09-02' as week_start_date, date '2024-09-06' as week_end_date
-      - input: ref('dim_dates')
-        format: sql
-        rows: |
-          select date '2024-07-01' as date_key
-          union all select date '2024-07-31' as date_key
-          union all select date '2024-09-02' as date_key
-          union all select date '2024-09-03' as date_key
-          union all select date '2024-09-04' as date_key
-          union all select date '2024-09-05' as date_key
-          union all select date '2024-09-06' as date_key
       - input: ref('int_students__calendar_week')
         rows: []
       - input: ref('int_students__terms')

@@ -1,0 +1,17 @@
+cubes:
+  # The dates input of the staff_work_history range join, bounded before the
+  # join. Cube emits every join as a LEFT JOIN, and BigQuery does not push an
+  # ON-clause bound into the dates side of a LEFT range join: it compares every
+  # work history period with every dim_dates row. The ceiling sits 2 years out,
+  # so future-dated hires and next-year queries resolve. There is no floor:
+  # nothing in the work history lineage guarantees a start date, so a floor would
+  # silently drop earlier periods.
+  # A single-table SELECT * cannot collide on column names, and dates has no
+  # joins for extends to inherit (.claude/rules/cube-authoring.md). Members and
+  # their contains_pii tags come from dates.
+  - name: staff_work_history_dates
+    extends: dates
+    public: false
+    sql: >
+      SELECT * FROM kipptaf_marts.dim_dates WHERE date_key <=
+      DATE_ADD(CURRENT_DATE('America/New_York'), INTERVAL 2 YEAR)

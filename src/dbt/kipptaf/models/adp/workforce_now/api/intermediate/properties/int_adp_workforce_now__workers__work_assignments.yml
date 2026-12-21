@@ -353,3 +353,9 @@ models:
       - name: worker_groups
         data_type: |
           ARRAY<STRUCT<groupCode STRUCT<codeValue STRING, longName STRING, shortName STRING, effectiveDate STRING>, nameCode STRUCT<codeValue STRING, longName STRING, shortName STRING, effectiveDate STRING>>>
+      - name: rn_assignment_status_effective_date
+        data_type: int64
+        description: >-
+          Rank of the worker record versions that carry the same assignment
+          status effective date for an assignment, newest version first. Filter
+          to 1 for one row per status change.

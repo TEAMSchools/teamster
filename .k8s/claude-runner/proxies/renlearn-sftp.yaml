@@ -1,7 +1,8 @@
 # sshpiper with the Lua plugin. The YAML plugin cannot send a stored password
 # upstream, so the route script does. The runner logs in as `renlearn` with the
 # fixed, non-secret password below; the script swaps in the real login, read
-# from the 1Password item's `username` and `password` fields.
+# from the 1Password item's `username` and `password` fields, and checks the
+# vendor's host key against the copy of prod's SSH Known Hosts document.
 ---
 apiVersion: v1
 kind: ConfigMap
@@ -17,6 +18,15 @@ data:
       return line
     end
 
+    -- An empty value would skip upstream host-key verification, so refuse it.
+    local function whole_file(path)
+      local f = assert(io.open(path, "r"))
+      local data = f:read("*a")
+      f:close()
+      assert(data ~= "", path .. " is empty")
+      return data
+    end
+
     function sshpiper_on_password(conn, password)
       if conn.sshpiper_user ~= "renlearn" or password ~= "renlearn-via-proxy" then
         return nil
@@ -25,7 +35,7 @@ data:
         host = "REPLACE_ME_RENLEARN_HOST:22",
         username = first_line("/etc/renlearn-secret/username"),
         password = first_line("/etc/renlearn-secret/password"),
-        known_hosts_data = [[REPLACE_ME_RENLEARN_KNOWN_HOSTS]],
+        known_hosts_data = whole_file("/etc/known-hosts/known_hosts.txt"),
       }
     end
 ---
@@ -61,7 +71,8 @@ spec:
           # farmer1992/sshpiperd full-v1.6.4 (multi-arch index digest)
           image: farmer1992/sshpiperd@sha256:20515e9a695d2ebfe730d443c05d085cd8291986b108d1a8e2eef7b5ed0f5773
           args:
-            - --server-key-dir=/tmp
+            # a fixed key, so the runner can pin it; this flag turns off key generation
+            - --server-key=/etc/sshpiper-host-key/host_key
             # no tunneling through the vendor's SFTP server to other hosts
             - --disable-local-forwarding
             - --disable-remote-forwarding
@@ -76,6 +87,12 @@ spec:
               readOnly: true
             - name: login
               mountPath: /etc/renlearn-secret
+              readOnly: true
+            - name: host-key
+              mountPath: /etc/sshpiper-host-key
+              readOnly: true
+            - name: known-hosts
+              mountPath: /etc/known-hosts
               readOnly: true
             - name: tmp
               mountPath: /tmp
@@ -100,6 +117,20 @@ spec:
                 path: username
               - key: password
                 path: password
+        - name: host-key
+          secret:
+            secretName: op-claude-renlearn-sftp
+            defaultMode: 288 # octal 0440
+            items:
+              - key: host_key
+                path: host_key
+        - name: known-hosts
+          secret:
+            secretName: op-claude-ssh-known-hosts
+            defaultMode: 288 # octal 0440
+            items:
+              - key: known_hosts.txt
+                path: known_hosts.txt
         - name: tmp
           emptyDir:
             medium: Memory

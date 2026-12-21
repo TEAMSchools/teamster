@@ -25,6 +25,11 @@ models:
       round's latest probe date or its last day: an ELA section active on the
       anchor date, else the next ELA section to start, else the homeroom.
 
+      A Benchmark row whose resolved section has no school enrollment is
+      dropped, score included, so that student and window counts in neither
+      participation nor level results, the same as in Cube. A row with no
+      resolved section stays.
+
       The `*_status` and `*_category` columns form a grid: three granularities
       (measure standard, measure name code, round) crossed with four comparison
       lenses (the method's own goal, the benchmark standard, aimline and
@@ -1038,3 +1043,171 @@ models:
         config:
           meta:
             contains_pii: true
+
+unit_tests:
+  - name: test_dibels_dashboard_unlinked_section_drops
+    description:
+      A Benchmark row drops only when its resolved section exists in the dim
+      with no school enrollment; a row with no resolved section, or one whose
+      resolver key is missing from the dim, stays.
+    model: rpt_tableau__dibels_dashboard
+    given:
+      - input: ref('int_assessments__benchmark_expected_tests')
+        rows:
+          - {
+              academic_year: 2025,
+              student_number: 1001,
+              entrydate: 2025-08-01,
+              _dbt_source_project: kippnewark,
+              score_source: dibels,
+              expected_test: BOY,
+              expected_round_number: 1,
+              expected_measure_standard: Composite,
+              region: Newark,
+              school: Test School,
+              grade_level: 1,
+              is_scheduled: true,
+            }
+          - {
+              academic_year: 2025,
+              student_number: 1002,
+              entrydate: 2025-08-01,
+              _dbt_source_project: kippnewark,
+              score_source: dibels,
+              expected_test: BOY,
+              expected_round_number: 1,
+              expected_measure_standard: Composite,
+              region: Newark,
+              school: Test School,
+              grade_level: 1,
+              is_scheduled: true,
+            }
+          - {
+              academic_year: 2025,
+              student_number: 1003,
+              entrydate: 2025-08-01,
+              _dbt_source_project: kippnewark,
+              score_source: dibels,
+              expected_test: BOY,
+              expected_round_number: 1,
+              expected_measure_standard: Composite,
+              region: Newark,
+              school: Test School,
+              grade_level: 1,
+              is_scheduled: true,
+            }
+          - {
+              academic_year: 2025,
+              student_number: 1004,
+              entrydate: 2025-08-01,
+              _dbt_source_project: kippnewark,
+              score_source: dibels,
+              expected_test: BOY,
+              expected_round_number: 1,
+              expected_measure_standard: Composite,
+              region: Newark,
+              school: Test School,
+              grade_level: 1,
+              is_scheduled: true,
+            }
+      - input: ref('int_extracts__student_enrollments_subjects')
+        rows:
+          - {
+              academic_year: 2025,
+              student_number: 1001,
+              entrydate: 2025-08-01,
+              _dbt_source_project: kippnewark,
+              iready_subject: Reading,
+            }
+          - {
+              academic_year: 2025,
+              student_number: 1002,
+              entrydate: 2025-08-01,
+              _dbt_source_project: kippnewark,
+              iready_subject: Reading,
+            }
+          - {
+              academic_year: 2025,
+              student_number: 1003,
+              entrydate: 2025-08-01,
+              _dbt_source_project: kippnewark,
+              iready_subject: Reading,
+            }
+          - {
+              academic_year: 2025,
+              student_number: 1004,
+              entrydate: 2025-08-01,
+              _dbt_source_project: kippnewark,
+              iready_subject: Reading,
+            }
+      - input: ref('stg_google_sheets__dibels_bm_goals')
+        rows: []
+      - input: ref('int_assessments__resolved_section_enrollments')
+        rows:
+          - {
+              student_number: 1001,
+              academic_year: 2025,
+              administration_period: BOY,
+              _dbt_source_project: kippnewark,
+              source_type: dibels,
+              student_section_enrollment_key: key_a,
+              section_enrollment_id: 1,
+              section_enrollment_source_project: kippnewark,
+            }
+          - {
+              student_number: 1002,
+              academic_year: 2025,
+              administration_period: BOY,
+              _dbt_source_project: kippnewark,
+              source_type: dibels,
+              student_section_enrollment_key: key_b,
+              section_enrollment_id: 2,
+              section_enrollment_source_project: kippnewark,
+            }
+          - {
+              student_number: 1004,
+              academic_year: 2025,
+              administration_period: BOY,
+              _dbt_source_project: kippnewark,
+              source_type: dibels,
+              student_section_enrollment_key: key_d,
+              section_enrollment_id: 4,
+              section_enrollment_source_project: kippnewark,
+            }
+      - input: ref('dim_student_section_enrollments')
+        rows:
+          - {
+              student_section_enrollment_key: key_a,
+              student_enrollment_key: null,
+            }
+          - {
+              student_section_enrollment_key: key_b,
+              student_enrollment_key: enrollment_b,
+            }
+      - input: ref('int_students__course_enrollments')
+        rows: []
+      - input: ref('int_assessments__dibels_pm_expected')
+        rows: []
+    expect:
+      rows:
+        - {
+            student_number: 1002,
+            academic_year: 2025,
+            model_type: BM,
+            expected_test: BOY,
+            expected_measure_standard: Composite,
+          }
+        - {
+            student_number: 1003,
+            academic_year: 2025,
+            model_type: BM,
+            expected_test: BOY,
+            expected_measure_standard: Composite,
+          }
+        - {
+            student_number: 1004,
+            academic_year: 2025,
+            model_type: BM,
+            expected_test: BOY,
+            expected_measure_standard: Composite,
+          }

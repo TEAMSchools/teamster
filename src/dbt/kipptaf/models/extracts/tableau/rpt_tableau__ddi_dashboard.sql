@@ -141,12 +141,14 @@ with
                 when r.is_mastery then 1 when not r.is_mastery then 0
             end as is_mastery_int,
         from {{ ref("int_extracts__student_enrollments_weeks") }} as co
-        left join
+        inner join
             {{ ref("int_assessments__response_rollup") }} as r
             on co.student_number = r.student_number
             and co.academic_year = r.academic_year
             and co.region = r.region
             and r.administered_at between co.week_start_monday and co.week_end_sunday
+            -- an assessment with no module type is not official
+            and r.module_type is not null
         left join
             {{ ref("stg_google_sheets__assessments__standard_domains") }} as sd
             on r.response_type_code = sd.standard_code
@@ -173,11 +175,6 @@ with
             and co.enroll_status in (0, 2, 3)
             and not co.is_out_of_district
             and co.academic_year >= {{ var("current_academic_year") - 1 }}
-            {# TODO: Remove SY26 #}
-            /* Manual filter to avoid dashboard roll-up. It also drops unmatched
-               weeks, which keeps week_start_monday non-null; removing it needs
-               the week_start_monday not_null test back. */
-            and r.module_type != 'WPP'
     ),
 
     identifiers as (

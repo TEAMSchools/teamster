@@ -70,7 +70,7 @@ prerequisite.
 | Symptom                                      | Likely cause                                                                                         |
 | -------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
 | Assessment absent from DKI/Module Dashboard  | Untagged or mistagged (dates, grade, region) — [tagging.md](references/tagging.md)                   |
-| Week has no row at all on the DDI dashboard  | By design: the `module_type != 'WPP'` filter makes the rollup join inner                             |
+| Week has no row at all on the DDI dashboard  | By design: the `module_type is not null` filter makes the rollup join inner                          |
 | Same-day scores unscored                     | Band tables sync at midnight only (#5399)                                                            |
 | Module Dashboard vs DKI View disagree        | Denominators: not-taken rows, grade-level vs course population — [triage.md](references/triage.md)   |
 | Newark rows linked to a Miami assessment     | Florida copy tagged with a region besides Miami — [tagging.md](references/tagging.md)                |

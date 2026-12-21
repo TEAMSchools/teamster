@@ -1,6 +1,7 @@
 """Offline invariants for the runner namespace and Job template (no cluster needed)."""
 
 import copy
+import json
 import re
 from pathlib import Path
 
@@ -10,11 +11,13 @@ from test_proxy_manifests import DNS_PORTS, DNS_TO, load_docs, of_kind, selects
 RUNNER_DIR = Path(__file__).parents[2] / ".k8s/claude-runner/runner"
 NS = "claude-runner"
 ORACLE = "claude-runner-powerschool-oracle"
+KNOWN_HOSTS = "claude-runner-known-hosts"
 ALLOWED_FQDNS = {
     "api.anthropic.com",
     "pypi.org",
     "files.pythonhosted.org",
     "bigquery.googleapis.com",
+    "bigquerystorage.googleapis.com",
     "oauth2.googleapis.com",
     "sts.googleapis.com",
 }
@@ -35,6 +38,7 @@ ALLOWED_PLACEHOLDERS = {
     "REPLACE_ME_VAULT",
     "REPLACE_ME_ILLUMINATE_DBNAME",
     "REPLACE_ME_ILLUMINATE_USER",
+    "REPLACE_ME_WORKSPACE_CUSTOMER_ID",
 }
 EXPECTED_ARGS = [
     "self-hosted-runner",
@@ -48,7 +52,7 @@ EXPECTED_ARGS = [
     "--release-idle-session-min",
     "30",
     "--confine-repo-settings",
-    "warn",
+    "enforce",
     "--base-dir",
     "/var/lib/claude-runner",
     "--repository-folder",
@@ -91,11 +95,12 @@ def test_no_secret_rbac_or_deployment_objects(all_docs):
     assert not [d["kind"] for d in all_docs if d["kind"] in banned]
 
 
-def test_only_onepassword_item_is_oracle(all_docs):
-    (item,) = of_kind(all_docs, "OnePasswordItem")
-    assert item["metadata"]["name"] == ORACLE
-    assert item["metadata"]["namespace"] == NS
-    assert item["spec"]["itemPath"].startswith("vaults/REPLACE_ME_VAULT/items/")
+def test_only_onepassword_items_are_oracle_and_known_hosts(all_docs):
+    items = of_kind(all_docs, "OnePasswordItem")
+    assert {i["metadata"]["name"] for i in items} == {ORACLE, KNOWN_HOSTS}
+    for item in items:
+        assert item["metadata"]["namespace"] == NS
+        assert item["spec"]["itemPath"].startswith("vaults/REPLACE_ME_VAULT/items/")
 
 
 def test_nothing_references_the_environment_key():
@@ -106,15 +111,19 @@ def test_nothing_references_the_environment_key():
 def check_pod_secrets(docs):
     p = pod(docs)
     secret_vols = [v for v in p["volumes"] if "secret" in v]
-    assert [v["secret"]["secretName"] for v in secret_vols] == ["__NAME__"]
-    (vol,) = secret_vols
+    assert [v["secret"]["secretName"] for v in secret_vols] == ["__NAME__", KNOWN_HOSTS]
+    vol, hosts_vol = secret_vols
     assert vol["secret"]["items"] == [
         {"key": "environment-secret", "path": "environment-secret"}
     ]
+    assert hosts_vol["secret"]["items"] == [
+        {"key": "known_hosts.txt", "path": "known_hosts.txt"}
+    ]
     c = container(docs)
-    (mount,) = [m for m in c["volumeMounts"] if m["name"] == vol["name"]]
-    assert mount["mountPath"] == "/etc/claude/work-order"
-    assert mount["readOnly"] is True
+    for v, path in ((vol, "/etc/claude/work-order"), (hosts_vol, "/etc/secret-volume")):
+        (mount,) = [m for m in c["volumeMounts"] if m["name"] == v["name"]]
+        assert mount["mountPath"] == path
+        assert mount["readOnly"] is True
     assert "envFrom" not in c
     refs = {
         e["valueFrom"]["secretKeyRef"]["name"] for e in c["env"] if "valueFrom" in e
@@ -317,10 +326,15 @@ def test_pod_lockdown(all_docs):
 
 
 def test_runner_requests_cpu_memory_and_ephemeral_storage(all_docs):
-    # Autopilot sets limits equal to requests, and its defaults (1 GiB of
-    # ephemeral storage) are too small for a venv sync and dbt.
-    requests = container(all_docs)["resources"]["requests"]
+    # Autopilot's defaults (1 GiB of ephemeral storage) are too small for a
+    # venv sync and dbt. GKE Warden rejects a pod asking for more than 10Gi of
+    # ephemeral storage, and only CPU and memory may burst past their requests.
+    resources = container(all_docs)["resources"]
+    requests, limits = resources["requests"], resources["limits"]
     assert {"cpu", "memory", "ephemeral-storage"} <= set(requests)
+    size = requests["ephemeral-storage"]
+    assert size.endswith("Gi") and int(size[:-2]) <= 10
+    assert set(limits) == {"cpu", "memory"}
 
 
 def test_service_account_uses_workload_identity(all_docs):
@@ -347,6 +361,10 @@ def test_runner_settings_point_at_proxies(all_docs):
     assert pod_vars["PS_DB_HOST"] == "ps-tunnel.claude-proxies.svc"
     assert pod_vars["PS_DB_PORT"] == "1521"
     assert pod_vars["GITHUB_USER"] == "claude_runner"
+    # GoogleDirectoryResource reads it; the value stays out of this public repo
+    assert (
+        pod_vars["GOOGLE_WORKSPACE_CUSTOMER_ID"] == "REPLACE_ME_WORKSPACE_CUSTOMER_ID"
+    )
     # the image sets these; a second copy in the template could drift
     assert "UV_PROJECT_ENVIRONMENT" not in pod_vars
     assert "DBT_PROFILES_DIR" not in pod_vars
@@ -356,3 +374,13 @@ def test_placeholders_are_known():
     text = "\n".join(p.read_text() for p in RUNNER_DIR.glob("*.yaml"))
     assert set(re.findall(r"REPLACE_ME_[A-Z_]+", text)) <= ALLOWED_PLACEHOLDERS
     assert "REPLACE_ME" not in re.sub(r"REPLACE_ME_[A-Z_]+", "", text)
+
+
+def test_runner_turns_off_every_repo_mcp_server():
+    # The runner's egress reaches none of them, so each would wait out its
+    # startup timeout in every session. A server added to .mcp.json must be
+    # added here too.
+    repo = RUNNER_DIR.parents[2]
+    servers = json.loads((repo / ".mcp.json").read_text())["mcpServers"]
+    seeded = json.loads((RUNNER_DIR / "user-settings.json").read_text())
+    assert sorted(seeded["disabledMcpjsonServers"]) == sorted(servers)

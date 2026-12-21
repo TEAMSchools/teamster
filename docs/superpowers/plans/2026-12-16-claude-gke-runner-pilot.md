@@ -534,9 +534,9 @@ def test_vpc_sc_rule_is_bigquery_only(): ...          # serviceName bigquery.goo
       it (Charlie; `02-shared-vpc.sh` by a member of the GCP network admins
       group) and what IT reviews.
 
-  - `01-project.sh`: create the project in folder 1012063811546, link billing
-    (placeholder), enable `container`, `artifactregistry`, `cloudbuild`,
-    `iamcredentials` APIs.
+  - `01-project.sh`: create the project in the folder that holds
+    `teamster-332318`, link billing (placeholder), enable `container`,
+    `artifactregistry`, `cloudbuild`, `iamcredentials` APIs.
   - `02-shared-vpc.sh`: enable host on `teamster-332318`, associate the pilot
     project, create subnet `claude-runner-pilot` with secondary ranges
     (`REPLACE_ME_*`, chosen with IT), grant the pilot's GKE and Cloud Services
@@ -649,3 +649,37 @@ Each step maps to the spec's _Acceptance_ list and its revision.
       `--confine-repo-settings enforce` once the warn logs are clean. Tune
       `--expected-spawn-seconds` from Step 1's timing. Record results in the PR
       body.
+
+## Revision 2026-12-17: SSH host keys (#6894)
+
+PR #6894 turns on host-key checking in `SSHResource`. The runner reaches
+Renaissance SFTP through the `renlearn-sftp` proxy, so the proxy needs a fixed
+host key and the runner needs a `known_hosts` line for it. Charlie runs every
+step. Never commit the key or the `known_hosts` line.
+
+Before Task 6, Step 4 (or, on a running pilot, in this order):
+
+- [ ] **Step 1: Make the key.** `ssh-keygen -t ecdsa -b 384 -N '' -f host_key`
+      in a scratch directory.
+- [ ] **Step 2: Store the private key.** Add the contents of `host_key` as field
+      `host_key` on the pilot's "RenLearning SFTP Exports - Miami" item.
+- [ ] **Step 3: Store the known_hosts line.** Create a Document item "Claude
+      Runner Known Hosts" with a file named `known_hosts.txt`. It holds one
+      line: `renlearn-sftp.claude-proxies.svc ecdsa-sha2-nistp384 <base64>`,
+      where `<base64>` is the second field of `host_key.pub`. Then delete the
+      scratch key files.
+- [ ] **Step 4: Rebuild the orchestrator image.** The Job template, with its
+      `known-hosts` volume, is baked into it. On a first deploy, Task 6 Step 4
+      covers this once #6894 is merged.
+- [ ] **Step 5: Apply and restart.** Apply `.k8s/claude-runner/proxies/` and
+      `.k8s/claude-runner/runner/`, then
+      `kubectl -n claude-proxies rollout restart deployment/renlearn-sftp`.
+
+Verify with Task 7, Step 2: a runner session's Renaissance SFTP listing
+succeeds.
+
+- `HostKeyNotKnownError`: the `known_hosts` line is missing, or its host name is
+  not `renlearn-sftp.claude-proxies.svc`.
+- `BadHostKeyException`: the key in the line does not match `host_key`. Rebuild
+  the line from the same key pair, or check that the proxy restarted after
+  `host_key` changed.

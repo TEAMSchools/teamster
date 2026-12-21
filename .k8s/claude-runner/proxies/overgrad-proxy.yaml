@@ -39,7 +39,7 @@ spec:
             - name: PROXY_HEADER_NAME
               value: ApiKey
             - name: PROXY_SECRET_PATH
-              value: /etc/proxy-secret/api_key
+              value: /etc/proxy-secret/credential
           volumeMounts:
             - name: secret
               mountPath: /etc/proxy-secret
