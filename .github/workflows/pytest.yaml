@@ -11,8 +11,12 @@ on:
       - .claude/rules/dbt-yaml.md
       - .claude/rules/dbt-sql.md
       - tests/launch/**
-      - scripts/cube_validation/**
-      - tests/scripts/cube_validation/**
+      - scripts/cube_match/**
+      - tests/scripts/cube_match/**
+      - scripts/cube_builder/**
+      - tests/scripts/cube_builder/**
+      - scripts/asana_sync.py
+      - tests/scripts/test_asana_sync.py
       - src/dbt/dbt_overrides/**
       - tests/test_dbt_overrides.py
       - mkdocs.yml
@@ -66,10 +70,10 @@ jobs:
           # default (warn) would print a confusing warning on every PR.
           if-no-files-found: ignore
 
-  cube-validation:
-    name: cube-validation
-    # Same dependabot reasoning as `launch` above: a uv.lock bump (sqlglot,
-    # the BigQuery client) is what most often breaks the validator.
+  cube-tools:
+    name: cube-tools
+    # Same dependabot reasoning as `launch` above: a uv.lock bump (defusedxml,
+    # the BigQuery client) is what most often breaks these tools.
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -82,9 +86,11 @@ jobs:
       # https://github.com/astral-sh/setup-uv
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
 
-      # Offline: fake tables and DuckDB, no warehouse or credentials.
-      - name: Run the Cube validator tests
-        run: uv run --with duckdb pytest tests/scripts/cube_validation -q
+      # Offline: fake Cube, warehouse and Tableau clients, no credentials.
+      - name: Run the cube-match, cube-builder and Asana sync tests
+        run:
+          uv run pytest tests/scripts/cube_match tests/scripts/cube_builder
+          tests/scripts/test_asana_sync.py -q
 
   claude-runner:
     name: claude-runner
