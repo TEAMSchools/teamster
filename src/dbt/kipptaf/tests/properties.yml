@@ -203,6 +203,21 @@ data_tests:
           ref:
             name: rpt_tableau__fresh_dashboard_progress_to_goals
 
+  - name: snapshot_finalsite__status_report__open_versions_match_live
+    description: >-
+      Every open version in the snapshot equals its row in the live status
+      report table, across every column, and neither side has a row the other
+      lacks. A failure means a run saved something other than what Finalsite
+      sent. A Finalsite upload that lands between the snapshot's merge and this
+      test can fail it once, and the next run passes. Returns one row per row
+      that differs, labeled by the side that holds it.
+    config:
+      severity: error
+      meta:
+        dagster:
+          ref:
+            name: snapshot_finalsite__status_report
+
   - name: test_int_surveys__manager_survey_details__terms_coverage
     description: >-
       Warns when int_surveys__manager_survey_details has a
