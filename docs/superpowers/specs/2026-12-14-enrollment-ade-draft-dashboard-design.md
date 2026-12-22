@@ -439,3 +439,7 @@ decision. Restored:
   or last enrollment date, as All year already does for past years. The
   network's first and last dates belong to one region and emptied the other
   regions' lists.
+- Changed at hand-over (same day, Anthony's call on a review finding): when a
+  picked date moves into the school year, the title adds "(moved into school
+  year)" after the date used. Otherwise the move showed only as an unexpected
+  date in the title.
