@@ -60,4 +60,4 @@ jobs:
         run: >-
           uv run pytest tests/cube/test_cube_schema.py
           tests/cube/test_cube_pii_tags.py tests/test_sync_cube_descriptions.py
-          -q -rs
+          tests/scripts/cube_match/test_model_meta.py -q -rs

@@ -42,7 +42,9 @@ Each Cube measure gets its own verdict, written into its Cube YAML as
   current entry in the result file.
 - An entry stays current until the measure's compiled SQL or its mart's `.sql`
   changes, so a measure is never rechecked for nothing. That change fails CI
-  until `reset` sets the verdict back to `in_progress`.
+  until `reset` sets the verdict back to `in_progress`. A new, removed or
+  reworded rule on a sheet also makes its entry pending, so the next
+  `check --pending` reruns it.
 
 ## Rules for you
 
@@ -163,9 +165,10 @@ every setup and build, never a separate pass.
 1. Run `status <file>` (offline, no BigQuery): each measure's verdict, sheets
    done out of total, reason codes, the sheets still to run, and each Missing in
    Cube filter once. Then run `check --pending` (only sheets with no current
-   verdict), or `check --measure <view.member>` for 1 measure's sheets. A full
-   `check` is for the dashboard-level `validated` flag only. Read the report
-   with the analyst.
+   verdict, leaving out sheets whose formulas are still `draft`), or
+   `check --measure <view.member>` for 1 measure's sheets. Name sheets with
+   `--sheet` to leave out ones you know will still fail. A full `check` is for
+   the dashboard-level `validated` flag only. Read the report with the analyst.
 2. **Formulas to reconfirm:** bring them sorted (_Setup_), and update each
    `confirmed_on`, `workbook_published`, `member_fingerprints` and
    `workbook_fingerprint` from the fingerprints the report prints. A known

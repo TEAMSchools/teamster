@@ -469,3 +469,13 @@ def test_a_non_production_cube_writes_no_verdicts(monkeypatch, tmp_path, capsys)
     assert cli.main(["check", str(path), "--sheet", "BAN 1"]) == 0
     assert not (tmp_path / "results").exists()
     assert "not production's Cube" in capsys.readouterr().out
+
+
+def test_check_pending_with_only_draft_sheets_says_so(monkeypatch, tmp_path, capsys):
+    path = _wire(monkeypatch, tmp_path, validated=True)
+    d = _measure_dashboard(path)
+    for s in d.sheets:
+        s.formulas = [dashfile.Formula("n", "a", "b", "draft", "", {})]
+    dashfile.save(d, path)
+    assert cli.main(["check", str(path), "--pending"]) == 0
+    assert "waiting on formula confirmation" in capsys.readouterr().out

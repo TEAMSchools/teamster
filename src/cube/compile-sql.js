@@ -51,7 +51,7 @@ async function main() {
     return inlineParams(sql, params);
   };
   // `queries` compiles many in 1 model load: {"sqls": [...]}, in order. One at
-  // a time: about 15 concurrent compiles get the process killed by SIGTERM.
+  // a time: concurrent compiles in 1 server core got the process SIGTERMed.
   let out;
   if (input.queries) {
     const sqls = [];
