@@ -31,10 +31,15 @@ class FilterMap:
         caption: The filter's caption on the sheet.
         column: The dashboard source column it filters, if any.
         member: The Cube member for it; None means Cube has no member, so the
-            report lists it as "Cube can't filter by <caption>".
-        values: The published default selection; None means every value. A
-            None inside the list stands for the null member.
-        exclude: Whether the default is every value except `values`.
+            report lists it as "Missing in Cube: <caption>".
+        values: The analyst's starting slice for every check of the sheet,
+            not a copy of Tableau's default; None means every value (the
+            year filter then starts at the current academic year). A None
+            inside the list stands for the null member.
+        exclude: Whether the slice is every value except `values`.
+        missing_in_cube: "not_needed" when Cube deliberately has no member,
+            which drops the filter from the Missing in Cube list.
+        reason: Why Cube does not need it; required with "not_needed".
     """
 
     caption: str
@@ -42,6 +47,8 @@ class FilterMap:
     member: str | None
     values: list | None = None
     exclude: bool = False
+    missing_in_cube: str | None = None
+    reason: str = ""
 
 
 @dataclass
@@ -283,6 +290,23 @@ def validate(d: Dashboard) -> list[str]:
                 f"{s.name}: zero_is_blank is for counts; a blank rate has no "
                 "denominator, which is not 0%"
             )
+        for f in s.filters:
+            if f.missing_in_cube is None:
+                continue
+            if f.missing_in_cube != "not_needed":
+                problems.append(
+                    f"{s.name}: filter {f.caption}: missing_in_cube can only be "
+                    "not_needed"
+                )
+            elif f.member:
+                problems.append(
+                    f"{s.name}: filter {f.caption} has a Cube member, so it is "
+                    "not missing in Cube"
+                )
+            elif not f.reason:
+                problems.append(
+                    f"{s.name}: filter {f.caption}: not_needed needs a reason"
+                )
         for slot in ("{where}", "{dims}"):
             if s.sql and slot not in s.sql:
                 problems.append(

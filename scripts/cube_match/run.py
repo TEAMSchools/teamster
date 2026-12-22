@@ -52,7 +52,8 @@ class RunResult:
     workbook_published: str = ""
     default: dict[str, dict[str, int]] = field(default_factory=dict)
     filters: dict[str, dict[str, int]] = field(default_factory=dict)
-    cube_gaps: dict[str, list[str]] = field(default_factory=dict)
+    # Per sheet: filters the dashboard offers that Cube has no member for.
+    missing_in_cube: dict[str, list[str]] = field(default_factory=dict)
     served: list[freshness.Served] = field(default_factory=list)
     combos_target: int = 0
     combos_checked: int = 0
@@ -134,7 +135,7 @@ class _Ctx:
         self, sheet: Sheet, values=None, group_by=(), testing=None, force_prune=None
     ) -> list[Cell]:
         chosen = values
-        values = compare.effective_values(sheet, chosen, testing)
+        values = compare.effective_values(sheet, chosen, testing, self.d.year_filter)
         exclude = compare.effective_exclusions(sheet, chosen, testing)
         cols = compare.cube_columns(sheet, group_by=group_by)
         cube_sql = self.compile(
@@ -153,7 +154,7 @@ class _Ctx:
         if not sheet.rows_sql:
             return []
         chosen = values
-        values = compare.effective_values(sheet, chosen, testing)
+        values = compare.effective_values(sheet, chosen, testing, self.d.year_filter)
         exclude = compare.effective_exclusions(sheet, chosen, testing)
         query = compare.cube_query(
             dataclasses.replace(sheet, cube_query=sheet.cube_rows_query),
@@ -308,8 +309,8 @@ def run(
             an entry or a skip, blocks validation: the promise covers every
             published sheet.
         partial: The run checks only named sheets, so it can never validate.
-        published_filters: Each published sheet's filters, from Tableau; a
-            default the file no longer matches blocks validation.
+        published_filters: Each published sheet's filters, from Tableau; one
+            the file does not list is reported as Missing in Cube.
         sheet_fingerprints: Each worksheet's calculation fingerprint, from
             Tableau; a formula whose sheet fingerprint still matches needs no
             reconfirmation after a republish.
@@ -352,8 +353,17 @@ def run(
             if name not in listed:
                 r.not_checked.append((name, "not in the dashboard file"))
 
-    if published_filters is not None:
-        r.not_checked += freshness.filter_drift(d, published_filters)
+    # A published filter the file does not list is Missing in Cube; it never
+    # blocks a check, since Cube never opens on a dashboard default.
+    unlisted: dict[str, list[str]] = {}
+    for sheet in _live(d):
+        listed = {f.caption for f in sheet.filters}
+        key = sheet.worksheet or sheet.name
+        unlisted[key] = [
+            pf["caption"]
+            for pf in (published_filters or {}).get(key, [])
+            if pf["caption"] not in listed
+        ]
 
     r.asana_task = d.asana_task
     r.cube_host = getattr(cube, "host", "")
@@ -382,7 +392,7 @@ def run(
         def default():
             found = ctx.compare(sheet, force_prune=False)
             ctx.cells[sheet.name] = found
-            values = compare.effective_values(sheet)
+            values = compare.effective_values(sheet, year_filter=d.year_filter)
             year = compare.year_in_effect(values, d.year_filter)
             default_sql = ctx.compile(
                 compare.cube_query(
@@ -411,7 +421,7 @@ def run(
             r.default[sheet.name] = compare.summary(found)
             served_query = compare.cube_query(
                 sheet,
-                values=compare.effective_values(sheet),
+                values=compare.effective_values(sheet, year_filter=d.year_filter),
                 exclude=compare.effective_exclusions(sheet),
             )
             loaded = cube.load(served_query)
@@ -445,7 +455,11 @@ def run(
     jobs = []
     for sheet in _live(d):
         r.filters[sheet.name] = {}
-        r.cube_gaps[sheet.name] = [f.caption for f in sheet.filters if not f.member]
+        r.missing_in_cube[sheet.name] = [
+            f.caption
+            for f in sheet.filters
+            if not f.member and f.missing_in_cube != "not_needed"
+        ] + unlisted.get(sheet.worksheet or sheet.name, [])
         jobs += [(sheet, f) for f in sheet.filters if f.member and f.column]
 
     def step_2(job):
@@ -525,7 +539,9 @@ def _combos(ctx: _Ctx, rng: random.Random, seed: int | None) -> None:
                 values = {k: [v] for k, v in combo.values.items()}
                 if not sheet.rows_sql:
                     break
-                applied = compare.effective_values(sheet, values)
+                applied = compare.effective_values(
+                    sheet, values, year_filter=ctx.d.year_filter
+                )
                 where = compare.dash_where(
                     sheet, applied, compare.effective_exclusions(sheet, values)
                 )

@@ -18,6 +18,7 @@ import copy
 import re
 from collections.abc import Sequence
 from dataclasses import dataclass
+from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Literal
 
@@ -55,20 +56,41 @@ def _literal(value) -> str:
     return "'" + str(value).replace("\\", "\\\\").replace("'", "\\'") + "'"
 
 
-def effective_values(
-    sheet: Sheet, overrides: dict[str, list] | None = None, testing: str | None = None
-) -> dict[str, list]:
-    """Return the filter values a check applies: the published defaults, minus the
-    filter under test, with any chosen values in place of their defaults.
+def current_academic_year(today: date) -> int:
+    """Return the academic year `today` falls in; July 1 starts a year."""
+    return today.year if today.month >= 7 else today.year - 1
 
-    A sheet's SQL and Cube query hold only its fixed logic; a filter's default
-    selection lives on its `FilterMap`, so a check can reach every other value.
+
+def effective_values(
+    sheet: Sheet,
+    overrides: dict[str, list] | None = None,
+    testing: str | None = None,
+    year_filter: str | None = None,
+    today: date | None = None,
+) -> dict[str, list]:
+    """Return the filter values a check applies: each filter's starting slice,
+    minus the filter under test, with any chosen values in place of it.
+
+    A sheet's SQL and Cube query hold only its fixed logic; a filter's starting
+    slice lives on its `FilterMap`, so a check can reach every other value.
+    With `year_filter` named, that filter starts at the current academic year
+    when the file gives it no slice, which keeps one-year pruning.
     """
     values = {
         f.caption: list(f.values)
         for f in sheet.filters
         if f.member and f.column and f.values and not f.exclude and f.caption != testing
     }
+    for f in sheet.filters:
+        if (
+            year_filter
+            and f.caption == year_filter
+            and f.member
+            and f.column
+            and not f.values
+            and f.caption != testing
+        ):
+            values[f.caption] = [str(current_academic_year(today or date.today()))]
     values.update(overrides or {})
     return values
 
