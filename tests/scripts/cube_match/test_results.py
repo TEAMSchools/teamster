@@ -1,0 +1,170 @@
+import dataclasses
+import json
+import shutil
+from pathlib import Path
+
+import pytest
+
+# trunk-ignore(pyright/reportMissingImports): registered by conftest.py
+from cube_match import dashfile, model_meta, results, run, verdicts
+
+FIXTURE = Path(__file__).parent / "fixtures" / "model_meta"
+M = "demo_view.count_students"
+
+
+def _sheet(name="BAN 1", measures=(M,)):
+    return dashfile.Sheet(
+        name=name,
+        measure="count_students",
+        cube_query={"measures": list(measures), "dimensions": ["demo_view.region"]},
+        sql="SELECT 1",
+        keys=["region"],
+        decimals=0,
+        percent=False,
+        filters=[
+            dashfile.FilterMap("Region", "region", "demo_view.region"),
+            dashfile.FilterMap("Has IEP", "iep", None),
+        ],
+        formulas=[dashfile.Formula("n", "a", "b", "2026-12-22", "", {})],
+    )
+
+
+def _dashboard(sheets=None):
+    return dashfile.Dashboard(
+        key="lit_dashboard",
+        workbook="wb",
+        views=["demo_view"],
+        owner_role="Teaching & Learning",
+        asana_task="1",
+        raw_members={},
+        sheets=sheets or [_sheet()],
+        rules=[],
+    )
+
+
+def _run(names=("BAN 1",)):
+    r = run.RunResult("lit_dashboard", "production", "2026-12-22", steps_reached=7)
+    r.default = {
+        n: {
+            "match": 2,
+            "differ": 0,
+            "dashboard_only": 0,
+            "cube_only": 0,
+            "zero_vs_blank": 0,
+            "no_dashboard_rows": False,
+            "no_cube_rows": False,
+        }
+        for n in names
+    }
+    r.missing_in_cube = {n: ["Has IEP"] for n in names}
+    return r
+
+
+def _entries(d, r, fp="a1", mart="m1"):
+    v = verdicts.sheet_verdicts(d, r)
+    return results.entries(d, r, v, {M: fp}, {M: mart}, "2026-12-22")
+
+
+def test_an_entry_records_its_slices_and_fingerprints():
+    e = _entries(_dashboard(), _run())["BAN 1"]
+    assert e["state"] == "pass"
+    assert e["sliced_by"] == ["demo_view.region", "Region"]
+    assert e["missing_in_cube"] == ["Has IEP"]
+    assert e["fingerprints"] == {M: "a1"}
+    assert e["mart_fingerprints"] == {M: "m1"}
+    assert e["checked_on"] == "2026-12-22"
+
+
+def test_merge_keeps_entries_for_sheets_not_checked():
+    old = {"entries": {"BAN 2": {"state": "pass"}, "BAN 1": {"state": "fail"}}}
+    new = results.merge(old, {"BAN 1": {"state": "pass"}}, {"validated": False})
+    assert new["entries"] == {"BAN 2": {"state": "pass"}, "BAN 1": {"state": "pass"}}
+    assert new["validated"] is False
+
+
+def test_an_entry_under_an_old_fingerprint_is_not_current():
+    result = {"entries": _entries(_dashboard(), _run(), fp="old")}
+    assert results.current_states(result, {M: "new"}, {M: "m1"}) == {}
+    assert results.current_states(result, {M: "old"}, {M: "m1"}) == {"BAN 1": "pass"}
+    assert results.current_states(result, {M: "old"}, {M: "m2"}) == {}
+
+
+def test_entries_hold_no_cell_keys_or_students():
+    r = _run()
+    r.details = [{"sheet": "BAN 1", "key": ("Newark",), "where": "x"}]
+    text = json.dumps(_entries(_dashboard(), r))
+    assert "Newark" not in text
+
+
+@pytest.fixture
+def model(tmp_path):
+    shutil.copytree(FIXTURE, tmp_path / "m")
+    return tmp_path / "m" / "model", tmp_path / "m" / "marts"
+
+
+def test_apply_to_model_writes_the_measure_verdict(model):
+    d = _dashboard()
+    changes = results.apply_to_model(
+        d,
+        {"BAN 1": "pass"},
+        "lit_dashboard",
+        "2026-12-22",
+        *model,
+        {M: "a1"},
+        {M: "m1"},
+    )
+    assert changes == [(M, "", "pass")]
+    block = model_meta.read_validation(model_meta.locate(M, *model))
+    assert block == {
+        "state": "pass",
+        "checked_on": "2026-12-22",
+        "dashboards": {"lit_dashboard": "pass"},
+        "sql_fingerprints": {"demo_view": "a1"},
+        "mart_fingerprint": "m1",
+    }
+
+
+def test_apply_to_model_keeps_other_dashboards(model):
+    loc = model_meta.locate(M, *model)
+    model_meta.write_validation(
+        loc,
+        {
+            "state": "fail",
+            "checked_on": "2026-12-01",
+            "dashboards": {"other": "fail"},
+            "sql_fingerprints": {"demo_view": "a1"},
+            "mart_fingerprint": "m1",
+        },
+    )
+    results.apply_to_model(
+        _dashboard(),
+        {"BAN 1": "pass"},
+        "lit_dashboard",
+        "2026-12-22",
+        *model,
+        {M: "a1"},
+        {M: "m1"},
+    )
+    block = model_meta.read_validation(loc)
+    assert block["dashboards"] == {"other": "fail", "lit_dashboard": "pass"}
+    assert block["state"] == "fail"
+
+
+def test_a_measure_on_an_unchecked_sheet_waits(model):
+    d = _dashboard(sheets=[_sheet("BAN 1"), _sheet("BAN 2")])
+    results.apply_to_model(
+        d,
+        {"BAN 1": "pass"},
+        "lit_dashboard",
+        "2026-12-22",
+        *model,
+        {M: "a1"},
+        {M: "m1"},
+    )
+    block = model_meta.read_validation(model_meta.locate(M, *model))
+    assert block["state"] == "in_progress"
+
+
+def test_a_skipped_sheet_entry_is_not_written():
+    d = _dashboard(sheets=[_sheet(), dataclasses.replace(_sheet("T"), skip="title")])
+    assert list(_entries(d, _run())) == ["BAN 1"]

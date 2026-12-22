@@ -1,9 +1,9 @@
-"""cube-match commands: `members`, `workbook`, `setup`, `check`, `publish`.
+"""cube-match commands: `members`, `workbook`, `setup`, `check`, `reset`, `publish`.
 
 `members`, `setup` and `check` need credentials: run them through a throwaway
 pytest runner in the main checkout, where the secrets fixture loads Tableau and
-`CUBE_API_SECRET` (the `cube-match` skill shows the runner). `workbook` and
-`publish` need none.
+`CUBE_API_SECRET` (the `cube-match` skill shows the runner). `workbook`,
+`reset` and `publish` need none.
 
 The Cube viewer comes from `CUBE_MATCH_EMAIL`: a viewer with network-wide
 access, so no row-level filter narrows a check. It is set in the runner, never
@@ -21,11 +21,24 @@ import sys
 from datetime import datetime
 from pathlib import Path
 
-from . import dashfile, publish, report
+from . import dashfile, model_meta, publish, report, results
 from . import run as run_mod
+from . import verdicts
 from .cube import Cube
 from .warehouse import Warehouse
 from .workbook import read
+
+REPO = Path(__file__).resolve().parents[2]
+
+
+def verdict_dirs() -> tuple[Path, Path, Path, Path]:
+    """Return (repo, Cube model dir, marts dir, Cube dir) for measure verdicts."""
+    return (
+        REPO,
+        REPO / "src" / "cube" / "model",
+        REPO / "src" / "dbt" / "kipptaf" / "models" / "marts",
+        REPO / "src" / "cube",
+    )
 
 
 def make_cube(args) -> Cube:
@@ -159,6 +172,7 @@ def _check(args) -> int:
     d = _load(args.file)
     if d is None:
         return 2
+    full = dataclasses.replace(d, sheets=list(d.sheets))
     partial = bool(args.sheet)
     if partial:
         wanted = set(args.sheet)
@@ -205,15 +219,79 @@ def _check(args) -> int:
     if partial:
         print(
             "This run checked only the named sheets, so it cannot validate the "
-            "dashboard and writes no result file."
+            "whole dashboard; its sheets' verdicts still count."
         )
-    elif args.target == "production":
-        out = Path(args.file).parent / "results" / f"{d.key}.json"
-        out.parent.mkdir(parents=True, exist_ok=True)
-        out.write_text(
-            json.dumps(report.result_json(r), indent=1) + "\n", encoding="utf-8"
+    if args.target == "production":
+        _write_verdicts(args, full, d, r)
+    return 0
+
+
+def _write_verdicts(args, full: dashfile.Dashboard, d: dashfile.Dashboard, r) -> None:
+    """Write the run's sheet entries and each measure's verdict.
+
+    Refuses when the checkout's Cube model or a measure's mart differs from
+    origin/main: the fingerprints would then describe SQL the run never
+    tested.
+    """
+    repo, model_dir, marts_dir, cube_dir = verdict_dirs()
+    measures = sorted(
+        {m for s in full.sheets if not s.skip for m in verdicts.measures_of(s)}
+    )
+    locs = {}
+    for m in measures:
+        try:
+            locs[m] = model_meta.locate(m, model_dir, marts_dir)
+        except ValueError as exc:
+            print(f"No verdict for {m}: {exc}")
+    marts = sorted({loc.mart_file for loc in locs.values() if loc.mart_file})
+    differ = model_meta.differs_from_main([model_dir, *marts], repo)
+    if differ:
+        print(
+            "No verdicts written: "
+            + ", ".join(str(p) for p in differ)
+            + " differs from origin/main, so its fingerprints would describe "
+            "SQL this run did not test."
         )
-        print(f"Result written to {out}")
+        return
+    fps = model_meta.sql_fingerprints(sorted(locs), cube_dir)
+    mart_fps = {
+        m: model_meta.mart_fingerprint(loc.mart_file)
+        for m, loc in locs.items()
+        if loc.mart_file
+    }
+    today = datetime.now().date().isoformat()
+    out = Path(args.file).parent / "results" / f"{d.key}.json"
+    old = json.loads(out.read_text(encoding="utf-8")) if out.exists() else None
+    new = results.entries(d, r, verdicts.sheet_verdicts(d, r), fps, mart_fps, today)
+    result = results.merge(old, new, report.result_json(r))
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(result, indent=1) + "\n", encoding="utf-8")
+    print(f"Result written to {out}")
+    states = results.current_states(result, fps, mart_fps)
+    located = dataclasses.replace(
+        full,
+        sheets=[
+            s
+            for s in full.sheets
+            if s.skip or set(verdicts.measures_of(s)) <= set(locs)
+        ],
+    )
+    changes = results.apply_to_model(
+        located, states, d.key, today, model_dir, marts_dir, fps, mart_fps
+    )
+    for m, before, after in changes:
+        print(f"{m}: {before or '(none)'} -> {after}")
+
+
+def _reset(args) -> int:
+    repo, model_dir, marts_dir, cube_dir = verdict_dirs()
+    found = model_meta.stale(model_dir, marts_dir, cube_dir)
+    for loc, why in found:
+        block = dict(model_meta.read_validation(loc) or {}, state="in_progress")
+        model_meta.write_validation(loc, block)
+        print(f"{loc.view_member}: in_progress ({why} changed)")
+    if not found:
+        print("Every verdict rests on current SQL.")
     return 0
 
 
@@ -270,6 +348,11 @@ def main(argv: list[str] | None = None) -> int:
         help="check only this sheet; repeat it; for building, never for validating",
     )
     p.set_defaults(fn=_check)
+
+    p = sub.add_parser(
+        "reset", help="set each verdict resting on changed SQL to in_progress"
+    )
+    p.set_defaults(fn=_reset)
 
     p = sub.add_parser(
         "publish", help="write the docs page, draft ai_context and Asana"

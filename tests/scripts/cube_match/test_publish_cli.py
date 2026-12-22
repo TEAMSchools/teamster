@@ -1,9 +1,11 @@
 import dataclasses
 import json
+import shutil
 from datetime import UTC, datetime
+from pathlib import Path
 
 # trunk-ignore(pyright/reportMissingImports): registered by conftest.py
-from cube_match import cli, dashfile, publish
+from cube_match import cli, dashfile, model_meta, publish
 from cube_match.run import RunResult
 
 
@@ -111,7 +113,41 @@ def _wire(monkeypatch, tmp_path, validated):
     monkeypatch.setattr(cli, "published_sheets", lambda d: ["BAN 1"])
     monkeypatch.setattr(cli, "sheet_fingerprints", lambda d: {"BAN 1": "fp"})
     monkeypatch.setattr(cli.run_mod, "run", _fake_run(validated))
+    _wire_model(monkeypatch, tmp_path)
     return path
+
+
+FIXTURE = Path(__file__).parent / "fixtures" / "model_meta"
+M = "demo_view.count_students"
+
+
+def _wire_model(monkeypatch, tmp_path, differs=()):
+    root = tmp_path / "repo"
+    if not root.exists():
+        shutil.copytree(FIXTURE, root)
+    dirs = (root, root / "model", root / "marts", root)
+    monkeypatch.setattr(cli, "verdict_dirs", lambda: dirs)
+    monkeypatch.setattr(
+        cli.model_meta,
+        "sql_fingerprints",
+        lambda members, cube_dir: dict.fromkeys(members, "a1"),
+    )
+    monkeypatch.setattr(
+        cli.model_meta, "differs_from_main", lambda paths, repo: list(differs)
+    )
+    return dirs
+
+
+def _measure_dashboard(path):
+    d = _dashboard()
+    d.sheets[0] = dataclasses.replace(
+        d.sheets[0], cube_query={"measures": [M], "dimensions": ["v.region_name"]}
+    )
+    d.sheets[0].formulas = [dashfile.Formula("n", "a", "b", "2026-12-22", "", {})]
+    d.rules = []
+    d.sheets.append(dataclasses.replace(d.sheets[0], name="Other Sheet"))
+    dashfile.save(d, path)
+    return d
 
 
 def test_check_on_branch_writes_no_result_file(monkeypatch, tmp_path, capsys):
@@ -188,9 +224,7 @@ def test_check_hands_the_published_sheets_to_the_run(monkeypatch, tmp_path):
     assert seen["sheets"] == ["BAN 1", "Roster"]
 
 
-def test_check_one_sheet_runs_only_it_and_writes_no_result(
-    monkeypatch, tmp_path, capsys
-):
+def test_check_one_sheet_runs_only_it(monkeypatch, tmp_path, capsys):
     path = _wire(monkeypatch, tmp_path, validated=True)
     d = _dashboard()
     d.sheets.append(dataclasses.replace(d.sheets[0], name="Other Sheet"))
@@ -205,10 +239,68 @@ def test_check_one_sheet_runs_only_it_and_writes_no_result(
     monkeypatch.setattr(cli.run_mod, "run", fake)
     assert cli.main(["check", str(path), "--sheet", "BAN 1"]) == 0
     assert seen["live"] == ["BAN 1"]
-    assert not (tmp_path / "results").exists()
     out = capsys.readouterr().out
     assert "only the named sheets" in out
     assert "NOT VALIDATED" in out
+
+
+def test_a_partial_production_check_writes_the_result_file(
+    monkeypatch, tmp_path, capsys
+):
+    path = _wire(monkeypatch, tmp_path, validated=True)
+    _measure_dashboard(path)
+    assert cli.main(["check", str(path), "--sheet", "BAN 1"]) == 0
+    written = json.loads((tmp_path / "results" / "lit_dashboard.json").read_text())
+    assert list(written["entries"]) == ["BAN 1"]
+    assert written["validated"] is False
+    loc = model_meta.locate(M, tmp_path / "repo" / "model", tmp_path / "repo" / "marts")
+    assert model_meta.read_validation(loc)["state"] == "in_progress"
+    assert f"{M}: (none) -> in_progress" in capsys.readouterr().out
+
+
+def test_a_second_partial_check_keeps_the_first_entry(monkeypatch, tmp_path):
+    path = _wire(monkeypatch, tmp_path, validated=True)
+    _measure_dashboard(path)
+    assert cli.main(["check", str(path), "--sheet", "BAN 1"]) == 0
+    assert cli.main(["check", str(path), "--sheet", "Other Sheet"]) == 0
+    written = json.loads((tmp_path / "results" / "lit_dashboard.json").read_text())
+    assert sorted(written["entries"]) == ["BAN 1", "Other Sheet"]
+    loc = model_meta.locate(M, tmp_path / "repo" / "model", tmp_path / "repo" / "marts")
+    assert model_meta.read_validation(loc)["state"] == "pass"
+
+
+def test_check_refuses_verdicts_when_the_model_differs_from_main(
+    monkeypatch, tmp_path, capsys
+):
+    path = _wire(monkeypatch, tmp_path, validated=True)
+    _measure_dashboard(path)
+    _wire_model(monkeypatch, tmp_path, differs=[tmp_path / "repo" / "model"])
+    assert cli.main(["check", str(path), "--sheet", "BAN 1"]) == 0
+    assert not (tmp_path / "results").exists()
+    loc = model_meta.locate(M, tmp_path / "repo" / "model", tmp_path / "repo" / "marts")
+    assert model_meta.read_validation(loc) is None
+    assert "differs from origin/main" in capsys.readouterr().out
+
+
+def test_reset_marks_stale_measures_in_progress(monkeypatch, tmp_path, capsys):
+    _, model_dir, marts_dir, _ = _wire_model(monkeypatch, tmp_path)
+    loc = model_meta.locate(M, model_dir, marts_dir)
+    model_meta.write_validation(
+        loc,
+        {
+            "state": "pass",
+            "checked_on": "2026-12-22",
+            "dashboards": {"lit_dashboard": "pass"},
+            "sql_fingerprints": {"demo_view": "old"},
+            "mart_fingerprint": "m1",
+        },
+    )
+    assert cli.main(["reset"]) == 0
+    block = model_meta.read_validation(loc)
+    assert block["state"] == "in_progress"
+    assert block["dashboards"] == {"lit_dashboard": "pass"}
+    assert block["checked_on"] == "2026-12-22"
+    assert M in capsys.readouterr().out
 
 
 def test_setup_one_sheet_publishes_and_exports_only_it(monkeypatch, tmp_path, capsys):
