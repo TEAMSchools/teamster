@@ -122,7 +122,13 @@ and diagnostics are in the `cube-ops` skill.
   it.** `meta.folders` is the only key Cube Cloud renders, but every `meta.*`
   key reaches the model, because our MCP server returns each cube's `/meta`
   entry unchanged. Use `ai_context` for usage guidance, including synonyms and
-  acronyms; do not invent other keys. Cube truncates it past 2,000 characters
+  acronyms; do not invent other keys. The one other key is `validation` on a
+  measure: cube-match's verdict (`state`, `checked_on`, `dashboards`,
+  `sql_fingerprints`, `mart_fingerprint`). Only cube-match writes it; never edit
+  it by hand. A change to the measure's SQL or its mart's `.sql` fails
+  `test_validated_measures_rest_on_current_sql` until
+  `uv run python -m scripts.cube_match reset` sets it back to `in_progress`;
+  commit that with the change. Cube truncates `ai_context` past 2,000 characters
   for its own hosted agent. Whether `/meta` truncates it is untested, so
   `tests/cube/test_cube_schema.py` enforces the cap. Our MCP server, REST
   clients and Cube Cloud's hosted agent read `ai_context`; the SQL API serves

@@ -1200,3 +1200,55 @@ def test_assessment_view_filters_every_query_to_reporting_scope() -> None:
         assert scope, f"group {policy.get('group')!r} lacks the scope filter"
         assert scope[0].get("operator") == "equals"
         assert [str(v).lower() for v in scope[0].get("values", [])] == ["true"]
+
+
+def _model_meta():
+    """Load cube-match's model_meta, the module that writes verdicts."""
+    import importlib.util
+    import sys
+
+    if "cube_match" not in sys.modules:
+        pkg = REPO_ROOT / "scripts" / "cube_match"
+        spec = importlib.util.spec_from_file_location(
+            "cube_match", pkg / "__init__.py", submodule_search_locations=[str(pkg)]
+        )
+        assert spec is not None and spec.loader is not None
+        module = importlib.util.module_from_spec(spec)
+        sys.modules["cube_match"] = module
+        spec.loader.exec_module(module)
+    # trunk-ignore(pyright/reportMissingImports): registered just above
+    from cube_match import model_meta
+
+    return model_meta
+
+
+MARTS_DIR = REPO_ROOT / "src" / "dbt" / "kipptaf" / "models" / "marts"
+
+
+@_NEEDS_CUBE
+def test_validated_measures_rest_on_current_sql() -> None:
+    # A verdict rests on the measure's compiled SQL and its mart's .sql file;
+    # a change to either must set it back to in_progress in the same PR.
+    mm = _model_meta()
+    stale = mm.stale(CUBE_MODEL_DIR, MARTS_DIR, CUBE_MODEL_DIR.parent)
+    assert not stale, (
+        "These measure verdicts rest on changed SQL: "
+        + ", ".join(f"{loc.view_member} ({why})" for loc, why in stale)
+        + ". Run `uv run python -m scripts.cube_match reset` and commit the result."
+    )
+
+
+def test_validation_blocks_agree_with_their_view_override() -> None:
+    # A view override replaces the measure's whole meta in that view, so the
+    # verdict must be copied there, or /v1/meta serves the view without it.
+    mm = _model_meta()
+    for member, (cube, measure, _, override) in mm._view_index(CUBE_MODEL_DIR).items():
+        if not override:
+            continue
+        try:
+            loc = mm.locate(member, CUBE_MODEL_DIR, MARTS_DIR)
+        except ValueError:
+            continue  # a dimension: dimensions get no verdict
+        assert mm.override_validation(loc) == mm.read_validation(loc), (
+            f"{member}: the view override's validation differs from {cube}.{measure}'s"
+        )

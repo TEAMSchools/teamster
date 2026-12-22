@@ -1,9 +1,11 @@
 import dataclasses
 import json
+import shutil
 from datetime import UTC, datetime
+from pathlib import Path
 
 # trunk-ignore(pyright/reportMissingImports): registered by conftest.py
-from cube_match import cli, dashfile, publish
+from cube_match import cli, dashfile, model_meta, publish
 from cube_match.run import RunResult
 
 
@@ -111,7 +113,44 @@ def _wire(monkeypatch, tmp_path, validated):
     monkeypatch.setattr(cli, "published_sheets", lambda d: ["BAN 1"])
     monkeypatch.setattr(cli, "sheet_fingerprints", lambda d: {"BAN 1": "fp"})
     monkeypatch.setattr(cli.run_mod, "run", _fake_run(validated))
+    _wire_model(monkeypatch, tmp_path)
     return path
+
+
+FIXTURE = Path(__file__).parent / "fixtures" / "model_meta"
+M = "demo_view.count_students"
+
+
+def _wire_model(monkeypatch, tmp_path, differs=(), fetched=True):
+    root = tmp_path / "repo"
+    if not root.exists():
+        shutil.copytree(FIXTURE, root)
+    dirs = (root, root / "model", root / "marts", root)
+    monkeypatch.setattr(cli, "verdict_dirs", lambda: dirs)
+    monkeypatch.setattr(
+        cli.model_meta,
+        "sql_fingerprints",
+        lambda members, cube_dir: dict.fromkeys(members, "a1"),
+    )
+    monkeypatch.setattr(
+        cli.model_meta, "differs_from_main", lambda paths, repo: list(differs)
+    )
+    monkeypatch.setattr(cli.model_meta, "fetch_main", lambda repo: fetched)
+    # The fake run records no Cube host.
+    monkeypatch.setattr(cli, "PRODUCTION_CUBE_HOST", "")
+    return dirs
+
+
+def _measure_dashboard(path):
+    d = _dashboard()
+    d.sheets[0] = dataclasses.replace(
+        d.sheets[0], cube_query={"measures": [M], "dimensions": ["v.region_name"]}
+    )
+    d.sheets[0].formulas = [dashfile.Formula("n", "a", "b", "2026-12-22", "", {})]
+    d.rules = []
+    d.sheets.append(dataclasses.replace(d.sheets[0], name="Other Sheet"))
+    dashfile.save(d, path)
+    return d
 
 
 def test_check_on_branch_writes_no_result_file(monkeypatch, tmp_path, capsys):
@@ -188,9 +227,7 @@ def test_check_hands_the_published_sheets_to_the_run(monkeypatch, tmp_path):
     assert seen["sheets"] == ["BAN 1", "Roster"]
 
 
-def test_check_one_sheet_runs_only_it_and_writes_no_result(
-    monkeypatch, tmp_path, capsys
-):
+def test_check_one_sheet_runs_only_it(monkeypatch, tmp_path, capsys):
     path = _wire(monkeypatch, tmp_path, validated=True)
     d = _dashboard()
     d.sheets.append(dataclasses.replace(d.sheets[0], name="Other Sheet"))
@@ -205,10 +242,68 @@ def test_check_one_sheet_runs_only_it_and_writes_no_result(
     monkeypatch.setattr(cli.run_mod, "run", fake)
     assert cli.main(["check", str(path), "--sheet", "BAN 1"]) == 0
     assert seen["live"] == ["BAN 1"]
-    assert not (tmp_path / "results").exists()
     out = capsys.readouterr().out
     assert "only the named sheets" in out
     assert "NOT VALIDATED" in out
+
+
+def test_a_partial_production_check_writes_the_result_file(
+    monkeypatch, tmp_path, capsys
+):
+    path = _wire(monkeypatch, tmp_path, validated=True)
+    _measure_dashboard(path)
+    assert cli.main(["check", str(path), "--sheet", "BAN 1"]) == 0
+    written = json.loads((tmp_path / "results" / "lit_dashboard.json").read_text())
+    assert list(written["entries"]) == ["BAN 1"]
+    assert written["validated"] is False
+    loc = model_meta.locate(M, tmp_path / "repo" / "model", tmp_path / "repo" / "marts")
+    assert model_meta.read_validation(loc)["state"] == "in_progress"
+    assert f"{M}: (none) -> in_progress" in capsys.readouterr().out
+
+
+def test_a_second_partial_check_keeps_the_first_entry(monkeypatch, tmp_path):
+    path = _wire(monkeypatch, tmp_path, validated=True)
+    _measure_dashboard(path)
+    assert cli.main(["check", str(path), "--sheet", "BAN 1"]) == 0
+    assert cli.main(["check", str(path), "--sheet", "Other Sheet"]) == 0
+    written = json.loads((tmp_path / "results" / "lit_dashboard.json").read_text())
+    assert sorted(written["entries"]) == ["BAN 1", "Other Sheet"]
+    loc = model_meta.locate(M, tmp_path / "repo" / "model", tmp_path / "repo" / "marts")
+    assert model_meta.read_validation(loc)["state"] == "pass"
+
+
+def test_check_refuses_verdicts_when_the_model_differs_from_main(
+    monkeypatch, tmp_path, capsys
+):
+    path = _wire(monkeypatch, tmp_path, validated=True)
+    _measure_dashboard(path)
+    _wire_model(monkeypatch, tmp_path, differs=[tmp_path / "repo" / "model"])
+    assert cli.main(["check", str(path), "--sheet", "BAN 1"]) == 0
+    assert not (tmp_path / "results").exists()
+    loc = model_meta.locate(M, tmp_path / "repo" / "model", tmp_path / "repo" / "marts")
+    assert model_meta.read_validation(loc) is None
+    assert "differs from origin/main" in capsys.readouterr().out
+
+
+def test_reset_marks_stale_measures_in_progress(monkeypatch, tmp_path, capsys):
+    _, model_dir, marts_dir, _ = _wire_model(monkeypatch, tmp_path)
+    loc = model_meta.locate(M, model_dir, marts_dir)
+    model_meta.write_validation(
+        loc,
+        {
+            "state": "pass",
+            "checked_on": "2026-12-22",
+            "dashboards": {"lit_dashboard": "pass"},
+            "sql_fingerprints": {"demo_view": "old"},
+            "mart_fingerprint": "m1",
+        },
+    )
+    assert cli.main(["reset"]) == 0
+    block = model_meta.read_validation(loc)
+    assert block["state"] == "in_progress"
+    assert block["dashboards"] == {"lit_dashboard": "in_progress"}
+    assert block["checked_on"] == "2026-12-22"
+    assert M in capsys.readouterr().out
 
 
 def test_setup_one_sheet_publishes_and_exports_only_it(monkeypatch, tmp_path, capsys):
@@ -267,3 +362,110 @@ def test_members_file_records_the_cube_host_and_view_members(monkeypatch, tmp_pa
     assert data["members"] == [
         {"name": "v.m", "view": True, "kind": "measure", "type": "number"}
     ]
+
+
+def test_check_measure_runs_only_its_sheets(monkeypatch, tmp_path):
+    path = _wire(monkeypatch, tmp_path, validated=True)
+    d = _measure_dashboard(path)
+    d.sheets.append(
+        dataclasses.replace(
+            d.sheets[0],
+            name="Share",
+            cube_query={
+                "measures": ["demo_view.pct_proficient"],
+                "dimensions": ["v.region_name"],
+            },
+        )
+    )
+    dashfile.save(d, path)
+    seen = {}
+
+    def fake(dash, cube, wh, published, target, budget_s=900, seed=None, **_):
+        seen["live"] = [s.name for s in dash.sheets if not s.skip]
+        return RunResult(dash.key, target, "2026-12-17T16:00:00+00:00", steps_reached=7)
+
+    monkeypatch.setattr(cli.run_mod, "run", fake)
+    assert cli.main(["check", str(path), "--measure", M, "--target", "b"]) == 0
+    assert seen["live"] == ["BAN 1", "Other Sheet"]
+
+
+def test_check_pending_skips_checked_sheets(monkeypatch, tmp_path):
+    path = _wire(monkeypatch, tmp_path, validated=True)
+    _measure_dashboard(path)
+    assert cli.main(["check", str(path), "--sheet", "BAN 1"]) == 0
+    seen = {}
+
+    def fake(dash, cube, wh, published, target, budget_s=900, seed=None, **_):
+        seen["live"] = [s.name for s in dash.sheets if not s.skip]
+        return RunResult(dash.key, target, "2026-12-17T16:00:00+00:00", steps_reached=7)
+
+    monkeypatch.setattr(cli.run_mod, "run", fake)
+    assert cli.main(["check", str(path), "--pending"]) == 0
+    assert seen["live"] == ["Other Sheet"]
+
+
+def test_status_prints_measures_offline(monkeypatch, tmp_path, capsys):
+    path = _wire(monkeypatch, tmp_path, validated=True)
+    _measure_dashboard(path)
+    assert cli.main(["check", str(path), "--sheet", "BAN 1"]) == 0
+    capsys.readouterr()
+    assert cli.main(["status", str(path)]) == 0
+    assert f"{M}  in_progress  1/2 sheets" in capsys.readouterr().out
+
+
+def test_an_unlocatable_measure_does_not_drop_its_sheet(monkeypatch, tmp_path):
+    path = _wire(monkeypatch, tmp_path, validated=True)
+    d = _measure_dashboard(path)
+    d.sheets[1] = dataclasses.replace(
+        d.sheets[1],
+        cube_query={"measures": [M, "demo_view.nope"], "dimensions": ["v.region_name"]},
+    )
+    dashfile.save(d, path)
+    assert cli.main(["check", str(path), "--sheet", "BAN 1"]) == 0
+    loc = model_meta.locate(M, tmp_path / "repo" / "model", tmp_path / "repo" / "marts")
+    assert model_meta.read_validation(loc)["state"] == "in_progress"
+
+
+def test_a_failed_fetch_is_named_before_comparing(monkeypatch, tmp_path, capsys):
+    path = _wire(monkeypatch, tmp_path, validated=True)
+    _measure_dashboard(path)
+    _wire_model(monkeypatch, tmp_path, fetched=False)
+    assert cli.main(["check", str(path), "--sheet", "BAN 1"]) == 0
+    assert "could not fetch origin/main" in capsys.readouterr().out
+
+
+def test_docs_page_and_asana_count_measures_from_every_run():
+    d = _dashboard()
+    result = dict(RESULT, entries={"BAN 1": {"state": "pass", "measures": ["v.pct"]}})
+    page = publish.docs_page(d, result)
+    assert "1 of 1 measures pass" in page
+    assert "| v.pct | pass |" in page
+    assert "1 of 1 measures pass" in publish.asana_text(d, result)
+
+
+def test_docs_page_counts_only_current_entries():
+    d = _dashboard()
+    result = dict(RESULT, entries={"BAN 1": {"state": "pass", "measures": ["v.pct"]}})
+    assert "0 of 1 measures pass" in publish.docs_page(d, result, current={})
+
+
+def test_a_compile_failure_still_writes_the_result_file(monkeypatch, tmp_path, capsys):
+    path = _wire(monkeypatch, tmp_path, validated=True)
+    _measure_dashboard(path)
+
+    def boom(members, cube_dir):
+        raise RuntimeError("compile-sql.js failed: bad member")
+
+    monkeypatch.setattr(cli.model_meta, "sql_fingerprints", boom)
+    assert cli.main(["check", str(path)]) == 0
+    assert (tmp_path / "results" / "lit_dashboard.json").exists()
+    assert "No verdicts written" in capsys.readouterr().out
+
+
+def test_a_non_production_cube_writes_no_verdicts(monkeypatch, tmp_path, capsys):
+    path = _wire(monkeypatch, tmp_path, validated=True)
+    _measure_dashboard(path)
+    monkeypatch.setattr(cli, "PRODUCTION_CUBE_HOST", "prod.host")
+    assert cli.main(["check", str(path), "--sheet", "BAN 1"]) == 0
+    assert not (tmp_path / "results").exists()
+    assert "not production's Cube" in capsys.readouterr().out

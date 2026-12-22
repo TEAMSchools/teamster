@@ -3,7 +3,9 @@
 // tests/cube/test_cube_dry_run.py. cube.js is not loaded: its auth hooks call
 // BigQuery, so the caller passes the security context and groups directly.
 // Usage: echo '{"query": {...}, "securityContext": {...}}' | node compile-sql.js <modelDir>
-// Prints {"sql": "<BigQuery SQL with params inlined>"}.
+// Prints {"sql": "<BigQuery SQL with params inlined>"}. Given "queries": [...]
+// in place of "query", it prints {"sqls": [...]} in the same order; cube-match
+// fingerprints measures this way.
 process.env.CUBEJS_DEV_MODE ??= "false";
 const path = require("path");
 const { CubejsServerCore } = require(
@@ -33,22 +35,27 @@ async function main() {
     logger: () => {},
     contextToGroups: ({ securityContext }) => securityContext.groups || [],
   });
-  let payload;
-  await core.apiGateway().sql({
-    query: input.query,
-    context: { securityContext: input.securityContext, requestId: "dry-run" },
-    res: (body) => {
-      payload = body;
-    },
-  });
-  if (!payload || payload.error) {
-    throw new Error(payload ? payload.error : "no response");
-  }
-  const [sql, params] = payload.sql.sql;
+  const compileOne = async (query) => {
+    let payload;
+    await core.apiGateway().sql({
+      query,
+      context: { securityContext: input.securityContext, requestId: "dry-run" },
+      res: (body) => {
+        payload = body;
+      },
+    });
+    if (!payload || payload.error) {
+      throw new Error(payload ? payload.error : "no response");
+    }
+    const [sql, params] = payload.sql.sql;
+    return inlineParams(sql, params);
+  };
+  // `queries` compiles many in 1 model load: {"sqls": [...]}, in order.
+  const out = input.queries
+    ? { sqls: await Promise.all(input.queries.map(compileOne)) }
+    : { sql: await compileOne(input.query) };
   // The server core keeps timers alive; exit once the SQL is flushed.
-  process.stdout.write(JSON.stringify({ sql: inlineParams(sql, params) }), () =>
-    process.exit(0),
-  );
+  process.stdout.write(JSON.stringify(out), () => process.exit(0));
 }
 
 main().catch((e) => {

@@ -18,8 +18,12 @@ import copy
 import re
 from collections.abc import Sequence
 from dataclasses import dataclass
+from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
+from pathlib import Path
 from typing import Literal
+
+import yaml
 
 from .cube import alias
 from .dashfile import FilterMap, Sheet
@@ -55,20 +59,62 @@ def _literal(value) -> str:
     return "'" + str(value).replace("\\", "\\\\").replace("'", "\\'") + "'"
 
 
-def effective_values(
-    sheet: Sheet, overrides: dict[str, list] | None = None, testing: str | None = None
-) -> dict[str, list]:
-    """Return the filter values a check applies: the published defaults, minus the
-    filter under test, with any chosen values in place of their defaults.
+def current_academic_year(today: date) -> int:
+    """Return the academic year `today` falls in; July 1 starts a year."""
+    return today.year if today.month >= 7 else today.year - 1
 
-    A sheet's SQL and Cube query hold only its fixed logic; a filter's default
-    selection lives on its `FilterMap`, so a check can reach every other value.
+
+_DBT_PROJECT = Path(__file__).resolve().parents[2] / "src/dbt/kipptaf/dbt_project.yml"
+
+
+def dbt_academic_year() -> int | None:
+    """Return dbt's `current_academic_year` var, the year the marts hold.
+
+    It rolls over by hand after July 1, so it is the safer starting year: the
+    July 1 rule can point at a year the marts do not hold yet.
+    """
+    try:
+        data = yaml.safe_load(_DBT_PROJECT.read_text(encoding="utf-8"))
+        return int(data["vars"]["current_academic_year"])
+    except OSError, KeyError, TypeError, ValueError:
+        return None
+
+
+def effective_values(
+    sheet: Sheet,
+    overrides: dict[str, list] | None = None,
+    testing: str | None = None,
+    year_filter: str | None = None,
+    today: date | None = None,
+) -> dict[str, list]:
+    """Return the filter values a check applies: each filter's starting slice,
+    minus the filter under test, with any chosen values in place of it.
+
+    A sheet's SQL and Cube query hold only its fixed logic; a filter's starting
+    slice lives on its `FilterMap`, so a check can reach every other value.
+    With `year_filter` named, that filter starts at the current academic year
+    when the file gives it no slice, which keeps one-year pruning.
     """
     values = {
         f.caption: list(f.values)
         for f in sheet.filters
         if f.member and f.column and f.values and not f.exclude and f.caption != testing
     }
+    for f in sheet.filters:
+        if (
+            year_filter
+            and f.caption == year_filter
+            and f.member
+            and f.column
+            and not f.values
+            and f.caption != testing
+        ):
+            year = (
+                current_academic_year(today)
+                if today
+                else dbt_academic_year() or current_academic_year(date.today())
+            )
+            values[f.caption] = [str(year)]
     values.update(overrides or {})
     return values
 

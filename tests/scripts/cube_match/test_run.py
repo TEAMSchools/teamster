@@ -323,11 +323,12 @@ def test_validated_false_with_formula_to_reconfirm():
     assert "workbook_published: 2026-12-16T10:00:00+00:00" in report.render(r)
 
 
-def test_report_names_unmapped_filters_as_cube_gaps():
+def test_report_says_missing_in_cube():
     r = run.run(
         _dashboard(), FakeCube(), FakeWarehouse(), PUBLISHED, "production", seed=1
     )
-    assert "Cube can't filter by Has IEP" in report.render(r)
+    assert "Missing in Cube: Has IEP" in report.render(r)
+    assert "Cube can't filter by" not in report.render(r)
 
 
 def test_result_json_hides_in_range_when_students_are_masked():
@@ -902,11 +903,11 @@ def test_a_combination_does_not_size_a_rule():
     assert ctx.rule_totals["sc"].students == 2
 
 
-def test_a_drifted_published_filter_blocks_validated():
+def test_an_unlisted_published_filter_is_missing_in_cube_not_a_block():
     r = run.run(
-        _dashboard(rules=[_sc_rule(expected=(1, 10), higher="cube")]),
+        _dashboard(),
         FakeCube(),
-        FakeWarehouse(camden_diff=True, rule_students=["s1"]),
+        FakeWarehouse(),
         PUBLISHED,
         "production",
         seed=1,
@@ -915,11 +916,31 @@ def test_a_drifted_published_filter_blocks_validated():
             "BAN 1": [{"caption": "School", "kind": "categorical", "values": None}]
         },
     )
-    assert (
-        "BAN 1",
-        "filter School: published but not in the dashboard file",
-    ) in r.not_checked
-    assert report.validated(r) is False
+    assert "School" in r.missing_in_cube["BAN 1"]
+    assert not [n for n in r.not_checked if "School" in n[1]]
+    assert report.validated(r) is True
+
+
+def test_missing_in_cube_leaves_out_not_needed_filters():
+    sheet = _sheet()
+    sheet.filters.append(
+        dashfile.FilterMap(
+            "Granularity",
+            None,
+            None,
+            missing_in_cube="not_needed",
+            reason="Tableau only",
+        )
+    )
+    r = run.run(
+        _dashboard(sheets=[sheet]),
+        FakeCube(),
+        FakeWarehouse(),
+        PUBLISHED,
+        "production",
+        seed=1,
+    )
+    assert r.missing_in_cube["BAN 1"] == ["Has IEP"]
 
 
 def test_matching_cells_are_drilled_only_on_sheets_with_student_sql():
@@ -972,3 +993,47 @@ def test_result_members_include_time_dimensions_and_query_filters():
         seed=1,
     )
     assert {f"{V}.assessment_date", f"{V}.assessment_type"} <= set(r.members)
+
+
+def test_rule_hits_name_the_rule_that_covered_a_sheet():
+    r = run.run(
+        _dashboard(rules=[_sc_rule(expected=(5, 10))]),
+        FakeCube(),
+        FakeWarehouse(differ=True, rule_students=SEVEN),
+        PUBLISHED,
+        "production",
+        seed=1,
+    )
+    assert r.rule_hits == {"BAN 1": {"sc"}}
+
+
+def test_a_clean_run_records_no_hits_or_hidden_cells():
+    r = run.run(
+        _dashboard(),
+        FakeCube(),
+        FakeWarehouse(),
+        PUBLISHED,
+        "production",
+        seed=1,
+        published_sheets=["BAN 1"],
+    )
+    assert r.rule_hits == {}
+    assert r.combos_differing_by_sheet.get("BAN 1", 0) == 0
+    assert r.matching_hidden_by_sheet.get("BAN 1", 0) == 0
+
+
+def test_differing_combinations_are_counted_per_sheet():
+    sheet = _sheet()
+    sheet.filters.append(
+        dashfile.FilterMap("Region", "region", f"{V}.region_name", None)
+    )
+    r = run.run(
+        _dashboard(sheets=[sheet]),
+        FakeCube(),
+        FakeWarehouse(differ=True),
+        PUBLISHED,
+        "production",
+        seed=1,
+    )
+    assert r.combos_differing > 0
+    assert r.combos_differing_by_sheet["BAN 1"] == r.combos_differing

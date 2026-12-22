@@ -12,6 +12,9 @@ on:
       - pyproject.toml
       - uv.lock
       - src/dbt/kipptaf/models/marts/**/properties/*.yml
+      - src/dbt/kipptaf/models/marts/**/*.sql
+      - src/cube/compile-sql.js
+      - scripts/cube_match/**
       - scripts/sync_cube_descriptions.py
       - tests/cube/**
       - tests/test_sync_cube_descriptions.py

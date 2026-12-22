@@ -1,0 +1,21 @@
+cubes:
+  - name: demo_bounded
+    public: false
+    sql: >-
+      SELECT * FROM kipptaf_marts.dim_demo WHERE demo_key IS NOT NULL
+
+    dimensions:
+      - name: demo_key
+        sql: demo_key
+        type: string
+        primary_key: true
+        public: true
+        meta:
+          contains_pii: false
+
+    measures:
+      - name: count_rows
+        type: count
+        public: true
+        meta:
+          contains_pii: false

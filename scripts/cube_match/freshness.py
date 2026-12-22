@@ -62,52 +62,6 @@ def to_reconfirm(
     return stale
 
 
-def _norm(values) -> frozenset | None:
-    return (
-        None
-        if values is None
-        else frozenset(None if v is None else str(v) for v in values)
-    )
-
-
-def filter_drift(
-    d: Dashboard, published: dict[str, list[dict]]
-) -> list[tuple[str, str]]:
-    """Return each published filter whose default the file no longer matches.
-
-    A republish can move a default (the academic year at rollover) or add a
-    filter without touching any calculation, so the sheet fingerprint stays
-    the same. A range filter's dates are not compared, only its presence.
-
-    Args:
-        d: The dashboard file.
-        published: Per published sheet, its filters as `workbook.read` gives them.
-    """
-    drift = []
-    for sheet in d.sheets:
-        if sheet.skip:
-            continue
-        own = {f.caption: f for f in sheet.filters}
-        for pf in published.get(sheet.worksheet or sheet.name, []):
-            caption = pf["caption"]
-            f = own.get(caption)
-            if f is None:
-                drift.append(
-                    (
-                        sheet.name,
-                        f"filter {caption}: published but not in the dashboard file",
-                    )
-                )
-            elif pf.get("kind") != "range" and (
-                _norm(pf.get("values")) != _norm(f.values)
-                or bool(pf.get("exclude")) != f.exclude
-            ):
-                drift.append(
-                    (sheet.name, f"filter {caption}: the published default changed")
-                )
-    return drift
-
-
 def fact_modified(stamps: dict[str, datetime]) -> datetime | None:
     """Return when the newest fact or bridge table Cube read was built.
 
