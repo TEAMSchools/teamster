@@ -1,1 +1,1 @@
-select 1 as student_key
+select 1 as student_key,
