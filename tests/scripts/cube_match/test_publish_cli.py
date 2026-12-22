@@ -298,7 +298,7 @@ def test_reset_marks_stale_measures_in_progress(monkeypatch, tmp_path, capsys):
     assert cli.main(["reset"]) == 0
     block = model_meta.read_validation(loc)
     assert block["state"] == "in_progress"
-    assert block["dashboards"] == {"lit_dashboard": "pass"}
+    assert block["dashboards"] == {"lit_dashboard": "in_progress"}
     assert block["checked_on"] == "2026-12-22"
     assert M in capsys.readouterr().out
 
@@ -408,3 +408,16 @@ def test_status_prints_measures_offline(monkeypatch, tmp_path, capsys):
     capsys.readouterr()
     assert cli.main(["status", str(path)]) == 0
     assert f"{M}  in_progress  1/2 sheets" in capsys.readouterr().out
+
+
+def test_an_unlocatable_measure_does_not_drop_its_sheet(monkeypatch, tmp_path):
+    path = _wire(monkeypatch, tmp_path, validated=True)
+    d = _measure_dashboard(path)
+    d.sheets[1] = dataclasses.replace(
+        d.sheets[1],
+        cube_query={"measures": [M, "demo_view.nope"], "dimensions": ["v.region_name"]},
+    )
+    dashfile.save(d, path)
+    assert cli.main(["check", str(path), "--sheet", "BAN 1"]) == 0
+    loc = model_meta.locate(M, tmp_path / "repo" / "model", tmp_path / "repo" / "marts")
+    assert model_meta.read_validation(loc)["state"] == "in_progress"

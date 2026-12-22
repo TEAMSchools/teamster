@@ -102,7 +102,7 @@ def test_unread_workbook_date_blocks_every_sheet():
     )
     got = verdicts.sheet_verdicts(d, r)
     assert {v.state for v in got.values()} == {"blocked"}
-    assert all("workbook_date_unread" in v.reasons for v in got.values())
+    assert all("formulas_unchecked" in v.reasons for v in got.values())
 
 
 def test_a_partial_run_note_blocks_nothing():
@@ -209,3 +209,10 @@ def test_a_small_rule_reads_the_same_in_or_out_of_range():
         d, _clean(rule_hits=hits, rules=[rules.RuleResult("sc", 4, False, 1)])
     )
     assert inside == outside
+
+
+def test_any_formula_check_error_blocks_every_sheet():
+    r = _clean(not_checked=[("formulas", "Cube error: member_fingerprint failed")])
+    v = _state(_dashboard(), r)
+    assert v.state == "blocked"
+    assert "formulas_unchecked" in v.reasons

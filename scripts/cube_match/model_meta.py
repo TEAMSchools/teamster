@@ -364,14 +364,51 @@ def stale(
     return out
 
 
+def _without_verdicts(text: str):
+    """Parse model YAML with every measure's `meta.validation` removed."""
+    data = yaml.safe_load(text) or {}
+    for cube in data.get("cubes") or []:
+        for m in cube.get("measures") or []:
+            (m.get("meta") or {}).pop("validation", None)
+    for view in data.get("views") or []:
+        for ref in view.get("cubes") or []:
+            for inc in ref.get("includes") or []:
+                if isinstance(inc, dict):
+                    (inc.get("meta") or {}).pop("validation", None)
+    return data
+
+
+def _git(repo: Path, *args: str) -> subprocess.CompletedProcess:
+    return subprocess.run(
+        ["git", "-C", str(repo), *args], capture_output=True, text=True, check=False
+    )
+
+
+def _same_but_verdicts(repo: Path, rel: str) -> bool:
+    """Whether a changed file matches origin/main once verdicts are set aside."""
+    work = repo / rel
+    main = _git(repo, "show", f"origin/main:{rel}")
+    if not rel.endswith(".yml") or main.returncode != 0 or not work.exists():
+        return False
+    return _without_verdicts(main.stdout) == _without_verdicts(
+        work.read_text(encoding="utf-8")
+    )
+
+
 def differs_from_main(paths: list[Path], repo: Path) -> list[Path]:
-    """Return the paths whose working-tree content differs from origin/main."""
-    return [
-        p
-        for p in paths
-        if subprocess.run(
-            ["git", "-C", str(repo), "diff", "--quiet", "origin/main", "--", str(p)],
-            check=False,
-        ).returncode
-        != 0
-    ]
+    """Return the paths whose content differs from origin/main.
+
+    Verdicts cube-match wrote (`meta.validation`) do not count, so a later run
+    in the same checkout still writes. An untracked file counts as a change.
+    """
+    out = []
+    for p in paths:
+        changed = _git(repo, "diff", "--name-only", "origin/main", "--", str(p))
+        untracked = _git(
+            repo, "ls-files", "--others", "--exclude-standard", "--", str(p)
+        )
+        if untracked.stdout.strip() or any(
+            not _same_but_verdicts(repo, rel) for rel in changed.stdout.split()
+        ):
+            out.append(p)
+    return out

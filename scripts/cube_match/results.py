@@ -115,7 +115,10 @@ def apply_to_model(
     for m, state in measure_states(d, states).items():
         if m not in touched:
             continue
-        loc = model_meta.locate(m, model_dir, marts_dir)
+        try:
+            loc = model_meta.locate(m, model_dir, marts_dir)
+        except ValueError:
+            continue  # cube-match printed it; its sheets still hold other measures
         old = model_meta.read_validation(loc) or {}
         view = m.split(".", 1)[0]
         dashboards = {**(old.get("dashboards") or {}), dashboard_key: state}

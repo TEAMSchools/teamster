@@ -270,16 +270,8 @@ def _write_verdicts(args, full: dashfile.Dashboard, d: dashfile.Dashboard, r) ->
     out.write_text(json.dumps(result, indent=1) + "\n", encoding="utf-8")
     print(f"Result written to {out}")
     states = results.current_states(result, fps, mart_fps)
-    located = dataclasses.replace(
-        full,
-        sheets=[
-            s
-            for s in full.sheets
-            if s.skip or set(verdicts.measures_of(s)) <= set(locs)
-        ],
-    )
     changes = results.apply_to_model(
-        located, states, d.key, today, model_dir, marts_dir, fps, mart_fps
+        full, states, d.key, today, model_dir, marts_dir, fps, mart_fps
     )
     for m, before, after in changes:
         print(f"{m}: {before or '(none)'} -> {after}")
@@ -334,7 +326,13 @@ def _reset(args) -> int:
     repo, model_dir, marts_dir, cube_dir = verdict_dirs()
     found = model_meta.stale(model_dir, marts_dir, cube_dir)
     for loc, why in found:
-        block = dict(model_meta.read_validation(loc) or {}, state="in_progress")
+        old = model_meta.read_validation(loc) or {}
+        # Every dashboard's verdict rests on the changed SQL, so none survives.
+        block = dict(
+            old,
+            state="in_progress",
+            dashboards=dict.fromkeys(old.get("dashboards") or {}, "in_progress"),
+        )
         model_meta.write_validation(loc, block)
         print(f"{loc.view_member}: in_progress ({why} changed)")
     if not found:

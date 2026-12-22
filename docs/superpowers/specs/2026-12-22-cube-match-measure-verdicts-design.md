@@ -252,3 +252,14 @@ of validation. 3 changes, approved by the user:
    (offline, no BigQuery) prints per measure its state, sheets done out of
    total, reason codes and the sheets still to run, then each Missing in Cube
    filter once per dashboard with the sheets that need it.
+
+## Revision 2026-12-22: final review
+
+- `reset` sets every dashboard's entry in `dashboards` to `in_progress`, not
+  only `state`: every dashboard's verdict rested on the changed SQL, so a rerun
+  of one dashboard must not bring back another's old pass.
+- The writer's comparison with `origin/main` sets `meta.validation` aside, so
+  later runs in the same checkout still write; an untracked model file counts as
+  a change.
+- Any error while checking formulas blocks every sheet, not only an unread
+  workbook date.

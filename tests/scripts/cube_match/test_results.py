@@ -207,3 +207,17 @@ def test_status_lists_missing_in_cube_once_per_caption():
     text = results.status_text(d, None, {M: "a1"}, {M: "m1"})
     assert text.count("Has IEP") == 1
     assert "- Has IEP: BAN 1, BAN 2" in text
+
+
+def test_an_unlocatable_measure_does_not_drop_its_sheet(model):
+    d = _dashboard(sheets=[_sheet("BAN 1"), _sheet("BAN 2", (M, "demo_view.nope"))])
+    changes = results.apply_to_model(
+        d,
+        {"BAN 1": "pass"},
+        "lit_dashboard",
+        "2026-12-22",
+        *model,
+        {M: "a1"},
+        {M: "m1"},
+    )
+    assert changes == [(M, "", "in_progress")]

@@ -379,21 +379,24 @@ def read_model_verdicts(files):
 
     `files` is `(path, text)` of the cube and view files. Each measure with a block is filed under
     `<cube>.<measure>`, its bare name, and `<view>.<exposed>` for each view that includes it (`prefix: true` exposes
-    `<cube>_<measure>`). A bare name shared by 2 cubes takes the worse state.
+    `<cube>_<measure>`). A measure with no block reads `in_progress`, and a bare name shared by 2 cubes takes
+    the worse state. With no block anywhere, it returns {} and step 5 is skipped.
     """
     docs = {"cubes": [], "views": []}
     for _, text in files:
         data = yaml.safe_load(text) or {}
         for kind in docs:
             docs[kind] += data.get(kind) or []
-    on_cube, out = {}, {}
+    on_cube, out, any_block = {}, {}, False
     for cube in docs["cubes"]:
         for m in cube.get("measures") or []:
             state = ((m.get("meta") or {}).get("validation") or {}).get("state")
-            if state:
-                on_cube[(cube["name"], m["name"])] = state
-                out[f"{cube['name']}.{m['name']}"] = state
-                out[m["name"]] = _worse(out.get(m["name"]), state)
+            any_block = any_block or bool(state)
+            # A cube that defines the measure with no verdict holds its bare name back.
+            state = state or "in_progress"
+            on_cube[(cube["name"], m["name"])] = state
+            out[f"{cube['name']}.{m['name']}"] = state
+            out[m["name"]] = _worse(out.get(m["name"]), state)
     for view in docs["views"]:
         for ref in view.get("cubes") or []:
             cube = str(ref.get("join_path", "")).split(".")[-1]
@@ -403,7 +406,7 @@ def read_model_verdicts(files):
                 if state:
                     exposed = f"{cube}_{name}" if ref.get("prefix") else name
                     out[f"{view['name']}.{exposed}"] = state
-    return out
+    return out if any_block else {}
 
 
 def model_files_on_main():
@@ -414,9 +417,7 @@ def model_files_on_main():
 
 def want_validated(names, verdicts):
     """(whether every named measure passes, [the names that do not])."""
-    failing = sorted(
-        n for n in names if (verdicts.get(n) or verdicts.get(member(n))) != "pass"
-    )
+    failing = sorted(n for n in names if verdicts.get(n) != "pass")
     return not failing, failing
 
 

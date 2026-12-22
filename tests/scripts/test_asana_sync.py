@@ -951,3 +951,16 @@ def test_with_no_verdicts_the_step_is_skipped_and_tags_stay(mod, monkeypatch):
     writes = _stub_main(mod, monkeypatch, extra_tags=["validated"])
     assert mod.main(["--only", D, "--apply"]) == 0
     assert _validated_writes(writes) == []
+
+
+def test_a_view_named_member_never_takes_a_bare_names_verdict(mod):
+    assert mod.want_validated({"v.count"}, {"count": "pass"}) == (False, ["v.count"])
+
+
+def test_a_bare_name_on_a_cube_with_no_verdict_is_not_validated(mod):
+    cubes = CUBES_YML + (
+        "  - name: other_cube\n    measures:\n      - name: pct_proficient\n"
+    )
+    got = mod.read_model_verdicts([("src/cube/model/cubes/c.yml", cubes)])
+    assert got["student_assessment_scores.pct_proficient"] == "pass"
+    assert got.get("pct_proficient") != "pass"

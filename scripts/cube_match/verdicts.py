@@ -21,7 +21,6 @@ from .run import RunResult
 # Worst first: combining verdicts keeps the first state any of them holds.
 STATES = ("fail", "in_progress", "blocked", "pass")
 
-_WORKBOOK_DATE_UNREAD = ("formulas", "Tableau error: workbook date not read")
 _FIX_KINDS = ("cube_fix", "source_fix")
 
 
@@ -51,8 +50,9 @@ def _blocking(d: Dashboard, r: RunResult, sheet: Sheet) -> list[str]:
     found = []
     if any(where == sheet.name for where, _ in r.not_checked):
         found.append("not_checked")
-    if _WORKBOOK_DATE_UNREAD in r.not_checked:
-        found.append("workbook_date_unread")
+    # Any error while checking formulas leaves to_reconfirm unknown.
+    if any(where == "formulas" for where, _ in r.not_checked):
+        found.append("formulas_unchecked")
     if any(f in r.to_reconfirm for f in sheet.formulas):
         found.append("formula_stale")
     if any(f.confirmed_on == "draft" for f in sheet.formulas):

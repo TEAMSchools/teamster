@@ -156,3 +156,40 @@ def test_sql_fingerprints_compile_offline():
     assert len(set(first.values())) == 2
     assert all(len(v) == 16 for v in first.values())
     assert model_meta.sql_fingerprints(members, CUBE_DIR) == first
+
+
+@pytest.fixture
+def repo(tmp_path):
+    """A git repo holding the fixture model, with origin/main at its first commit."""
+    import subprocess
+
+    root = tmp_path / "r"
+    shutil.copytree(FIXTURE, root)
+
+    def git(*args):
+        subprocess.run(["git", "-C", str(root), *args], check=True, capture_output=True)
+
+    git("init", "-q")
+    git("add", ".")
+    git("-c", "user.email=t@t", "-c", "user.name=t", "commit", "-qm", "init")
+    git("update-ref", "refs/remotes/origin/main", "HEAD")
+    return root
+
+
+def test_a_written_verdict_does_not_make_the_model_differ(repo):
+    model, marts = repo / "model", repo / "marts"
+    model_meta.write_validation(
+        model_meta.locate("demo_view.pct_proficient", model, marts), BLOCK
+    )
+    assert model_meta.differs_from_main([model], repo) == []
+
+
+def test_a_sql_change_still_makes_the_model_differ(repo):
+    cube = repo / "model" / "cubes" / "demo" / "demo_scores.yml"
+    cube.write_text(cube.read_text().replace("sql: student_key", "sql: other_key"))
+    assert model_meta.differs_from_main([repo / "model"], repo) == [repo / "model"]
+
+
+def test_an_untracked_model_file_makes_the_model_differ(repo):
+    (repo / "model" / "cubes" / "demo" / "new.yml").write_text("cubes: []\n")
+    assert model_meta.differs_from_main([repo / "model"], repo) == [repo / "model"]
