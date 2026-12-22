@@ -808,6 +808,98 @@ sources:
                 - sheets
                 - recruitment
                 - school_projections
+      - name: src_google_sheets__recruitment__interview_events
+        external:
+          options:
+            format: GOOGLE_SHEETS
+            uris:
+              - https://docs.google.com/spreadsheets/d/1JPMDSGcdil-ineSk3BZJRnqyms-XXXp2s7vNJeyQp7Q
+            sheet_range: interview_events
+            skip_leading_rows: 1
+        columns:
+          - name: event_id
+            data_type: STRING
+          - name: source
+            data_type: STRING
+          - name: event_type
+            data_type: STRING
+          - name: start_time
+            data_type: STRING
+          - name: end_time
+            data_type: STRING
+          - name: school
+            data_type: STRING
+          - name: region
+            data_type: STRING
+          - name: school_match
+            data_type: STRING
+          - name: candidate_name
+            data_type: STRING
+          - name: role
+            data_type: STRING
+          - name: organizer
+            data_type: STRING
+          - name: subject
+            data_type: STRING
+          - name: is_canceled
+            data_type: BOOL
+          - name: canceled_at
+            data_type: STRING
+          - name: created_at
+            data_type: STRING
+          - name: last_modified_at
+            data_type: STRING
+          - name: logged_at
+            data_type: STRING
+          - name: candidate_key
+            data_type: STRING
+          - name: counts_as_demo
+            data_type: BOOL
+          - name: logged_by
+            data_type: STRING
+        config:
+          meta:
+            dagster:
+              asset_key:
+                - kipptaf
+                - google
+                - sheets
+                - recruitment
+                - interview_events
+      - name: src_google_sheets__recruitment__weekly_goals
+        external:
+          options:
+            format: GOOGLE_SHEETS
+            uris:
+              - https://docs.google.com/spreadsheets/d/1JPMDSGcdil-ineSk3BZJRnqyms-XXXp2s7vNJeyQp7Q
+            sheet_range: weekly_goals
+            skip_leading_rows: 1
+        columns:
+          - name: week_start_date
+            data_type: STRING
+          - name: event_type
+            data_type: STRING
+          - name: school
+            data_type: STRING
+          - name: region
+            data_type: STRING
+          - name: seats
+            data_type: INT64
+          - name: goal_completed
+            data_type: INT64
+          - name: notes
+            data_type: STRING
+          - name: cadence
+            data_type: STRING
+        config:
+          meta:
+            dagster:
+              asset_key:
+                - kipptaf
+                - google
+                - sheets
+                - recruitment
+                - weekly_goals
       - name: src_google_sheets__egencia__traveler_groups
         external:
           options:
