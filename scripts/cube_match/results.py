@@ -50,8 +50,10 @@ def entries(
             "sliced_by": list(sheet.cube_query.get("dimensions") or [])
             + [f.caption for f in sheet.filters if f.member],
             "missing_in_cube": list(r.missing_in_cube.get(sheet.name, [])),
-            "fingerprints": {m: fingerprints.get(m, "") for m in measures},
-            "mart_fingerprints": {m: mart_fps.get(m, "") for m in measures},
+            # A measure the model lacks has no fingerprint; it never holds
+            # the entry back from being current.
+            "fingerprints": {m: fingerprints[m] for m in measures if m in fingerprints},
+            "mart_fingerprints": {m: mart_fps[m] for m in measures if m in mart_fps},
         }
     return out
 

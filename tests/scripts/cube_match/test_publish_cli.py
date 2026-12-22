@@ -121,7 +121,7 @@ FIXTURE = Path(__file__).parent / "fixtures" / "model_meta"
 M = "demo_view.count_students"
 
 
-def _wire_model(monkeypatch, tmp_path, differs=()):
+def _wire_model(monkeypatch, tmp_path, differs=(), fetched=True):
     root = tmp_path / "repo"
     if not root.exists():
         shutil.copytree(FIXTURE, root)
@@ -135,6 +135,7 @@ def _wire_model(monkeypatch, tmp_path, differs=()):
     monkeypatch.setattr(
         cli.model_meta, "differs_from_main", lambda paths, repo: list(differs)
     )
+    monkeypatch.setattr(cli.model_meta, "fetch_main", lambda repo: fetched)
     return dirs
 
 
@@ -421,3 +422,11 @@ def test_an_unlocatable_measure_does_not_drop_its_sheet(monkeypatch, tmp_path):
     assert cli.main(["check", str(path), "--sheet", "BAN 1"]) == 0
     loc = model_meta.locate(M, tmp_path / "repo" / "model", tmp_path / "repo" / "marts")
     assert model_meta.read_validation(loc)["state"] == "in_progress"
+
+
+def test_a_failed_fetch_is_named_before_comparing(monkeypatch, tmp_path, capsys):
+    path = _wire(monkeypatch, tmp_path, validated=True)
+    _measure_dashboard(path)
+    _wire_model(monkeypatch, tmp_path, fetched=False)
+    assert cli.main(["check", str(path), "--sheet", "BAN 1"]) == 0
+    assert "could not fetch origin/main" in capsys.readouterr().out

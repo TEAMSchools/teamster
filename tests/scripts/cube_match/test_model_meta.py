@@ -193,3 +193,42 @@ def test_a_sql_change_still_makes_the_model_differ(repo):
 def test_an_untracked_model_file_makes_the_model_differ(repo):
     (repo / "model" / "cubes" / "demo" / "new.yml").write_text("cubes: []\n")
     assert model_meta.differs_from_main([repo / "model"], repo) == [repo / "model"]
+
+
+def test_a_missing_origin_main_counts_as_differing(repo):
+    import subprocess
+
+    subprocess.run(
+        ["git", "-C", str(repo), "update-ref", "-d", "refs/remotes/origin/main"],
+        check=True,
+    )
+    assert model_meta.differs_from_main([repo / "model"], repo) == [repo / "model"]
+
+
+def test_fetch_main_reports_a_failed_fetch(repo):
+    assert model_meta.fetch_main(repo) is False
+
+
+FOUR = """cubes:
+  - name: wide
+    sql_table: kipptaf_marts.fct_demo_scores
+    measures:
+      - name: total
+        type: count
+        meta:
+            contains_pii: false
+            ai_context: >-
+                A total.
+"""
+
+
+def test_write_respects_4_space_meta_nesting(tmp_path):
+    path = tmp_path / "wide.yml"
+    path.write_text(FOUR)
+    loc = model_meta.Located("v.total", "wide", "total", path, path, False, None)
+    model_meta.write_validation(loc, BLOCK)
+    assert model_meta.read_validation(loc) == BLOCK
+    model_meta.write_validation(loc, dict(BLOCK, state="fail"))
+    assert model_meta.read_validation(loc)["state"] == "fail"
+    model_meta.write_validation(loc, None)
+    assert path.read_text() == FOUR

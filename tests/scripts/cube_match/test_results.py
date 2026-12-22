@@ -221,3 +221,13 @@ def test_an_unlocatable_measure_does_not_drop_its_sheet(model):
         {M: "m1"},
     )
     assert changes == [(M, "", "in_progress")]
+
+
+def test_an_unlocatable_measure_does_not_keep_its_sheet_pending():
+    d = _dashboard(sheets=[_sheet("BAN 1", (M, "demo_view.nope"))])
+    v = verdicts.sheet_verdicts(d, _run())
+    result = {
+        "entries": results.entries(d, _run(), v, {M: "a1"}, {M: "m1"}, "2026-12-22")
+    }
+    assert "demo_view.nope" not in result["entries"]["BAN 1"]["fingerprints"]
+    assert results.pending(d, result, {M: "a1"}, {M: "m1"}) == []

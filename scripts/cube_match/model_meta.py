@@ -193,7 +193,7 @@ def _set_text(text: str, find, block: dict | None) -> str:
         )
         if old is not None:
             start = old[0].start_mark.line
-            del lines[start : _span(lines, start, column + 2)]
+            del lines[start : _span(lines, start, old[0].start_mark.column)]
             if block is None and len(meta[1].value) == 1:
                 del lines[meta_line]
             if block is None:
@@ -204,13 +204,17 @@ def _set_text(text: str, find, block: dict | None) -> str:
     body = yaml.safe_dump(
         {"validation": block}, sort_keys=False, default_flow_style=False
     )
+    # The block nests at the depth the file already uses under `meta`.
     if meta is None:
         at = _span(lines, item.start_mark.line, column - 1)
         new = [" " * column + "meta:"]
+        child = column + 2
     else:
         at = _span(lines, meta_line, column)
         new = []
-    new += [" " * (column + 2) + line for line in body.rstrip("\n").split("\n")]
+        values = meta[1].value if isinstance(meta[1], yaml.MappingNode) else []
+        child = values[0][0].start_mark.column if values else column + 2
+    new += [" " * child + line for line in body.rstrip("\n").split("\n")]
     lines[at:at] = new
     return "\n".join(lines)
 
@@ -407,8 +411,17 @@ def differs_from_main(paths: list[Path], repo: Path) -> list[Path]:
         untracked = _git(
             repo, "ls-files", "--others", "--exclude-standard", "--", str(p)
         )
-        if untracked.stdout.strip() or any(
-            not _same_but_verdicts(repo, rel) for rel in changed.stdout.split()
+        # A git error (no origin/main, not a repo) fails closed: no verdicts.
+        if (
+            changed.returncode != 0
+            or untracked.returncode != 0
+            or untracked.stdout.strip()
+            or any(not _same_but_verdicts(repo, rel) for rel in changed.stdout.split())
         ):
             out.append(p)
     return out
+
+
+def fetch_main(repo: Path) -> bool:
+    """Fetch origin/main so the comparison is current; False when it fails."""
+    return _git(repo, "fetch", "-q", "origin", "main").returncode == 0

@@ -249,6 +249,8 @@ def _write_verdicts(args, full: dashfile.Dashboard, d: dashfile.Dashboard, r) ->
     tested.
     """
     repo, model_dir, marts_dir, _ = verdict_dirs()
+    if not model_meta.fetch_main(repo):
+        print("Warning: could not fetch origin/main; comparing with the local copy.")
     locs = _locate(full)
     marts = sorted({loc.mart_file for loc in locs.values() if loc.mart_file})
     differ = model_meta.differs_from_main([model_dir, *marts], repo)
