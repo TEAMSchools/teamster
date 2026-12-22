@@ -252,8 +252,8 @@ models:
         description: >-
           Students at the school in this grade at the window the goal is set at,
           as the goals sheet froze them when the goal was set. A count that
-          later moves with enrollment does not change it. DIBELS Benchmark goals
-          only.
+          later moves with enrollment does not change it. Sum it across a
+          region's schools for the region's count. DIBELS Benchmark goals only.
         config:
           meta:
             contains_pii: false
@@ -261,9 +261,10 @@ models:
       - name: school_students_at_above_count
         data_type: int64
         description: >-
-          Of school_students_count, the students scoring At or Above Benchmark
-          at the window the goal is set at, frozen then. DIBELS Benchmark goals
-          only.
+          Students at the school in this grade scoring At or Above Benchmark at
+          the window the goal is set at, as the goals sheet froze them when the
+          goal was set. Sum it across a region's schools for the region's count.
+          DIBELS Benchmark goals only.
         config:
           meta:
             contains_pii: false
@@ -277,34 +278,13 @@ models:
           meta:
             contains_pii: false
 
-      - name: region_students_count
-        data_type: int64
-        description: >-
-          Students in the region in this grade at the window the goal is set at,
-          frozen when the goal was set, the same on every school row in the
-          region. Null when the sheet's school rows disagree. DIBELS Benchmark
-          goals only.
-        config:
-          meta:
-            contains_pii: false
-
-      - name: region_students_at_above_count
-        data_type: int64
-        description: >-
-          Of region_students_count, the students scoring At or Above Benchmark
-          at the window the goal is set at, the same on every school row in the
-          region. Null when the sheet's school rows disagree. DIBELS Benchmark
-          goals only.
-        config:
-          meta:
-            contains_pii: false
-
       - name: region_students_at_above_gap
         data_type: float64
         description: >-
           The goals sheet's gap between the region's At or Above count and its
-          goal, the same on every school row in the region. Null when the
-          sheet's school rows disagree. DIBELS Benchmark goals only.
+          goal, as T&L entered it, the same on every school row in the region.
+          It is not the sum of its schools' gaps. Null when the sheet's school
+          rows disagree. DIBELS Benchmark goals only.
         config:
           meta:
             contains_pii: false

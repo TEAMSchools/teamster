@@ -154,17 +154,6 @@ models:
         description: >-
           The goals sheet's gap between the school's At or Above count and its
           goal. dibels rows only.
-      - name: region_students_count
-        description: >-
-          Students in the region in this grade at the Benchmark administration
-          the goal was set at, as the goals sheet froze them then, the same on
-          every school row in the region. Null when the sheet's school rows
-          disagree. dibels rows only.
-      - name: region_students_at_above_count
-        description: >-
-          Of region_students_count, the students scoring At or Above Benchmark
-          at that administration, the same on every school row in the region.
-          Null when the sheet's school rows disagree. dibels rows only.
       - name: region_students_at_above_gap
         description: >-
           The goals sheet's gap between the region's At or Above count and its
@@ -272,8 +261,6 @@ unit_tests:
             cast(null as int64) as region_all,
             cast(null as int64) as region_iep,
             cast(null as int64) as region_mll,
-            cast(null as int64) as region_students_count,
-            cast(null as int64) as region_at_above_count,
             cast(null as float64) as region_at_above_gap
           from unnest([1]) where false
       - input: ref("stg_google_sheets__people__locations")
@@ -430,8 +417,6 @@ unit_tests:
             cast(null as int64) as region_all,
             cast(null as int64) as region_iep,
             cast(null as int64) as region_mll,
-            cast(null as int64) as region_students_count,
-            cast(null as int64) as region_at_above_count,
             cast(null as float64) as region_at_above_gap
           from unnest([1]) where false
       - input: ref("stg_google_sheets__people__locations")
@@ -483,10 +468,10 @@ unit_tests:
 
   - name: unit_int_assessments__goals_dibels_counts
     description: >-
-      A DIBELS goals sheet row gives 1 dibels row carrying the school's counts
-      and its region's counts, both the students needed and the counts frozen
-      when the goal was set, with the school's number from the locations sheet.
-      A blank count stays null.
+      A DIBELS goals sheet row gives 1 dibels row carrying the school's students
+      needed, counts and gap frozen when the goal was set, and its region's
+      students needed and gap, with the school's number from the locations
+      sheet. A blank count stays null.
     model: int_assessments__goals
     given:
       - input: ref("int_assessments__academic_goals")
@@ -556,8 +541,6 @@ unit_tests:
             100 as region_all,
             20 as region_iep,
             cast(null as int64) as region_mll,
-            250 as region_students_count,
-            75 as region_at_above_count,
             cast(null as float64) as region_at_above_gap
       - input: ref("stg_google_sheets__dibels_pm_goals")
         format: sql
@@ -607,8 +590,6 @@ unit_tests:
             school_students_count: 60,
             school_students_at_above_count: 18,
             school_students_at_above_gap: 18.0,
-            region_students_count: 250,
-            region_students_at_above_count: 75,
             region_students_at_above_gap: null,
           }
 
@@ -683,8 +664,6 @@ unit_tests:
             cast(null as int64) as region_all,
             cast(null as int64) as region_iep,
             cast(null as int64) as region_mll,
-            cast(null as int64) as region_students_count,
-            cast(null as int64) as region_at_above_count,
             cast(null as float64) as region_at_above_gap
           from unnest([1]) where false
       - input: ref("stg_google_sheets__people__locations")

@@ -869,13 +869,17 @@ sheet's `period`), and the goal is met at the next window (its
 `benchmark_goal_season`): set at BOY, met at MOY; set at MOY, met at EOY; never
 set at EOY. Beside the students needed, the row carries the counts the goal was
 set from, frozen when T&L set it, for the workbook's Mobility sheets:
-`school_students_count` and `region_students_count` (students in the grade),
-`school_students_at_above_count` and `region_students_at_above_count`, and the
-sheet's own gap, `school_students_at_above_gap` and
-`region_students_at_above_gap`. Below or Well Below is the students count less
-the At or Above count on every sheet row, so no column holds it. The gap is
-T&L's entry: it is 1.5 times the students needed less the At or Above count on
-most rows, but not all, so it is kept as entered.
+`school_students_count` (students in the grade),
+`school_students_at_above_count`, and the sheet's own gap,
+`school_students_at_above_gap` and `region_students_at_above_gap`. A region's
+students and At or Above counts are the sum of its school rows on every sheet
+group, so no column holds them; sum the school columns. The frozen counts are
+not today's counts from the scores fact: students move and scores arrive late,
+so the two differ on many school rows. Below or Well Below is the students count
+less the At or Above count on every sheet row, so no column holds it either. The
+gap is T&L's entry: it is 1.5 times the students needed less the At or Above
+count on most rows, but not all, and the region's gap is not the sum of its
+schools' gaps, so both are kept as entered.
 
 ### Counting Tested, Round Incomplete and Not Tested from the marts
 
@@ -1294,12 +1298,14 @@ The marts date these sittings by the window's last day, the way
 `int_assessments__score_anchors` anchors an untested student.
 `int_assessments__benchmark_scores` carries `assessment_date`, the test date or,
 on an undated DIBELS Benchmark row, the `end_date` of its window from the
-Expected Assessments sheet. `fct_assessment_scores_enrollment_scoped` keeps a
-DIBELS row when `assessment_date` is set and writes it to `assessment_date_key`,
-which also picks the reporting quarter. `test_date_key` stays null on these
-rows, because no one recorded a test date. A student outside the expectation
-scaffold (self-contained, out of district, not enrolled) with an undated sitting
-anchors on the same date. Before 2026-12-21 the fact kept DIBELS rows only when
+Expected Assessments sheet, and `is_reportable_score`, true on a DIBELS
+Benchmark row when `assessment_date` is set.
+`fct_assessment_scores_enrollment_scoped` keeps a row when `is_reportable_score`
+is true and writes its date to `assessment_date_key`, which also picks the
+reporting quarter. `test_date_key` stays null on these rows, because no one
+recorded a test date. A student outside the expectation scaffold
+(self-contained, out of district, not enrolled) with an undated sitting anchors
+on the same date. Before 2026-12-21 the fact kept DIBELS rows only when
 `test_date is not null`, so it dropped the whole sitting, and a count built on
 the marts (and Cube) read these students Not Tested and Round Incomplete as 0.
 

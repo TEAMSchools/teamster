@@ -38,8 +38,6 @@ select
     school_students_count,
     school_students_at_above_count,
     school_students_at_above_gap,
-    region_students_count,
-    region_students_at_above_count,
     region_students_at_above_gap,
     response_type_code,
     starting_score_goal,
