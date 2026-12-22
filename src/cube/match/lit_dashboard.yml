@@ -615,8 +615,11 @@ sheets:
           Aimline students who tested the measure standard but have not finished
           the round, over aimline students expected in the current round.
         cube: >-
-          pct_aimline_round_incomplete: count_aimline_round_incomplete (round
-          rows) over count_aimline_students.
+          pct_aimline_round_incomplete: count_aimline_round_incomplete over
+          count_aimline_students. With response_type_code filtered to 1 measure
+          standard (the Granularity Options filter), the numerator is the
+          aimline students who sat that measure standard in a round that reads
+          Round Incomplete, as the tile counts at Measure Standard.
         confirmed_on: draft
         workbook_published: "2026-12-17T10:13:53+00:00"
         member_fingerprints:
@@ -1158,6 +1161,9 @@ sheets:
         - member: student_assessment_scores_view.response_type
           operator: equals
           values: [overall]
+        - member: student_assessment_scores_view.is_expected
+          operator: equals
+          values: ["true"]
     sql: |-
       SELECT school, expected_test, measure_standard_level{dims},
         COUNT(DISTINCT schedule_student_number) AS value
@@ -1236,8 +1242,9 @@ sheets:
           Distinct scheduled students with a Benchmark composite score at each
           composite level, per school and window.
         cube: >-
-          count_students on DIBELS Benchmark overall rows, per abbreviation,
-          administration_period and proficiency_level.
+          count_students on DIBELS Benchmark overall rows on the window's roster
+          (is_expected true), per abbreviation, administration_period and
+          proficiency_level.
         confirmed_on: draft
         workbook_published: "2026-12-17T10:13:53+00:00"
         member_fingerprints:
@@ -1263,6 +1270,9 @@ sheets:
         - member: student_assessment_scores_view.response_type
           operator: equals
           values: [overall]
+        - member: student_assessment_scores_view.is_expected
+          operator: equals
+          values: ["true"]
     student_member: student_assessment_scores_view.lea_student_identifier
 
   - name: Region Overview PM - Student Count
@@ -1480,26 +1490,17 @@ sheets:
   - name:
       Region Overview BM - Composite Performance Growth by School (BOY to MOY)
     worksheet: Region Overview BM - Composite Performance Growth by School
-    measure: pct_students_by_growth_since_first_period
+    measure: count_students_with_dibels_composite
+    # Cube has no share measure for these growth groups (#6974), so the sheet
+    # compares the count behind each share: the share is a group's count over
+    # the sum of the school's groups on both sides.
     cube_query:
       measures:
-        [
-          student_assessment_scores_view.pct_students_by_growth_since_first_period,
-        ]
+        [student_assessment_scores_view.count_students_with_dibels_composite]
       dimensions:
         - student_assessment_scores_view.region_name
         - student_assessment_scores_view.abbreviation
-        - student_assessment_scores_view.proficiency_level_growth_since_first_period
-      filters:
-        - member: student_assessment_scores_view.assessment_type
-          operator: equals
-          values: [dibels]
-        - member: student_assessment_scores_view.response_type
-          operator: equals
-          values: [overall]
-        - member: student_assessment_scores_view.administration_period
-          operator: equals
-          values: [MOY]
+        - student_assessment_scores_view.dibels_composite_growth_boy_to_moy
     sql: |-
       WITH s AS (
         SELECT region, school{dims}, schedule_student_number,
@@ -1515,20 +1516,17 @@ sheets:
         FROM s
       )
       SELECT region, school, growth{dims},
-        COUNT(DISTINCT schedule_student_number) / ANY_VALUE(n) AS value
-      FROM (
-        SELECT *, COUNT(DISTINCT schedule_student_number) OVER (PARTITION BY region, school{dims}) AS n
-        FROM c
-      )
+        COUNT(DISTINCT schedule_student_number) AS value
+      FROM c
       GROUP BY region, school, growth{dims}
     keys: [region, school, growth]
     decimals: 0
-    percent: true
+    percent: false
     export_names:
       region: Region
       school: School Name
       growth: Composite Measure Level Growth at End vs Start Category
-      value: "% of Total Distinct count of Schedule Student Number"
+      value: Distinct count of Schedule Student Number
     export_aliases:
       region: { CAM: Camden, NEW: Newark, MIA: Miami, PAT: Paterson }
       growth:
@@ -1601,15 +1599,21 @@ sheets:
     formulas:
       - number: "% of Total Distinct count of Schedule Student Number"
         dashboard: >-
-          Students per growth group (MOY minus BOY composite level), over every
-          scheduled student in the school, Missing Assessment included.
+          Scheduled students per growth group (the student's average MOY minus
+          average BOY composite level in the year), at the school of each
+          composite row, Missing Assessment included. The sheet shows each
+          group's share of the school's students; the check compares the count
+          behind it.
         cube: >-
-          pct_students_by_growth_since_first_period: students per growth group
-          over students with both a BOY and a MOY composite.
+          count_students_with_dibels_composite (distinct students with a
+          rostered DIBELS Benchmark composite) per region_name, abbreviation and
+          dibels_composite_growth_boy_to_moy, computed once per student and
+          year, Missing Assessment included. A share is a group's count over the
+          sum of the school's groups.
         confirmed_on: draft
         workbook_published: "2026-12-17T10:13:53+00:00"
         member_fingerprints:
-          student_assessment_scores_view.pct_students_by_growth_since_first_period: ""
+          student_assessment_scores_view.count_students_with_dibels_composite: ""
     rows_sql: |-
       WITH s AS (
         SELECT region, school{dims}, schedule_student_number,
@@ -1630,18 +1634,21 @@ sheets:
       dimensions:
         - student_assessment_scores_view.region_name
         - student_assessment_scores_view.abbreviation
-        - student_assessment_scores_view.proficiency_level_growth_since_first_period
+        - student_assessment_scores_view.dibels_composite_growth_boy_to_moy
         - student_assessment_scores_view.lea_student_identifier
       filters:
         - member: student_assessment_scores_view.assessment_type
           operator: equals
           values: [dibels]
+        - member: student_assessment_scores_view.test_type
+          operator: equals
+          values: [Benchmark]
         - member: student_assessment_scores_view.response_type
           operator: equals
           values: [overall]
-        - member: student_assessment_scores_view.administration_period
+        - member: student_assessment_scores_view.is_expected
           operator: equals
-          values: [MOY]
+          values: ["true"]
     student_member: student_assessment_scores_view.lea_student_identifier
 
   - name: LP - Participation Rates by Region (Benchmark windows)
@@ -2124,27 +2131,14 @@ sheets:
   - name:
       School Overview BM - Composite Performance Growth by Teacher (BOY to MOY)
     worksheet: School Overview BM - Composite Performance Growth by Teacher
-    measure: count_students
+    measure: count_students_with_dibels_composite
     cube_query:
       measures:
-        - student_assessment_scores_view.count_students
+        - student_assessment_scores_view.count_students_with_dibels_composite
       dimensions:
         - student_assessment_scores_view.grade_level
         - student_assessment_scores_view.identifier
-        - student_assessment_scores_view.proficiency_level_growth_since_first_period
-      filters:
-        - member: student_assessment_scores_view.assessment_type
-          operator: equals
-          values:
-            - dibels
-        - member: student_assessment_scores_view.response_type
-          operator: equals
-          values:
-            - overall
-        - member: student_assessment_scores_view.administration_period
-          operator: equals
-          values:
-            - MOY
+        - student_assessment_scores_view.dibels_composite_growth_boy_to_moy
     sql: |-
       WITH s AS (
         SELECT grade_level, section_number{dims}, schedule_student_number,
@@ -2248,12 +2242,14 @@ sheets:
           (see the Literacy Dashboard Fixes sort-field task); the check compares
           the student count behind each bar.
         cube:
-          count_students per grade_level, identifier (the ELA course section)
-          and proficiency_level_growth_since_first_period.
+          count_students_with_dibels_composite (distinct students with a
+          rostered DIBELS Benchmark composite) per grade_level, identifier (the
+          ELA course section) and dibels_composite_growth_boy_to_moy, computed
+          once per student and year, Missing Assessment included.
         confirmed_on: draft
         workbook_published: "2026-12-17T10:13:53+00:00"
         member_fingerprints:
-          student_assessment_scores_view.count_students: ""
+          student_assessment_scores_view.count_students_with_dibels_composite: ""
     rows_sql: |-
       WITH s AS (
         SELECT grade_level, section_number{dims}, schedule_student_number,
@@ -2274,21 +2270,25 @@ sheets:
       dimensions:
         - student_assessment_scores_view.grade_level
         - student_assessment_scores_view.identifier
-        - student_assessment_scores_view.proficiency_level_growth_since_first_period
+        - student_assessment_scores_view.dibels_composite_growth_boy_to_moy
         - student_assessment_scores_view.lea_student_identifier
       filters:
         - member: student_assessment_scores_view.assessment_type
           operator: equals
           values:
             - dibels
+        - member: student_assessment_scores_view.test_type
+          operator: equals
+          values:
+            - Benchmark
         - member: student_assessment_scores_view.response_type
           operator: equals
           values:
             - overall
-        - member: student_assessment_scores_view.administration_period
+        - member: student_assessment_scores_view.is_expected
           operator: equals
           values:
-            - MOY
+            - "true"
     student_member: student_assessment_scores_view.lea_student_identifier
 
   - name: LP - Composite Over Time
@@ -2313,6 +2313,10 @@ sheets:
           operator: equals
           values:
             - overall
+        - member: student_assessment_scores_view.is_expected
+          operator: equals
+          values:
+            - "true"
     sql: |-
       SELECT academic_year, expected_test, measure_standard_level{dims},
         COUNT(DISTINCT schedule_student_number) AS value
@@ -2332,6 +2336,10 @@ sheets:
       value: Distinct count of Schedule Student Number
     export_aliases:
       academic_year:
+        2020-2021: "2020"
+        2021-2022: "2021"
+        2022-2023: "2022"
+        2023-2024: "2023"
         2024-2025: "2024"
         2025-2026: "2025"
         2026-2027: "2026"
@@ -2373,8 +2381,9 @@ sheets:
           academic year and window. The bar shows them as a share of the
           window's students; the check compares the count behind it.
         cube:
-          count_students on DIBELS Benchmark overall rows, per academic_year,
-          administration_period and proficiency_level.
+          count_students on DIBELS Benchmark overall rows on the window's roster
+          (is_expected true), per academic_year, administration_period and
+          proficiency_level.
         confirmed_on: draft
         workbook_published: "2026-12-17T10:13:53+00:00"
         member_fingerprints:
@@ -2403,6 +2412,10 @@ sheets:
           operator: equals
           values:
             - overall
+        - member: student_assessment_scores_view.is_expected
+          operator: equals
+          values:
+            - "true"
     student_member: student_assessment_scores_view.lea_student_identifier
 
   - name: LP - Composite Cohort Over Time
@@ -2428,6 +2441,10 @@ sheets:
           operator: equals
           values:
             - overall
+        - member: student_assessment_scores_view.is_expected
+          operator: equals
+          values:
+            - "true"
     sql: |-
       SELECT academic_year, expected_test, cohort, measure_standard_level{dims},
         COUNT(DISTINCT schedule_student_number) AS value
@@ -2449,6 +2466,10 @@ sheets:
       cohort: Cohort
     export_aliases:
       academic_year:
+        2020-2021: "2020"
+        2021-2022: "2021"
+        2022-2023: "2022"
+        2023-2024: "2023"
         2024-2025: "2024"
         2025-2026: "2025"
         2026-2027: "2026"
@@ -2482,8 +2503,9 @@ sheets:
           share; the check compares the count behind it. The workbook's tooltip
           counts rows, not distinct students.
         cube:
-          count_students on DIBELS Benchmark overall rows, per academic_year,
-          administration_period, graduation_year and proficiency_level.
+          count_students on DIBELS Benchmark overall rows on the window's roster
+          (is_expected true), per academic_year, administration_period,
+          graduation_year and proficiency_level.
         confirmed_on: draft
         workbook_published: "2026-12-17T10:13:53+00:00"
         member_fingerprints:
@@ -2513,6 +2535,10 @@ sheets:
           operator: equals
           values:
             - overall
+        - member: student_assessment_scores_view.is_expected
+          operator: equals
+          values:
+            - "true"
     student_member: student_assessment_scores_view.lea_student_identifier
 
   - name: Region Overview BM - Admin Benchmark Student Mobility Report - School
@@ -2608,6 +2634,10 @@ sheets:
           operator: equals
           values:
             - overall
+        - member: student_assessment_scores_view.is_expected
+          operator: equals
+          values:
+            - "true"
         - member: student_assessment_scores_view.proficiency_level
           operator: set
     sql: |-
@@ -2704,8 +2734,9 @@ sheets:
           choices (Region, then School; demographics column All). The bar shows
           them as a share; the check compares the count behind it.
         cube:
-          count_students on DIBELS Benchmark overall rows with a composite
-          level, per region_name, abbreviation, proficiency_level.
+          count_students on DIBELS Benchmark overall rows on the window's roster
+          (is_expected true) with a composite level, per region_name,
+          abbreviation, proficiency_level.
         confirmed_on: draft
         workbook_published: "2026-12-17T10:13:53+00:00"
         member_fingerprints:
@@ -2734,6 +2765,10 @@ sheets:
           operator: equals
           values:
             - overall
+        - member: student_assessment_scores_view.is_expected
+          operator: equals
+          values:
+            - "true"
         - member: student_assessment_scores_view.proficiency_level
           operator: set
     student_member: student_assessment_scores_view.lea_student_identifier
@@ -2760,6 +2795,10 @@ sheets:
           operator: equals
           values:
             - overall
+        - member: student_assessment_scores_view.is_expected
+          operator: equals
+          values:
+            - "true"
         - member: student_assessment_scores_view.proficiency_level
           operator: set
     sql: |-
@@ -2868,8 +2907,9 @@ sheets:
           Level, Measure, Admin). The bar shows them as a share; the check
           compares the count behind it.
         cube:
-          count_students on DIBELS Benchmark overall rows with a composite
-          level, per grade_level, administration_period, proficiency_level.
+          count_students on DIBELS Benchmark overall rows on the window's roster
+          (is_expected true) with a composite level, per grade_level,
+          administration_period, proficiency_level.
         confirmed_on: draft
         workbook_published: "2026-12-17T10:13:53+00:00"
         member_fingerprints:
@@ -2898,6 +2938,10 @@ sheets:
           operator: equals
           values:
             - overall
+        - member: student_assessment_scores_view.is_expected
+          operator: equals
+          values:
+            - "true"
         - member: student_assessment_scores_view.proficiency_level
           operator: set
     student_member: student_assessment_scores_view.lea_student_identifier
