@@ -116,7 +116,7 @@ sheets:
           pct_aimline_meeting: distinct students the aimline method expects
           whose progress_goal_category reads either Meeting Aimline category,
           over count_aimline_students.
-        confirmed_on: draft
+        confirmed_on: 2026-12-22
         workbook_published: "2026-12-17T10:13:53+00:00"
         member_fingerprints:
           student_assessment_expectations_view.pct_aimline_meeting: ""
@@ -238,7 +238,7 @@ sheets:
           aimline students expected in the current round.
         cube: >-
           pct_aimline_below: count_aimline_below over count_aimline_students.
-        confirmed_on: draft
+        confirmed_on: 2026-12-22
         workbook_published: "2026-12-17T10:13:53+00:00"
         member_fingerprints:
           student_assessment_expectations_view.pct_aimline_below: ""
@@ -363,7 +363,7 @@ sheets:
         cube: >-
           pct_aimline_two_rounds_below: count_aimline_two_rounds_below
           (measure-standard rows) over count_aimline_students.
-        confirmed_on: draft
+        confirmed_on: 2026-12-22
         workbook_published: "2026-12-17T10:13:53+00:00"
         member_fingerprints:
           student_assessment_expectations_view.pct_aimline_two_rounds_below: ""
@@ -489,7 +489,7 @@ sheets:
         cube: >-
           pct_aimline_meeting_not_yet_benchmark:
           count_aimline_meeting_not_yet_benchmark over count_aimline_students.
-        confirmed_on: draft
+        confirmed_on: 2026-12-22
         workbook_published: "2026-12-17T10:13:53+00:00"
         member_fingerprints:
           student_assessment_expectations_view.pct_aimline_meeting_not_yet_benchmark: ""
@@ -735,7 +735,7 @@ sheets:
         cube: >-
           pct_aimline_not_tested: count_aimline_not_tested over
           count_aimline_students.
-        confirmed_on: draft
+        confirmed_on: 2026-12-22
         workbook_published: "2026-12-17T10:13:53+00:00"
         member_fingerprints:
           student_assessment_expectations_view.pct_aimline_not_tested: ""
@@ -860,7 +860,7 @@ sheets:
         cube: >-
           count_aimline_students grouped by progress_goal_category and
           abbreviation.
-        confirmed_on: draft
+        confirmed_on: 2026-12-22
         workbook_published: "2026-12-17T10:13:53+00:00"
         member_fingerprints:
           student_assessment_expectations_view.count_aimline_students: ""
@@ -986,7 +986,7 @@ sheets:
         cube: >-
           pct_aimline_two_rounds_below per response_type_code, standards at 1%
           or more.
-        confirmed_on: draft
+        confirmed_on: 2026-12-22
         workbook_published: "2026-12-17T10:13:53+00:00"
         member_fingerprints:
           student_assessment_expectations_view.pct_aimline_two_rounds_below: ""
@@ -1109,7 +1109,7 @@ sheets:
         cube: >-
           count_aimline_students grouped by progress_goal_category and
           pm_round_number.
-        confirmed_on: draft
+        confirmed_on: 2026-12-22
         workbook_published: "2026-12-17T10:13:53+00:00"
         member_fingerprints:
           student_assessment_expectations_view.count_aimline_students: ""
@@ -1341,7 +1341,7 @@ sheets:
         cube: >-
           count_pm_expected on Internal-method expectations in the current
           administration.
-        confirmed_on: draft
+        confirmed_on: 2026-12-22
         workbook_published: "2026-12-17T10:13:53+00:00"
         member_fingerprints:
           student_assessment_expectations_view.count_pm_expected: ""
@@ -1446,7 +1446,7 @@ sheets:
         cube: >-
           pct_tested: count_tested over count_expected per
           administration_period, DIBELS Benchmark only.
-        confirmed_on: draft
+        confirmed_on: 2026-12-22
         workbook_published: "2026-12-17T10:13:53+00:00"
         member_fingerprints:
           student_assessment_expectations_view.pct_tested: ""
@@ -1709,7 +1709,7 @@ sheets:
           summed across the window's expected tests; the BOY window.
         cube: >-
           pct_tested: count_tested over count_expected, DIBELS Benchmark only.
-        confirmed_on: draft
+        confirmed_on: 2026-12-22
         workbook_published: "2026-12-17T10:13:53+00:00"
         member_fingerprints:
           student_assessment_expectations_view.pct_tested: ""
@@ -1806,7 +1806,7 @@ sheets:
           summed across the window's expected tests; the BOY window.
         cube: >-
           pct_tested: count_tested over count_expected, DIBELS Benchmark only.
-        confirmed_on: draft
+        confirmed_on: 2026-12-22
         workbook_published: "2026-12-17T10:13:53+00:00"
         member_fingerprints:
           student_assessment_expectations_view.pct_tested: ""
@@ -1910,7 +1910,7 @@ sheets:
         cube: >-
           pct_pm_tested: count_pm_tested over count_pm_expected, DIBELS Progress
           Monitoring round rows only (response_type_code null).
-        confirmed_on: draft
+        confirmed_on: 2026-12-22
         workbook_published: "2026-12-17T10:13:53+00:00"
         member_fingerprints:
           student_assessment_expectations_view.pct_pm_tested: ""
@@ -2014,7 +2014,7 @@ sheets:
         cube: >-
           pct_pm_tested: count_pm_tested over count_pm_expected, DIBELS Progress
           Monitoring round rows only (response_type_code null).
-        confirmed_on: draft
+        confirmed_on: 2026-12-22
         workbook_published: "2026-12-17T10:13:53+00:00"
         member_fingerprints:
           student_assessment_expectations_view.pct_pm_tested: ""
@@ -2095,7 +2095,7 @@ sheets:
         cube: >-
           sum_region_students_needed: the region's goal count of students needed
           at or above benchmark, per grade and window.
-        confirmed_on: draft
+        confirmed_on: 2026-12-22
         workbook_published: "2026-12-17T10:13:53+00:00"
         member_fingerprints:
           student_assessment_goals_view.sum_region_students_needed: ""
@@ -2557,7 +2557,7 @@ sheets:
         cube:
           "sum_school_students_needed: the school's goal count of students
           needed at or above benchmark, per grade and window."
-        confirmed_on: draft
+        confirmed_on: 2026-12-22
         workbook_published: "2026-12-17T10:13:53+00:00"
         member_fingerprints:
           student_assessment_goals_view.sum_school_students_needed: ""
