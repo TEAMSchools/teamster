@@ -288,3 +288,21 @@ def test_a_verdict_in_a_file_with_a_space_is_set_aside(repo):
     loc = model_meta.locate("demo_view.count_students", repo / "model", repo / "marts")
     model_meta.write_validation(loc, BLOCK)
     assert model_meta.differs_from_main([repo / "model"], repo) == []
+
+
+@pytest.mark.skipif(
+    not (CUBE_DIR / "node_modules" / "@cubejs-backend").is_dir(),
+    reason="Cube packages missing: run `npm ci --prefix src/cube`",
+)
+def test_sql_fingerprints_compile_a_dashboards_worth_in_one_call():
+    # A dashboard shows 15 or more measures; 1 batch compiles them all.
+    index = model_meta._view_index(REPO / "src/cube/model")
+    members = sorted(
+        vm
+        for vm, (cube, member, _, _) in index.items()
+        if vm.startswith("student_assessment_expectations_view.")
+        and member.startswith(("count_", "pct_"))
+    )[:16]
+    assert len(members) == 16
+    got = model_meta.sql_fingerprints(members, CUBE_DIR)
+    assert sorted(got) == members
