@@ -186,9 +186,16 @@ removes `validated` from dimension rows. Result files stop deciding the tag.
 - `.claude/rules/cube-authoring.md`: `validation` becomes the second allowed
   `meta` key besides `ai_context`, written only by cube-match.
 - `cube-match` skill: a run's end now names the measures that changed state.
+  _Setup_ step 3 and _A run_ step 2 bring formula pairs to the analyst sorted
+  into 3 groups: same rule with nothing open (confirmed together); different,
+  with a recorded decision covering it (waits for its fix or becomes a rule);
+  unsure or uncovered (asked 1 at a time, or sent to the owner). Confirming is
+  part of every setup and build, never a separate pass.
 - `cube-builder` skill: _Build_ step 8 ("A partial run never validates and
   writes no result file") and _Close-out_ step 2 (the sync reads result files)
-  change to per-measure verdicts in the YAML.
+  change to per-measure verdicts in the YAML: the production `--sheet` check
+  after a build PR merges writes verdicts, so measures turn on as builds land.
+  _Build_ step 5 brings the new entry's formula pairs sorted the same way.
 - `scripts/CLAUDE.md`: update the `asana_sync.py` and `cube_match/` rows.
 
 ## Constraints
