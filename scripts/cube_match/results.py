@@ -15,7 +15,7 @@ from pathlib import Path
 from . import model_meta
 from .dashfile import Dashboard
 from .run import RunResult
-from .verdicts import SheetVerdict, combine, measure_states, measures_of
+from .verdicts import STATES, SheetVerdict, combine, measure_states, measures_of
 
 
 def entries(
@@ -133,3 +133,67 @@ def apply_to_model(
             model_meta.write_validation(loc, block)
             changes.append((m, old.get("state", ""), block["state"]))
     return changes
+
+
+def sheets_for(d: Dashboard, measures: list[str]) -> list[str]:
+    """Return the unskipped sheets that show any of the measures, in file order."""
+    shown = {m for s in d.sheets if not s.skip for m in measures_of(s)}
+    unknown = sorted(set(measures) - shown)
+    if unknown:
+        raise ValueError(f"no sheet shows {', '.join(unknown)}")
+    return [
+        s.name for s in d.sheets if not s.skip and set(measures_of(s)) & set(measures)
+    ]
+
+
+def pending(
+    d: Dashboard,
+    result: dict | None,
+    fingerprints: dict[str, str],
+    mart_fps: dict[str, str],
+) -> list[str]:
+    """Return the unskipped sheets with no current entry, in file order."""
+    current = current_states(result or {}, fingerprints, mart_fps)
+    return [s.name for s in d.sheets if not s.skip and s.name not in current]
+
+
+def status_text(
+    d: Dashboard,
+    result: dict | None,
+    fingerprints: dict[str, str],
+    mart_fps: dict[str, str],
+) -> str:
+    """Return the to-do list: each measure's state, worst first, then each
+    Missing in Cube filter once with the sheets that need it."""
+    entries = (result or {}).get("entries") or {}
+    current = current_states(result or {}, fingerprints, mart_fps)
+    live = [s for s in d.sheets if not s.skip]
+    states = measure_states(d, current)
+    order = {s: i for i, s in enumerate(STATES)}
+    lines = [f"{d.key}: {len(current)}/{len(live)} sheets current", ""]
+    for m in sorted(states, key=lambda m: (order[states[m]], m)):
+        showing = [s.name for s in live if m in measures_of(s)]
+        done = [n for n in showing if n in current]
+        reasons = sorted(
+            {r for n in done for r in entries.get(n, {}).get("reasons") or []}
+        )
+        lines.append(
+            f"{m}  {states[m]}  {len(done)}/{len(showing)} sheets"
+            + (f"  {', '.join(reasons)}" if reasons else "")
+        )
+        left = [n for n in showing if n not in current]
+        if left:
+            lines.append(f"    to run: {', '.join(left)}")
+    missing: dict[str, list[str]] = {}
+    for s in live:
+        captions = [
+            f.caption
+            for f in s.filters
+            if not f.member and f.missing_in_cube != "not_needed"
+        ] + list(entries.get(s.name, {}).get("missing_in_cube") or [])
+        for caption in dict.fromkeys(captions):
+            missing.setdefault(caption, []).append(s.name)
+    if missing:
+        lines += ["", "Missing in Cube"]
+        lines += [f"- {c}: {', '.join(names)}" for c, names in sorted(missing.items())]
+    return "\n".join(lines) + "\n"

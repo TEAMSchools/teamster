@@ -43,7 +43,11 @@ class SheetVerdict:
 def _blocking(d: Dashboard, r: RunResult, sheet: Sheet) -> list[str]:
     hits = r.rule_hits.get(sheet.name, set())
     kinds = {rule.id: rule.kind for rule in d.rules}
-    out_of_range = {res.rule for res in r.rules if not res.in_range}
+    # A range result on fewer than 10 students would narrow a masked count
+    # in the committed result file, so it never decides a verdict.
+    out_of_range = {
+        res.rule for res in r.rules if not res.in_range and res.students >= 10
+    }
     found = []
     if any(where == sheet.name for where, _ in r.not_checked):
         found.append("not_checked")

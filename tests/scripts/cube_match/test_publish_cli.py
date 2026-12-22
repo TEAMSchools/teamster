@@ -359,3 +359,52 @@ def test_members_file_records_the_cube_host_and_view_members(monkeypatch, tmp_pa
     assert data["members"] == [
         {"name": "v.m", "view": True, "kind": "measure", "type": "number"}
     ]
+
+
+def test_check_measure_runs_only_its_sheets(monkeypatch, tmp_path):
+    path = _wire(monkeypatch, tmp_path, validated=True)
+    d = _measure_dashboard(path)
+    d.sheets.append(
+        dataclasses.replace(
+            d.sheets[0],
+            name="Share",
+            cube_query={
+                "measures": ["demo_view.pct_proficient"],
+                "dimensions": ["v.region_name"],
+            },
+        )
+    )
+    dashfile.save(d, path)
+    seen = {}
+
+    def fake(dash, cube, wh, published, target, budget_s=900, seed=None, **_):
+        seen["live"] = [s.name for s in dash.sheets if not s.skip]
+        return RunResult(dash.key, target, "2026-12-17T16:00:00+00:00", steps_reached=7)
+
+    monkeypatch.setattr(cli.run_mod, "run", fake)
+    assert cli.main(["check", str(path), "--measure", M, "--target", "b"]) == 0
+    assert seen["live"] == ["BAN 1", "Other Sheet"]
+
+
+def test_check_pending_skips_checked_sheets(monkeypatch, tmp_path):
+    path = _wire(monkeypatch, tmp_path, validated=True)
+    _measure_dashboard(path)
+    assert cli.main(["check", str(path), "--sheet", "BAN 1"]) == 0
+    seen = {}
+
+    def fake(dash, cube, wh, published, target, budget_s=900, seed=None, **_):
+        seen["live"] = [s.name for s in dash.sheets if not s.skip]
+        return RunResult(dash.key, target, "2026-12-17T16:00:00+00:00", steps_reached=7)
+
+    monkeypatch.setattr(cli.run_mod, "run", fake)
+    assert cli.main(["check", str(path), "--pending"]) == 0
+    assert seen["live"] == ["Other Sheet"]
+
+
+def test_status_prints_measures_offline(monkeypatch, tmp_path, capsys):
+    path = _wire(monkeypatch, tmp_path, validated=True)
+    _measure_dashboard(path)
+    assert cli.main(["check", str(path), "--sheet", "BAN 1"]) == 0
+    capsys.readouterr()
+    assert cli.main(["status", str(path)]) == 0
+    assert f"{M}  in_progress  1/2 sheets" in capsys.readouterr().out

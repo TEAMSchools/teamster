@@ -197,3 +197,15 @@ def test_a_skipped_sheet_never_holds_a_measure():
     skipped = _sheet("Title", skip="a title, no number")
     d = _dashboard(sheets=[_sheet("BAN 1"), skipped])
     assert verdicts.measure_states(d, {"BAN 1": "pass"}) == {f"{V}.pct": "pass"}
+
+
+def test_a_small_rule_reads_the_same_in_or_out_of_range():
+    d = _dashboard(rules_=[_rule("deliberate")])
+    hits = {"BAN 1": {"sc"}}
+    inside = _state(
+        d, _clean(rule_hits=hits, rules=[rules.RuleResult("sc", 4, True, 1)])
+    )
+    outside = _state(
+        d, _clean(rule_hits=hits, rules=[rules.RuleResult("sc", 4, False, 1)])
+    )
+    assert inside == outside

@@ -168,3 +168,42 @@ def test_a_measure_on_an_unchecked_sheet_waits(model):
 def test_a_skipped_sheet_entry_is_not_written():
     d = _dashboard(sheets=[_sheet(), dataclasses.replace(_sheet("T"), skip="title")])
     assert list(_entries(d, _run())) == ["BAN 1"]
+
+
+N = "demo_view.pct_proficient"
+
+
+def test_sheets_for_picks_every_sheet_showing_the_measure():
+    d = _dashboard(sheets=[_sheet("BAN 1"), _sheet("BAN 2", (N,)), _sheet("BAN 3")])
+    assert results.sheets_for(d, [M]) == ["BAN 1", "BAN 3"]
+
+
+def test_sheets_for_rejects_an_unknown_measure():
+    with pytest.raises(ValueError, match="demo_view.nope"):
+        results.sheets_for(_dashboard(), ["demo_view.nope"])
+
+
+def test_pending_skips_sheets_with_a_current_entry():
+    d = _dashboard(sheets=[_sheet("BAN 1"), _sheet("BAN 2")])
+    result = {"entries": _entries(_dashboard(), _run())}
+    assert results.pending(d, result, {M: "a1"}, {M: "m1"}) == ["BAN 2"]
+
+
+def test_pending_returns_a_sheet_checked_under_an_old_fingerprint():
+    result = {"entries": _entries(_dashboard(), _run(), fp="old")}
+    assert results.pending(_dashboard(), result, {M: "a1"}, {M: "m1"}) == ["BAN 1"]
+
+
+def test_status_lists_each_measure_and_what_is_left():
+    d = _dashboard(sheets=[_sheet("BAN 1"), _sheet("BAN 2")])
+    result = {"entries": _entries(_dashboard(), _run())}
+    text = results.status_text(d, result, {M: "a1"}, {M: "m1"})
+    assert f"{M}  in_progress  1/2 sheets" in text
+    assert "to run: BAN 2" in text
+
+
+def test_status_lists_missing_in_cube_once_per_caption():
+    d = _dashboard(sheets=[_sheet("BAN 1"), _sheet("BAN 2")])
+    text = results.status_text(d, None, {M: "a1"}, {M: "m1"})
+    assert text.count("Has IEP") == 1
+    assert "- Has IEP: BAN 1, BAN 2" in text
