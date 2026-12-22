@@ -1395,7 +1395,7 @@ sheets:
           COUNT(DISTINCT IF(completed_test_round, schedule_student_number, NULL)) AS n_done,
           COUNT(DISTINCT schedule_student_number) AS n_all
         FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
-        WHERE model_type = 'BM' AND {where}
+        WHERE model_type = 'BM' AND enroll_status = 0 AND {where}
         GROUP BY expected_test{dims}
       )
       GROUP BY expected_test{dims}
@@ -1463,7 +1463,7 @@ sheets:
     rows_sql: |-
       SELECT expected_test, schedule_student_number{dims}
       FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
-      WHERE model_type = 'BM' AND {where} AND schedule_student_number IS NOT NULL
+      WHERE model_type = 'BM' AND enroll_status = 0 AND {where} AND schedule_student_number IS NOT NULL
     student_column: schedule_student_number
     cube_rows_query:
       dimensions:
