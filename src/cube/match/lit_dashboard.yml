@@ -4600,3 +4600,64 @@ rules:
       - Region Overview PM Aim - Trend
       - LP - Participation Rates by Region (current PM round)
       - LP - Participation Rates by School (current PM round)
+  - id: blank-504-dashboard
+    text: >-
+      A student whose 504 flag is blank is in its own blank group on the
+      dashboard; Cube reads a blank flag as no 504 plan (false), on purpose, so
+      it has no blank group.
+    higher: dashboard
+    students: |-
+      SELECT DISTINCT CAST(s AS STRING) AS student
+      FROM kipptaf_tableau.rpt_tableau__dibels_dashboard,
+        UNNEST([student_number, schedule_student_number]) AS s
+      WHERE is_504 IS NULL AND s IS NOT NULL
+    expected: [2000, 3100]
+    kind: deliberate
+    task: null
+    sheets:
+      - Region Overview PM Aim - BAN 1
+      - Region Overview PM Aim - BAN 2
+      - Region Overview PM Aim - BAN 3
+      - Region Overview PM Aim - BAN 4
+      - Region Overview PM Aim - BAN 5
+      - Region Overview PM Aim - BAN 7
+      - Region Overview PM Aim - Bars
+      - Region Overview PM Aim - Repeat Misses
+      - Region Overview PM Aim - Trend
+      - Region Overview BM - Composite Performance by School
+      - Region Overview PM - Student Count
+      - School Overview BM - Participation for School
+      - Region Overview BM - Composite Performance Growth by School (BOY to MOY)
+      - School Overview BM - Composite Performance Growth by Teacher (BOY to
+        MOY)
+      - School Overview BM - Performance
+  - id: blank-504-cube
+    text: >-
+      Cube reads a blank 504 flag as no 504 plan (false), on purpose, so its
+      false group also holds the students the dashboard shows as blank.
+    higher: cube
+    students: |-
+      SELECT DISTINCT CAST(s AS STRING) AS student
+      FROM kipptaf_tableau.rpt_tableau__dibels_dashboard,
+        UNNEST([student_number, schedule_student_number]) AS s
+      WHERE is_504 IS NULL AND s IS NOT NULL
+    expected: [2000, 3100]
+    kind: deliberate
+    task: null
+    sheets:
+      - Region Overview PM Aim - BAN 1
+      - Region Overview PM Aim - BAN 2
+      - Region Overview PM Aim - BAN 3
+      - Region Overview PM Aim - BAN 4
+      - Region Overview PM Aim - BAN 5
+      - Region Overview PM Aim - BAN 7
+      - Region Overview PM Aim - Bars
+      - Region Overview PM Aim - Repeat Misses
+      - Region Overview PM Aim - Trend
+      - Region Overview BM - Composite Performance by School
+      - Region Overview PM - Student Count
+      - School Overview BM - Participation for School
+      - Region Overview BM - Composite Performance Growth by School (BOY to MOY)
+      - School Overview BM - Composite Performance Growth by Teacher (BOY to
+        MOY)
+      - School Overview BM - Performance
