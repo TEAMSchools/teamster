@@ -4661,3 +4661,26 @@ rules:
       - School Overview BM - Composite Performance Growth by Teacher (BOY to
         MOY)
       - School Overview BM - Performance
+  - id: composite-not-marked-tested
+    text: >-
+      A few old Benchmark sittings have a Composite score on the dashboard but
+      read Not Tested there, so the dashboard's participation counts them as not
+      tested. Cube counts a student with a Composite score as tested, which the
+      analyst decided is right; the dashboard should mark them tested.
+    higher: cube
+    students: |-
+      SELECT DISTINCT CAST(schedule_student_number AS STRING) AS student
+      FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
+      WHERE model_type = 'BM' AND schedule_student_number IS NOT NULL
+      GROUP BY academic_year, expected_test, schedule_student_number
+      HAVING LOGICAL_OR(
+          measure_standard = 'Composite' AND measure_standard_score IS NOT NULL
+        )
+        AND NOT LOGICAL_OR(completed_test_round)
+    expected: [10, 24]
+    kind: dashboard_fix
+    task: https://app.asana.com/1/913513768672/project/1213735218595734/task/1221770832634722
+    sheets:
+      - LP - Participation Rates by Region (Benchmark windows)
+      - LP - Participation Rates by School (Benchmark windows)
+      - School Overview BM - Participation for School
