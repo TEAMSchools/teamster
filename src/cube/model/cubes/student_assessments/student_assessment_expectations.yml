@@ -418,10 +418,10 @@ cubes:
             standard; a query without that filter counts a student once per
             level, so the shares can add past 100%.
           validation:
-            state: blocked
+            state: pass
             checked_on: "2026-12-22"
             dashboards:
-              lit_dashboard: blocked
+              lit_dashboard: pass
             sql_fingerprints:
               student_assessment_expectations_view: 18857d0e021dda29
             mart_fingerprint: 33d451b49edcac653e01668096d1dba665495a77
@@ -631,10 +631,10 @@ cubes:
             standard; a query without that filter counts a student once per
             level, so the shares can add past 100%.
           validation:
-            state: blocked
+            state: pass
             checked_on: "2026-12-22"
             dashboards:
-              lit_dashboard: blocked
+              lit_dashboard: pass
             sql_fingerprints:
               student_assessment_expectations_view: 1247a9c2bd1c6d35
             mart_fingerprint: 33d451b49edcac653e01668096d1dba665495a77

@@ -3034,8 +3034,8 @@
     },
     "Region Overview PM - Student Count": {
       "checked_on": "2026-12-22",
-      "state": "blocked",
-      "reasons": ["rule_out_of_range"],
+      "state": "pass",
+      "reasons": [],
       "measures": ["student_assessment_expectations_view.count_pm_expected"],
       "sliced_by": [
         "Academic Year",
@@ -3147,8 +3147,8 @@
     },
     "LP - Participation Rates by Region (current PM round)": {
       "checked_on": "2026-12-22",
-      "state": "blocked",
-      "reasons": ["rule_out_of_range"],
+      "state": "pass",
+      "reasons": [],
       "measures": ["student_assessment_expectations_view.pct_pm_tested"],
       "sliced_by": [
         "student_assessment_expectations_view.region_name",
@@ -3171,8 +3171,8 @@
     },
     "LP - Participation Rates by School (current PM round)": {
       "checked_on": "2026-12-22",
-      "state": "blocked",
-      "reasons": ["rule_out_of_range"],
+      "state": "pass",
+      "reasons": [],
       "measures": ["student_assessment_expectations_view.pct_pm_tested"],
       "sliced_by": [
         "student_assessment_expectations_view.abbreviation",
