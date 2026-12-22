@@ -281,6 +281,26 @@ TWINS: dict[tuple[str, str], tuple[str, str]] = {
         "dim_student_section_enrollments",
         "last_enrolled_date",
     ),
+    ("student_assessment_scores", "vendor_growth_rating_since_prior_period"): (
+        "fct_assessment_scores_enrollment_scoped",
+        "vendor_growth_rating_since_prior_period",
+    ),
+    ("student_assessment_scores", "vendor_growth_rating_since_first_period"): (
+        "fct_assessment_scores_enrollment_scoped",
+        "vendor_growth_rating_since_first_period",
+    ),
+    ("student_assessment_goal_counts", "sum_school_students"): (
+        "dim_assessment_goals",
+        "school_students_count",
+    ),
+    ("student_assessment_goal_counts", "sum_school_students_at_above"): (
+        "dim_assessment_goals",
+        "school_students_at_above_count",
+    ),
+    ("student_assessment_goal_counts", "sum_school_students_at_above_gap"): (
+        "dim_assessment_goals",
+        "school_students_at_above_gap",
+    ),
 }
 
 # "<cube>.<member>" or "<view>" -> phrases that must appear in that member's

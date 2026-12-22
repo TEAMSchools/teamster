@@ -152,3 +152,71 @@ cubes:
         public: true
         meta:
           contains_pii: false
+
+      # The counts the goal was set from, as Teaching and Learning froze them on
+      # the BM Goals sheet (the Literacy Dashboard's Mobility sheets, #6817).
+      # They are not today's results, so they stay apart from count_students on
+      # student_assessment_scores_view. A region's students and At or Above
+      # counts are the sum of its school rows, so group these by region_name.
+      - name: sum_school_students
+        description: >-
+          Students at the school in this grade at the window the goal is set at,
+          as the goals sheet froze them when the goal was set. A count that
+          later moves with enrollment does not change it. Sum it across a
+          region's schools for the region's count. DIBELS Benchmark goals only.
+        sql: school_students_count
+        type: sum
+        public: true
+        meta:
+          contains_pii: false
+
+      - name: sum_school_students_at_above
+        description: >-
+          Students at the school in this grade scoring At or Above Benchmark at
+          the window the goal is set at, as the goals sheet froze them when the
+          goal was set. Sum it across a region's schools for the region's count.
+          DIBELS Benchmark goals only.
+        sql: school_students_at_above_count
+        type: sum
+        public: true
+        meta:
+          contains_pii: false
+
+      - name: sum_school_students_at_above_gap
+        description: >-
+          The goals sheet's gap between the school's At or Above count and its
+          goal, as T&L entered it. DIBELS Benchmark goals only.
+        sql: school_students_at_above_gap
+        type: sum
+        public: true
+        meta:
+          contains_pii: false
+
+      # The region's gap repeats on every school row in the region and is not
+      # the sum of its schools' gaps: take it once per region, grade and
+      # administration, as the region goals do.
+      - name: _max_region_students_at_above_gap
+        sql: region_students_at_above_gap
+        type: max
+        public: false
+        meta:
+          contains_pii: false
+
+      - name: sum_region_students_at_above_gap
+        description: >-
+          The goals sheet's gap between the region's At or Above count and its
+          goal, as T&L entered it, counted once per region, grade level and
+          Benchmark window. It is not the sum of its schools' gaps. DIBELS
+          Benchmark goals only. A region whose school rows disagree on the gap
+          is left out.
+        sql: "{_max_region_students_at_above_gap}"
+        type: sum
+        multi_stage: true
+        grain:
+          include:
+            - regions.region_key
+            - grade_level
+            - student_assessment_administrations.assessment_administration_key
+        public: true
+        meta:
+          contains_pii: false
