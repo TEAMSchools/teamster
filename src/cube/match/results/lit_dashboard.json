@@ -2739,5 +2739,514 @@
       "where": "School Overview BM - Performance",
       "why": "error"
     }
-  ]
+  ],
+  "entries": {
+    "Region Overview PM Aim - BAN 1": {
+      "checked_on": "2026-12-22",
+      "state": "fail",
+      "reasons": ["filter_values", "combinations"],
+      "measures": ["student_assessment_expectations_view.pct_aimline_meeting"],
+      "sliced_by": [
+        "Academic Year",
+        "Grade Level ",
+        "Granularity Options",
+        "Expected Test (copy)",
+        "Region",
+        "School  ",
+        "504",
+        "NJ Student Tier",
+        "Aimline Cohort Level"
+      ],
+      "missing_in_cube": [
+        "Model Type",
+        "Enroll Status",
+        "Expected Round Selection",
+        "SIPPS",
+        "ML",
+        "Advisory",
+        "GT",
+        "Has IEP",
+        "MTSS Enrollment"
+      ],
+      "fingerprints": {
+        "student_assessment_expectations_view.pct_aimline_meeting": "e6e3ca5c27356ce2"
+      },
+      "mart_fingerprints": {
+        "student_assessment_expectations_view.pct_aimline_meeting": "33d451b49edcac653e01668096d1dba665495a77"
+      }
+    },
+    "Region Overview PM Aim - BAN 2": {
+      "checked_on": "2026-12-22",
+      "state": "fail",
+      "reasons": ["filter_values", "combinations"],
+      "measures": ["student_assessment_expectations_view.pct_aimline_below"],
+      "sliced_by": [
+        "Academic Year",
+        "Grade Level ",
+        "Granularity Options",
+        "Expected Test (copy)",
+        "Region",
+        "School  ",
+        "504",
+        "NJ Student Tier",
+        "Aimline Cohort Level"
+      ],
+      "missing_in_cube": [
+        "Model Type",
+        "Enroll Status",
+        "Expected Round Selection",
+        "SIPPS",
+        "ML",
+        "Advisory",
+        "GT",
+        "Has IEP",
+        "MTSS Enrollment"
+      ],
+      "fingerprints": {
+        "student_assessment_expectations_view.pct_aimline_below": "fe8ca4d3da55ed83"
+      },
+      "mart_fingerprints": {
+        "student_assessment_expectations_view.pct_aimline_below": "33d451b49edcac653e01668096d1dba665495a77"
+      }
+    },
+    "Region Overview PM Aim - BAN 3": {
+      "checked_on": "2026-12-22",
+      "state": "fail",
+      "reasons": ["filter_values", "combinations", "hidden_at_student_level"],
+      "measures": [
+        "student_assessment_expectations_view.pct_aimline_two_rounds_below"
+      ],
+      "sliced_by": [
+        "Academic Year",
+        "Grade Level ",
+        "Granularity Options",
+        "Expected Test (copy)",
+        "Region",
+        "School  ",
+        "504",
+        "NJ Student Tier",
+        "Aimline Cohort Level"
+      ],
+      "missing_in_cube": [
+        "Model Type",
+        "Enroll Status",
+        "Expected Round Selection",
+        "SIPPS",
+        "ML",
+        "Advisory",
+        "GT",
+        "Has IEP",
+        "MTSS Enrollment"
+      ],
+      "fingerprints": {
+        "student_assessment_expectations_view.pct_aimline_two_rounds_below": "d996fee48bdc7ce8"
+      },
+      "mart_fingerprints": {
+        "student_assessment_expectations_view.pct_aimline_two_rounds_below": "33d451b49edcac653e01668096d1dba665495a77"
+      }
+    },
+    "Region Overview PM Aim - BAN 4": {
+      "checked_on": "2026-12-22",
+      "state": "fail",
+      "reasons": ["filter_values", "combinations"],
+      "measures": [
+        "student_assessment_expectations_view.pct_aimline_meeting_not_yet_benchmark"
+      ],
+      "sliced_by": [
+        "Academic Year",
+        "Grade Level ",
+        "Granularity Options",
+        "Expected Test (copy)",
+        "Region",
+        "School  ",
+        "504",
+        "NJ Student Tier",
+        "Aimline Cohort Level"
+      ],
+      "missing_in_cube": [
+        "Model Type",
+        "Enroll Status",
+        "Expected Round Selection",
+        "SIPPS",
+        "ML",
+        "Advisory",
+        "GT",
+        "Has IEP",
+        "MTSS Enrollment"
+      ],
+      "fingerprints": {
+        "student_assessment_expectations_view.pct_aimline_meeting_not_yet_benchmark": "04c6162b779a2253"
+      },
+      "mart_fingerprints": {
+        "student_assessment_expectations_view.pct_aimline_meeting_not_yet_benchmark": "33d451b49edcac653e01668096d1dba665495a77"
+      }
+    },
+    "Region Overview PM Aim - BAN 7": {
+      "checked_on": "2026-12-22",
+      "state": "fail",
+      "reasons": ["filter_values"],
+      "measures": [
+        "student_assessment_expectations_view.pct_aimline_not_tested"
+      ],
+      "sliced_by": [
+        "Academic Year",
+        "Grade Level ",
+        "Granularity Options",
+        "Expected Test (copy)",
+        "Region",
+        "School  ",
+        "504",
+        "NJ Student Tier",
+        "Aimline Cohort Level"
+      ],
+      "missing_in_cube": [
+        "Model Type",
+        "Enroll Status",
+        "Expected Round Selection",
+        "SIPPS",
+        "ML",
+        "Advisory",
+        "GT",
+        "Has IEP",
+        "MTSS Enrollment"
+      ],
+      "fingerprints": {
+        "student_assessment_expectations_view.pct_aimline_not_tested": "7bdf66f65843d356"
+      },
+      "mart_fingerprints": {
+        "student_assessment_expectations_view.pct_aimline_not_tested": "33d451b49edcac653e01668096d1dba665495a77"
+      }
+    },
+    "Region Overview PM Aim - Bars": {
+      "checked_on": "2026-12-22",
+      "state": "fail",
+      "reasons": ["filter_values", "combinations"],
+      "measures": [
+        "student_assessment_expectations_view.count_aimline_students"
+      ],
+      "sliced_by": [
+        "student_assessment_expectations_view.progress_goal_category",
+        "student_assessment_expectations_view.abbreviation",
+        "Academic Year",
+        "Grade Level ",
+        "Granularity Options",
+        "Expected Test (copy)",
+        "Region",
+        "School  ",
+        "504",
+        "NJ Student Tier",
+        "Aimline Cohort Level"
+      ],
+      "missing_in_cube": [
+        "Model Type",
+        "Enroll Status",
+        "Expected Round Selection",
+        "SIPPS",
+        "ML",
+        "Advisory",
+        "GT",
+        "Has IEP",
+        "MTSS Enrollment"
+      ],
+      "fingerprints": {
+        "student_assessment_expectations_view.count_aimline_students": "97eb8a164dcff8ca"
+      },
+      "mart_fingerprints": {
+        "student_assessment_expectations_view.count_aimline_students": "33d451b49edcac653e01668096d1dba665495a77"
+      }
+    },
+    "Region Overview PM Aim - Repeat Misses": {
+      "checked_on": "2026-12-22",
+      "state": "fail",
+      "reasons": ["filter_values", "combinations"],
+      "measures": [
+        "student_assessment_expectations_view.pct_aimline_two_rounds_below"
+      ],
+      "sliced_by": [
+        "student_assessment_expectations_view.response_type_code",
+        "Academic Year",
+        "Grade Level ",
+        "Expected Test (copy)",
+        "Region",
+        "School  ",
+        "504",
+        "NJ Student Tier",
+        "Aimline Cohort Level"
+      ],
+      "missing_in_cube": [
+        "Model Type",
+        "Enroll Status",
+        "Expected Round Selection",
+        "SIPPS",
+        "ML",
+        "Advisory",
+        "GT",
+        "Has IEP",
+        "MTSS Enrollment",
+        "AL Repeat Miss Share"
+      ],
+      "fingerprints": {
+        "student_assessment_expectations_view.pct_aimline_two_rounds_below": "d996fee48bdc7ce8"
+      },
+      "mart_fingerprints": {
+        "student_assessment_expectations_view.pct_aimline_two_rounds_below": "33d451b49edcac653e01668096d1dba665495a77"
+      }
+    },
+    "Region Overview PM Aim - Trend": {
+      "checked_on": "2026-12-22",
+      "state": "fail",
+      "reasons": ["filter_values", "combinations"],
+      "measures": [
+        "student_assessment_expectations_view.count_aimline_students"
+      ],
+      "sliced_by": [
+        "student_assessment_expectations_view.progress_goal_category",
+        "student_assessment_expectations_view.pm_round_number",
+        "Academic Year",
+        "Grade Level ",
+        "Granularity Options",
+        "Region",
+        "School  ",
+        "504",
+        "NJ Student Tier",
+        "Aimline Cohort Level",
+        "Expected Test"
+      ],
+      "missing_in_cube": [
+        "Model Type",
+        "Enroll Status",
+        "Expected Round Selection",
+        "SIPPS",
+        "ML",
+        "Advisory",
+        "GT",
+        "Has IEP",
+        "MTSS Enrollment",
+        "Category Status",
+        "Expected Test (copy)"
+      ],
+      "fingerprints": {
+        "student_assessment_expectations_view.count_aimline_students": "97eb8a164dcff8ca"
+      },
+      "mart_fingerprints": {
+        "student_assessment_expectations_view.count_aimline_students": "33d451b49edcac653e01668096d1dba665495a77"
+      }
+    },
+    "Region Overview PM - Student Count": {
+      "checked_on": "2026-12-22",
+      "state": "fail",
+      "reasons": ["filter_values"],
+      "measures": ["student_assessment_expectations_view.count_pm_expected"],
+      "sliced_by": [
+        "Academic Year",
+        "Region",
+        "Grade Level ",
+        "School Name",
+        "504",
+        "NJ Student Tier",
+        "Tutoring NJ"
+      ],
+      "missing_in_cube": [
+        "Model Type",
+        "Enroll Status",
+        "Expected Round Selection",
+        "Has IEP",
+        "MTSS Enrollment",
+        "SIPPS",
+        "ML",
+        "Grade Level"
+      ],
+      "fingerprints": {
+        "student_assessment_expectations_view.count_pm_expected": "18857d0e021dda29"
+      },
+      "mart_fingerprints": {
+        "student_assessment_expectations_view.count_pm_expected": "33d451b49edcac653e01668096d1dba665495a77"
+      }
+    },
+    "School Overview BM - Participation for School": {
+      "checked_on": "2026-12-22",
+      "state": "fail",
+      "reasons": ["filter_values", "combinations"],
+      "measures": ["student_assessment_expectations_view.pct_tested"],
+      "sliced_by": [
+        "student_assessment_expectations_view.administration_period",
+        "Academic Year",
+        "School Name",
+        "Expected Test (copy)",
+        "Grade Level ",
+        "504",
+        "NJ Student Tier"
+      ],
+      "missing_in_cube": [
+        "Model Type",
+        "Enroll Status",
+        "LEP",
+        "GT",
+        "Has IEP",
+        "MTSS Enrollment",
+        "HOS",
+        "SIPPS",
+        "Grade Level"
+      ],
+      "fingerprints": {
+        "student_assessment_expectations_view.pct_tested": "811e49ea202d3640"
+      },
+      "mart_fingerprints": {
+        "student_assessment_expectations_view.pct_tested": "33d451b49edcac653e01668096d1dba665495a77"
+      }
+    },
+    "LP - Participation Rates by Region (Benchmark windows)": {
+      "checked_on": "2026-12-22",
+      "state": "fail",
+      "reasons": ["filter_values"],
+      "measures": ["student_assessment_expectations_view.pct_tested"],
+      "sliced_by": [
+        "student_assessment_expectations_view.region_name",
+        "Academic Year",
+        "Region",
+        "Is SIPPS",
+        "Grade Level"
+      ],
+      "missing_in_cube": [
+        "Enroll Status",
+        "Participation Group",
+        "Expected Round Selection"
+      ],
+      "fingerprints": {
+        "student_assessment_expectations_view.pct_tested": "811e49ea202d3640"
+      },
+      "mart_fingerprints": {
+        "student_assessment_expectations_view.pct_tested": "33d451b49edcac653e01668096d1dba665495a77"
+      }
+    },
+    "LP - Participation Rates by School (Benchmark windows)": {
+      "checked_on": "2026-12-22",
+      "state": "fail",
+      "reasons": ["filter_values"],
+      "measures": ["student_assessment_expectations_view.pct_tested"],
+      "sliced_by": [
+        "student_assessment_expectations_view.abbreviation",
+        "student_assessment_expectations_view.grade_level",
+        "Academic Year",
+        "Region",
+        "Is SIPPS"
+      ],
+      "missing_in_cube": [
+        "Enroll Status",
+        "Participation Group",
+        "Expected Round Selection",
+        "LP - Column #1",
+        "LP - Column #2"
+      ],
+      "fingerprints": {
+        "student_assessment_expectations_view.pct_tested": "811e49ea202d3640"
+      },
+      "mart_fingerprints": {
+        "student_assessment_expectations_view.pct_tested": "33d451b49edcac653e01668096d1dba665495a77"
+      }
+    },
+    "LP - Participation Rates by Region (current PM round)": {
+      "checked_on": "2026-12-22",
+      "state": "fail",
+      "reasons": ["filter_values"],
+      "measures": ["student_assessment_expectations_view.pct_pm_tested"],
+      "sliced_by": [
+        "student_assessment_expectations_view.region_name",
+        "Academic Year",
+        "Region",
+        "Is SIPPS",
+        "Grade Level"
+      ],
+      "missing_in_cube": [
+        "Enroll Status",
+        "Participation Group",
+        "Expected Round Selection"
+      ],
+      "fingerprints": {
+        "student_assessment_expectations_view.pct_pm_tested": "1247a9c2bd1c6d35"
+      },
+      "mart_fingerprints": {
+        "student_assessment_expectations_view.pct_pm_tested": "33d451b49edcac653e01668096d1dba665495a77"
+      }
+    },
+    "LP - Participation Rates by School (current PM round)": {
+      "checked_on": "2026-12-22",
+      "state": "fail",
+      "reasons": ["filter_values"],
+      "measures": ["student_assessment_expectations_view.pct_pm_tested"],
+      "sliced_by": [
+        "student_assessment_expectations_view.abbreviation",
+        "student_assessment_expectations_view.grade_level",
+        "Academic Year",
+        "Region",
+        "Is SIPPS"
+      ],
+      "missing_in_cube": [
+        "Enroll Status",
+        "Participation Group",
+        "Expected Round Selection",
+        "LP - Column #1",
+        "LP - Column #2"
+      ],
+      "fingerprints": {
+        "student_assessment_expectations_view.pct_pm_tested": "1247a9c2bd1c6d35"
+      },
+      "mart_fingerprints": {
+        "student_assessment_expectations_view.pct_pm_tested": "33d451b49edcac653e01668096d1dba665495a77"
+      }
+    },
+    "Region Overview BM - Admin Benchmark Student Mobility Report - Region": {
+      "checked_on": "2026-12-22",
+      "state": "pass",
+      "reasons": [],
+      "measures": ["student_assessment_goals_view.sum_region_students_needed"],
+      "sliced_by": [
+        "student_assessment_goals_view.region_name",
+        "student_assessment_goals_view.administration_period",
+        "student_assessment_goals_view.grade_level",
+        "Academic Year",
+        "Region"
+      ],
+      "missing_in_cube": [
+        "Assessment Type",
+        "Model Type",
+        "Benchmark Season",
+        "Measure Names",
+        "Admin Benchmark Tracker Selector"
+      ],
+      "fingerprints": {
+        "student_assessment_goals_view.sum_region_students_needed": "f6b0ad2f8455d317"
+      },
+      "mart_fingerprints": {
+        "student_assessment_goals_view.sum_region_students_needed": "ba82f6b4a266e8fd8ded11c2489597a148de5e10"
+      }
+    },
+    "Region Overview BM - Admin Benchmark Student Mobility Report - School": {
+      "checked_on": "2026-12-22",
+      "state": "pass",
+      "reasons": [],
+      "measures": ["student_assessment_goals_view.sum_school_students_needed"],
+      "sliced_by": [
+        "student_assessment_goals_view.abbreviation",
+        "student_assessment_goals_view.administration_period",
+        "student_assessment_goals_view.grade_level",
+        "Academic Year",
+        "Region",
+        "School  "
+      ],
+      "missing_in_cube": [
+        "Assessment Type",
+        "Model Type",
+        "Benchmark Season",
+        "Measure Names",
+        "Admin Benchmark Tracker Selector"
+      ],
+      "fingerprints": {
+        "student_assessment_goals_view.sum_school_students_needed": "bdf8af9953a1e424"
+      },
+      "mart_fingerprints": {
+        "student_assessment_goals_view.sum_school_students_needed": "ba82f6b4a266e8fd8ded11c2489597a148de5e10"
+      }
+    }
+  }
 }
