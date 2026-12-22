@@ -397,14 +397,28 @@ def read_model_verdicts(files):
             on_cube[(cube["name"], m["name"])] = state
             out[f"{cube['name']}.{m['name']}"] = state
             out[m["name"]] = _worse(out.get(m["name"]), state)
+    members = {
+        c["name"]: [
+            m["name"] for m in (c.get("measures") or []) + (c.get("dimensions") or [])
+        ]
+        for c in docs["cubes"]
+    }
     for view in docs["views"]:
         for ref in view.get("cubes") or []:
             cube = str(ref.get("join_path", "")).split(".")[-1]
-            for inc in ref.get("includes") or []:
+            raw = ref.get("includes") or []
+            if raw == "*":  # every member of the cube but `excludes`
+                raw = [
+                    m
+                    for m in members.get(cube, [])
+                    if m not in set(ref.get("excludes") or [])
+                ]
+            for inc in raw:
                 name = inc.get("name") if isinstance(inc, dict) else inc
+                alias = (inc.get("alias") if isinstance(inc, dict) else None) or name
                 state = on_cube.get((cube, name))
                 if state:
-                    exposed = f"{cube}_{name}" if ref.get("prefix") else name
+                    exposed = f"{cube}_{alias}" if ref.get("prefix") else alias
                     out[f"{view['name']}.{exposed}"] = state
     return out if any_block else {}
 

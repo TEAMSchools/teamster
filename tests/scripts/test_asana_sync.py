@@ -964,3 +964,16 @@ def test_a_bare_name_on_a_cube_with_no_verdict_is_not_validated(mod):
     got = mod.read_model_verdicts([("src/cube/model/cubes/c.yml", cubes)])
     assert got["student_assessment_scores.pct_proficient"] == "pass"
     assert got.get("pct_proficient") != "pass"
+
+
+def test_read_model_verdicts_expands_star_and_aliases(mod):
+    views = (
+        "views:\n  - name: wide\n    cubes:\n"
+        '      - join_path: student_assessment_scores\n        includes: "*"\n'
+        "  - name: aliased\n    cubes:\n"
+        "      - join_path: student_assessment_scores\n        includes:\n"
+        "          - name: pct_proficient\n            alias: pct\n"
+    )
+    got = mod.read_model_verdicts([("v.yml", views), ("c.yml", CUBES_YML)])
+    assert got["wide.pct_proficient"] == "pass"
+    assert got["aliased.pct"] == "pass"

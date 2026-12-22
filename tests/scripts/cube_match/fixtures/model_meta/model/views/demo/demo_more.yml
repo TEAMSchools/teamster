@@ -1,0 +1,19 @@
+views:
+  - name: demo_wide
+    cubes:
+      - join_path: demo_scores
+        includes: "*"
+        excludes:
+          - score_key
+
+  - name: demo_alias
+    cubes:
+      - join_path: demo_scores
+        includes:
+          - name: count_students
+            alias: n_students
+          - name: pct_proficient
+            meta:
+              contains_pii: false
+              ai_context: >-
+                A share of scored students.

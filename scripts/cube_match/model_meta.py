@@ -49,6 +49,8 @@ class Located:
         has_override: Whether the view's include gives the measure its own
             `meta`, which replaces the cube's in that view.
         mart_file: The mart's `.sql` file, or None when none is found.
+        overrides: (view file, view member) of every view override of the
+            measure, in any view; each gets the same `validation` block.
     """
 
     view_member: str
@@ -58,6 +60,7 @@ class Located:
     view_file: Path
     has_override: bool
     mart_file: Path | None
+    overrides: tuple[tuple[Path, str], ...] = ()
 
 
 def _docs(model_dir: Path, kind: str) -> list[tuple[Path, dict]]:
@@ -68,18 +71,42 @@ def _docs(model_dir: Path, kind: str) -> list[tuple[Path, dict]]:
     return out
 
 
+def _includes(ref: dict, members: list[str]) -> list[tuple[str, str, bool]]:
+    """(member, exposed name, has override) for each member a view join includes.
+
+    `includes: "*"` takes every member of the cube except `excludes`; an
+    include's `alias` renames it; `prefix: true` prefixes the cube's name.
+    """
+    cube = ref["join_path"].split(".")[-1]
+    raw = ref.get("includes") or []
+    if raw == "*":
+        skip = set(ref.get("excludes") or [])
+        raw = [m for m in members if m not in skip]
+    out = []
+    for include in raw:
+        if not isinstance(include, (str, dict)):
+            continue
+        member = include["name"] if isinstance(include, dict) else include
+        name = (include.get("alias") if isinstance(include, dict) else None) or member
+        exposed = f"{cube}_{name}" if ref.get("prefix") else name
+        out.append((member, exposed, isinstance(include, dict) and "meta" in include))
+    return out
+
+
 def _view_index(model_dir: Path) -> dict[str, tuple[str, str, Path, bool]]:
     """Map each `<view>.<exposed>` to (cube, member, view file, has override)."""
+    members = {
+        doc["name"]: [
+            m["name"]
+            for m in (doc.get("measures") or []) + (doc.get("dimensions") or [])
+        ]
+        for _, doc in _docs(model_dir, "cubes")
+    }
     index = {}
     for path, view in _docs(model_dir, "views"):
         for ref in view.get("cubes") or []:
             cube = ref["join_path"].split(".")[-1]
-            for include in ref.get("includes") or []:
-                if not isinstance(include, (str, dict)):
-                    continue
-                member = include["name"] if isinstance(include, dict) else include
-                exposed = f"{cube}_{member}" if ref.get("prefix") else member
-                override = isinstance(include, dict) and "meta" in include
+            for member, exposed, override in _includes(ref, members.get(cube, [])):
                 index[f"{view['name']}.{exposed}"] = (cube, member, path, override)
     return index
 
@@ -107,6 +134,11 @@ def locate(view_member: str, model_dir: Path, marts_dir: Path) -> Located:
     cube_file, doc = _cube_doc(model_dir, cube)
     if member not in {m["name"] for m in doc.get("measures") or []}:
         raise ValueError(f"{view_member} is not a measure of cube {cube}")
+    overrides = tuple(
+        (path, vm)
+        for vm, (c, m, path, has) in sorted(_view_index(model_dir).items())
+        if has and (c, m) == (cube, member)
+    )
     return Located(
         view_member,
         cube,
@@ -115,6 +147,7 @@ def locate(view_member: str, model_dir: Path, marts_dir: Path) -> Located:
         view_file,
         override,
         _mart_file(doc, marts_dir),
+        overrides,
     )
 
 
@@ -263,15 +296,14 @@ def write_validation(loc: Located, block: dict | None) -> None:
     """Write the measure's `meta.validation`; None removes it.
 
     A view override replaces the cube's `meta` in that view, so the block is
-    written there too.
+    written into every override of the measure, in every view.
     """
     _write(loc.cube_file, _measure_item(loc.cube, loc.measure), block)
-    if loc.has_override:
-        _write(
-            loc.view_file,
-            _override_item(loc.view_member, loc.cube, loc.measure),
-            block,
-        )
+    targets = loc.overrides or (
+        ((loc.view_file, loc.view_member),) if loc.has_override else ()
+    )
+    for view_file, view_member in targets:
+        _write(view_file, _override_item(view_member, loc.cube, loc.measure), block)
 
 
 def sql_fingerprints(view_members: list[str], cube_dir: Path) -> dict[str, str]:
@@ -330,7 +362,8 @@ def stale(
     """Return each checked measure whose stored fingerprint no longer holds.
 
     A measure counts when its `state` is pass, fail or blocked; the second
-    value says which fingerprint changed: "sql" or "mart".
+    value says what changed: "sql", "mart", or "view" (a view the verdict was
+    checked through no longer shows the measure).
 
     Args:
         model_dir: `src/cube/model`.
@@ -340,23 +373,38 @@ def stale(
     """
     reverse = _reverse_index(model_dir)
     checks: list[tuple[Located, dict, dict[str, str]]] = []
-    for _, doc in _docs(model_dir, "cubes"):
+    out = []
+    for path, doc in _docs(model_dir, "cubes"):
         for m in doc.get("measures") or []:
             block = (m.get("meta") or {}).get("validation")
             if not block or block.get("state") not in CHECKED_STATES:
                 continue
+            views = list(block.get("sql_fingerprints") or {})
             members = {
                 view: reverse[(view, doc["name"], m["name"])]
-                for view in block.get("sql_fingerprints") or {}
+                for view in views
                 if (view, doc["name"], m["name"]) in reverse
             }
-            if not members:
+            if members:
+                loc = locate(next(iter(members.values())), model_dir, marts_dir)
+            else:
+                loc = Located(
+                    f"{views[0] if views else doc['name']}.{m['name']}",
+                    doc["name"],
+                    m["name"],
+                    path,
+                    path,
+                    False,
+                    _mart_file(doc, marts_dir),
+                )
+            # A view the verdict was checked through no longer shows the
+            # measure, so what the dashboard read has changed.
+            if not views or len(members) < len(views):
+                out.append((loc, "view"))
                 continue
-            loc = locate(next(iter(members.values())), model_dir, marts_dir)
             checks.append((loc, block, members))
     wanted = sorted({vm for _, _, members in checks for vm in members.values()})
     current = (sql_fps or (lambda ms: sql_fingerprints(ms, cube_dir)))(wanted)
-    out = []
     for loc, block, members in checks:
         stored = block.get("sql_fingerprints") or {}
         if any(current.get(vm) != stored.get(view) for view, vm in members.items()):

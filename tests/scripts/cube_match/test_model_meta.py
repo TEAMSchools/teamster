@@ -232,3 +232,32 @@ def test_write_respects_4_space_meta_nesting(tmp_path):
     assert model_meta.read_validation(loc)["state"] == "fail"
     model_meta.write_validation(loc, None)
     assert path.read_text() == FOUR
+
+
+def test_locate_expands_includes_star(model):
+    loc = model_meta.locate("demo_wide.count_students", *model)
+    assert (loc.cube, loc.measure) == ("demo_scores", "count_students")
+    with pytest.raises(ValueError):
+        model_meta.locate("demo_wide.score_key", *model)
+
+
+def test_locate_follows_an_alias(model):
+    loc = model_meta.locate("demo_alias.n_students", *model)
+    assert (loc.cube, loc.measure) == ("demo_scores", "count_students")
+
+
+def test_write_reaches_every_view_override(model):
+    loc = model_meta.locate("demo_view.pct_proficient", *model)
+    model_meta.write_validation(loc, BLOCK)
+    other = model_meta.locate("demo_alias.pct_proficient", *model)
+    assert model_meta.override_validation(other) == BLOCK
+
+
+def test_stale_names_a_verdict_whose_view_dropped_the_measure(model):
+    loc = model_meta.locate("demo_view.count_students", *model)
+    mart = model_meta.mart_fingerprint(loc.mart_file)
+    model_meta.write_validation(
+        loc, dict(BLOCK, sql_fingerprints={"gone_view": "a1"}, mart_fingerprint=mart)
+    )
+    found = model_meta.stale(*model, CUBE_DIR, sql_fps=lambda m: {})
+    assert [(f.measure, why) for f, why in found] == [("count_students", "view")]

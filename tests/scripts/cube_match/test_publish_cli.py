@@ -430,3 +430,12 @@ def test_a_failed_fetch_is_named_before_comparing(monkeypatch, tmp_path, capsys)
     _wire_model(monkeypatch, tmp_path, fetched=False)
     assert cli.main(["check", str(path), "--sheet", "BAN 1"]) == 0
     assert "could not fetch origin/main" in capsys.readouterr().out
+
+
+def test_docs_page_and_asana_count_measures_from_every_run():
+    d = _dashboard()
+    result = dict(RESULT, entries={"BAN 1": {"state": "pass", "measures": ["v.pct"]}})
+    page = publish.docs_page(d, result)
+    assert "1 of 1 measures pass" in page
+    assert "| v.pct | pass |" in page
+    assert "1 of 1 measures pass" in publish.asana_text(d, result)

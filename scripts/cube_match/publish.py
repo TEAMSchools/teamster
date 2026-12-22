@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 from .dashfile import Dashboard
+from .verdicts import measure_states
 
 FIX_KINDS = {
     "dashboard_fix": "fix the dashboard",
@@ -12,14 +13,28 @@ FIX_KINDS = {
 }
 
 
+def _measures(d: Dashboard, result: dict) -> dict[str, str]:
+    """Each measure's state from every run's sheet entries, not only the last."""
+    states = {n: e["state"] for n, e in (result.get("entries") or {}).items()}
+    return measure_states(d, states)
+
+
+def _passing(measures: dict[str, str]) -> str:
+    n = sum(s == "pass" for s in measures.values())
+    return f"{n} of {len(measures)} measures pass"
+
+
 def docs_page(d: Dashboard, result: dict) -> str:
     """Return the dashboard's published page, in plain words."""
     state = "Validated" if result.get("validated") else "Not validated yet"
     checked = str(result.get("checked_at", ""))[:10]
+    measures = _measures(d, result)
     lines = [
         f"# {d.key}: does Cube match the dashboard?",
         "",
         f"**{state}** (checked {checked}). {result.get('confidence_line', '')}",
+        "",
+        f"{_passing(measures)}, each checked on every sheet that shows it.",
         "",
         "Validated means every formula on the dashboard matches Cube's, and the "
         "numbers match: every default cell and every filter value exactly, plus a "
@@ -36,6 +51,8 @@ def docs_page(d: Dashboard, result: dict) -> str:
     lines += ["", f"## Waiting on {d.owner_role}", ""]
     questions = [r for r in d.rules if r.kind == "owner_question"]
     lines += [f"- {r.text}" for r in questions] or ["- None."]
+    lines += ["", "## Measures", "", "| Measure | State |", "| --- | --- |"]
+    lines += [f"| {m} | {state} |" for m, state in measures.items()]
     return "\n".join(lines) + "\n"
 
 
@@ -64,6 +81,7 @@ def asana_text(d: Dashboard, result: dict) -> str:
     state = "validated" if result.get("validated") else "not validated yet"
     checked = str(result.get("checked_at", ""))[:10]
     return (
-        f"cube-match, {checked}: {d.key} is {state}. "
+        f"cube-match, {checked}: {d.key} is {state}; "
+        f"{_passing(_measures(d, result))}. "
         f"{result.get('confidence_line', '')}"
     )
