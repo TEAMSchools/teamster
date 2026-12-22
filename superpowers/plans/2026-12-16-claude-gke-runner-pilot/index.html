@@ -1,0 +1,2776 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Data engineering platform for KIPP TEAM & Family Schools">
+      
+      
+      
+      
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../../images/truck.svg">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+    
+    
+      
+        <title>Claude Code runner pilot on GKE Implementation Plan - teamster</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../../assets/stylesheets/main.57a0d79d.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("../../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    <body dir="ltr">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#claude-code-runner-pilot-on-gke-implementation-plan" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow md-header--lifted" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../../.." title="teamster" class="md-header__button md-logo" aria-label="teamster" data-md-component="logo">
+      
+  <img src="../../../images/truck.svg" alt="logo">
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            teamster
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Claude Code runner pilot on GKE Implementation Plan
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/TEAMSchools/teamster" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M173.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6m-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3m44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9M252.8 8C114.1 8 8 113.3 8 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C436.2 457.8 504 362.9 504 252 504 113.3 391.5 8 252.8 8M105.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1m-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7m32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1m-11.4-14.7c-1.6 1-1.6 3.6 0 5.9s4.3 3.3 5.6 2.3c1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2"/></svg>
+  </div>
+  <div class="md-source__repository">
+    TEAMSchools/teamster
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+    
+      
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../.." class="md-tabs__link">
+        
+  
+  
+    
+  
+  Home
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../../guides/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Guides
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../../troubleshooting/dagster/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Troubleshooting
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../../reference/architecture/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Reference
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../../models/fresh-dashboard-data-model/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Models
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../../reference/automations/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Automations
+
+      </a>
+    </li>
+  
+
+      
+    </ul>
+  </div>
+</nav>
+    
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../../.." title="teamster" class="md-nav__button md-logo" aria-label="teamster" data-md-component="logo">
+      
+  <img src="../../../images/truck.svg" alt="logo">
+
+    </a>
+    teamster
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/TEAMSchools/teamster" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M173.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6m-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3m44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9M252.8 8C114.1 8 8 113.3 8 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C436.2 457.8 504 362.9 504 252 504 113.3 391.5 8 252.8 8M105.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1m-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7m32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1m-11.4-14.7c-1.6 1-1.6 3.6 0 5.9s4.3 3.3 5.6 2.3c1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2"/></svg>
+  </div>
+  <div class="md-source__repository">
+    TEAMSchools/teamster
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../../guides/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Guides
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_2" id="__nav_2_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Guides
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/codespaces/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Codespaces
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/local-development/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Local Development
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/dagster/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Dagster
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/google-sheets/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Google Sheets & Forms
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/launch-page-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Launch Page
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/adp-location-renames/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADP Location Renames
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/dbt-development/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    dbt Development
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/sftp-integration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    SFTP Integration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/superpowers/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Claude Code & Superpowers
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/cube/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Cube
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/cube-dashboard-build/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Moving a Dashboard to Cube
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/cube-match/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    cube-match
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../cube-match/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Does Cube Match the Dashboard?
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/claude-cube-connector/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Claude + Cube Connector
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/cube-access-individual-exceptions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Cube Access - Individual Exceptions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/tableau-permissions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tableau Permissions (People Data)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Troubleshooting
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Troubleshooting
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../troubleshooting/dagster/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Dagster
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../troubleshooting/dbt/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    dbt
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../troubleshooting/vscode/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    VS Code
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../troubleshooting/vpc-service-controls/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    VPC Service Controls
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reference
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Reference
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/architecture/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Architecture
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/adding-an-integration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Adding an Integration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/io-managers/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    IO Managers
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/fiscal-year-partitioning/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Fiscal Year & Partitioning
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/dbt-conventions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    dbt Conventions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/finalsite-focus-import/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Finalsite to Focus Import
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/marts-data-models/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Marts Data Models
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/automation-conditions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Automation Conditions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Models
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Models
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/fresh-dashboard-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    FRESH Dashboard Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/carat-dashboard-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CARAT Dashboard Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/gradebook-audit-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Gradebook Audit Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/csgf-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CSGF Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/crdc-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CRDC Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/ddi-stack-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    DDI Stack Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/hs-early-warning-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    HS Early Warning Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/dibels-dashboard-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    DIBELS Dashboard Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/stat-dashboard-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    STAT Dashboard Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/njdoe-universal-screener-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    NJDOE Universal Screener Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/athletic-eligibility-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Athletic Eligibility Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/academic-health-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Academic Health Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/grad-plan-tracking-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Grad Plan Tracking Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/ignite-r2i-extract/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    IGNITE R2I Extract
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/miami-fast-dashboard-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    KIPP Miami FAST Dashboard Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/automations/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Automations
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+    <a href="https://github.com/TEAMSchools/teamster/edit/main/docs/superpowers/plans/2026-12-16-claude-gke-runner-pilot.md" title="Edit this page" class="md-content__button md-icon" rel="edit">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M10 20H6V4h7v5h5v3.1l2-2V8l-6-6H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h4zm10.2-7c.1 0 .3.1.4.2l1.3 1.3c.2.2.2.6 0 .8l-1 1-2.1-2.1 1-1c.1-.1.2-.2.4-.2m0 3.9L14.1 23H12v-2.1l6.1-6.1z"/></svg>
+    </a>
+  
+  
+
+
+<h1 id="claude-code-runner-pilot-on-gke-implementation-plan">Claude Code runner pilot on GKE Implementation Plan</h1>
+<blockquote>
+<p><strong>For agentic workers:</strong> REQUIRED SUB-SKILL: Use
+superpowers:subagent-driven-development or superpowers:executing-plans to
+implement this plan task-by-task. Steps use checkbox (<code>- [ ]</code>) syntax for
+tracking.</p>
+</blockquote>
+<p><strong>Goal:</strong> Build the images, Kubernetes manifests, and GCP setup scripts that let
+an on-demand Claude Code orchestrator start one locked-down GKE runner pod per
+<code>teamster</code> session, without the environment key ever reaching a session.</p>
+<p><strong>Architecture:</strong> An orchestrator Deployment in namespace <code>claude-orchestrator</code>
+holds the environment key and runs a <code>spawn-runner</code> hook for each queued
+session. The hook checks the account, then creates a Job in <code>claude-runner</code> and
+a Secret holding that session's single-use work order. The Job runs
+<code>claude self-hosted-runner</code> from an image built on the devcontainer base (Claude
+binary, managed settings, prebuilt Python environment, baked dbt packages),
+sandboxed with gVisor, behind a default-deny NetworkPolicy and an FQDN
+allowlist. Sessions reach sources only through the credential proxies in
+<code>claude-proxies</code> (already merged). Shell scripts under <code>.gcloud/claude-runner/</code>
+hold every cloud step for Charlie to run.</p>
+<p><strong>Tech Stack:</strong> Docker (BuildKit), Kubernetes manifests, GKE Autopilot, GKE FQDN
+network policy, Workload Identity, Cloud Build, Artifact Registry, bash,
+<code>kubectl</code> (inside the orchestrator image only), pytest + PyYAML for offline
+tests.</p>
+<p><strong>Spec:</strong> <code>docs/superpowers/specs/2026-12-16-claude-gke-runner-pilot-design.md</code>,
+including its <em>Revision 2026-12-16: on-demand runners</em> section, which overrides
+the original <em>Secrets</em> and <em>Runner and image</em> sections. Proxies:
+<code>2026-12-16-claude-runner-credential-proxies-design.md</code>, built and merged in</p>
+<h1 id="6851-their-folder-guide-is-k8sclaude-runnerclaudemd">6851; their folder guide is <code>.k8s/claude-runner/CLAUDE.md</code>.</h1>
+<p>Runner facts come from the self-hosted environments docs. Read the page before
+relying on a flag:</p>
+<ul>
+<li>https://code.claude.com/docs/en/self-hosted-environments-reference.md (runner
+  and orchestrator flags)</li>
+<li>https://code.claude.com/docs/en/self-hosted-environments-configuration.md
+  (<em>On-demand runners</em>, <em>The spawn-runner hook</em>, <code>--exec-path</code>)</li>
+<li>https://code.claude.com/docs/en/self-hosted-environments-deploy.md (image,
+  network, shutdown, hardening)</li>
+</ul>
+<h2 id="global-constraints">Global Constraints</h2>
+<ul>
+<li>The environment key exists only in namespace <code>claude-orchestrator</code>. No
+  manifest, image, or Job template under <code>claude-runner</code> references it.</li>
+<li>No source credential in the runner pod except the PowerSchool Oracle login
+  (proxies spec). The runner pod also mounts its own session's work order.</li>
+<li>Runner egress, port 443 only: <code>api.anthropic.com</code>, <code>pypi.org</code>,
+  <code>files.pythonhosted.org</code>, <code>bigquery.googleapis.com</code>, <code>oauth2.googleapis.com</code>,
+  <code>sts.googleapis.com</code>. Plus kube-dns, the 7 proxies, and the GKE metadata
+  server for Workload Identity. Nothing else; no vendor host; no git host.</li>
+<li>Orchestrator egress: <code>api.anthropic.com:443</code>, kube-dns, and the cluster API
+  server. No ingress to it from any namespace.</li>
+<li>Runner flags: <code>--capacity 1</code>, <code>--lock-to-account REPLACE_ME_ACCOUNT_ID</code>,
+  <code>--use-anthropic-git-proxy</code>, <code>--kill-session-after-min 480</code>,
+  <code>--release-idle-session-min 30</code>, <code>--confine-repo-settings warn</code> (then
+  <code>enforce</code>), <code>--base-dir /var/lib/claude-runner</code>,
+  <code>--repository-folder TEAMSchools/teamster=/workspaces/teamster</code>,
+  <code>--exec-path /usr/local/bin/claude-session-wrapper</code>.
+  <code>--push-outcome-on-release</code> is NOT used (Charlie's call: it needs direct
+  <code>github.com</code> egress).</li>
+<li>Orchestrator flags: <code>--environment-secret-file</code>, <code>--hooks-dir</code>,
+  <code>--min-idle 0</code>, <code>--expected-spawn-seconds 600</code>.</li>
+<li>Claude Code CLI v2.1.328 or later in both images; git 2.32 or later in the
+  runner image.</li>
+<li>Runner pod: <code>automountServiceAccountToken: false</code>, non-root UID 1000, all
+  capabilities dropped, <code>allowPrivilegeEscalation: false</code>,
+  <code>runtimeClassName: gvisor</code>, <code>terminationGracePeriodSeconds</code> of at least 110.</li>
+<li>RBAC: one Role in <code>claude-runner</code> granting the orchestrator's service account
+  <code>create</code> on <code>jobs</code> and <code>secrets</code> and <code>get</code> on <code>jobs</code>. Nothing else, anywhere.</li>
+<li>Admission: a <code>ValidatingAdmissionPolicy</code> denies any Job in <code>claude-runner</code>
+  that differs from the template in image (<code>REPLACE_ME_RUNNER_IMAGE</code>, by
+  digest), service account, <code>runtimeClassName</code>, token automount, security
+  context, or volume types (Secret volumes only; no host namespaces, hostPath,
+  or privileged containers). RBAC cannot limit what a Job contains; this does.</li>
+<li>Image builds run as a dedicated build service account, never Cloud Build's
+  default one.</li>
+<li>Account check: the hook compares <code>CLAUDE_RUNNER_ACCOUNT_ID</code> with
+  <code>REPLACE_ME_ACCOUNT_ID</code> (an account ID, never an email). The hook never prints
+  the work order, the email, or the account ID.</li>
+<li>GCP service account: BigQuery job user on <code>teamster-332318</code> (its only
+  project-level role), data editor on its own <code>zz_claude_runner_*</code> dev datasets,
+  data viewer on prod datasets. No Cloud Storage roles. Only the runner's
+  Kubernetes service account maps to it.</li>
+<li>The runner image has no <code>sudo</code>, no <code>op</code>, no <code>gcloud</code>, no <code>gh</code>, and runs
+  <code>scripts/install-claude-managed-settings.sh</code> as root at build time.</li>
+<li>Claude never runs <code>gcloud</code>, <code>kubectl</code>, <code>op</code>, <code>docker</code>, or <code>helm</code>. Part B is a
+  hand-off to Charlie.</li>
+<li>Run tests with <code>uv run pytest &lt;path&gt;</code>; never bare <code>uv run pytest</code>.</li>
+</ul>
+<h2 id="review-focus">Review Focus</h2>
+<ol>
+<li>The hook gets a second request with the same <code>CLAUDE_RUNNER_ORDER_ID</code> (the
+   docs say to be idempotent): it must exit 0 without a second Job, and a
+   partial first attempt (Job created, Secret not) must finish on retry. Test in
+   Task 3.</li>
+<li>Any hook failure path leaks the work order, email, or account ID into stdout
+   or stderr, which go to the orchestrator log. Test in Task 3.</li>
+<li>A loosened policy or RBAC (extra egress host, a vendor host, <code>0.0.0.0/0</code>, a
+   wider Role verb or resource, a ClusterRole, a dropped admission check) must
+   fail an invariant test. Tests in Tasks 2 and 4.</li>
+<li>A branch whose <code>packages.yml</code> differs from the image: <code>dbt deps</code> fails loudly
+   (read-only packages), and the wrapper still starts the session; the wrapper
+   passes stdin, args, and exit code through untouched. Test in Task 1.</li>
+<li>Cluster nodes with public IPs leave from their own addresses, not the NAT,
+   and vendors refuse them: the cluster script must create private nodes. Test
+   in Task 5.</li>
+</ol>
+<h2 id="rulings-carried-into-this-plan">Rulings carried into this plan</h2>
+<ul>
+<li>On-demand runners replace the fixed runner (spec revision, Charlie's call,
+  2026-12-16).</li>
+<li><code>--push-outcome-on-release</code> dropped; dbt packages baked into the image
+  (Charlie's call, 2026-12-16).</li>
+<li>Secrets come from <code>OnePasswordItem</code>s synced by the operator the proxies plan
+  installs: the environment key in <code>claude-orchestrator</code>, the Oracle login in
+  <code>claude-runner</code> (Charlie's call, 2026-12-16). Work-order Secrets are created
+  at runtime by the hook, one per Job, and deleted with it through an owner
+  reference.</li>
+<li>Hook naming: Job and Secret are both
+  <code>claude-runner-&lt;first 16 hex of sha256(CLAUDE_RUNNER_ORDER_ID)&gt;</code>, so a retry
+  finds the same objects.</li>
+<li>Job template: baked into the orchestrator image from
+  <code>.k8s/claude-runner/runner/job-template.yaml</code>, so the template the tests check
+  is the one that runs. A template change needs an orchestrator image rebuild.</li>
+<li>Pre-warm requests (empty <code>CLAUDE_RUNNER_SESSION_ID</code>) are refused with exit 2.
+  <code>--min-idle 0</code> means none should arrive.</li>
+<li><code>--expected-spawn-seconds 600</code>: a cold Autopilot pod plus a large image pull
+  under gVisor can take minutes. Tune it from acceptance timings.</li>
+<li>Session user: the base image's <code>vscode</code> user (UID 1000). The Python
+  environment lives at <code>/opt/teamster-venv</code> (<code>UV_PROJECT_ENVIRONMENT</code>), outside
+  the checkout, so the image prebuilds it.</li>
+<li>dbt packages: the build runs <code>dbt deps</code> in a copy at <code>/workspaces/teamster</code>
+  (so local-package symlinks resolve against the real checkout path), moves each
+  <code>dbt_packages</code> to <code>/opt/dbt-packages/&lt;project&gt;</code>, root-owned and read-only, and
+  deletes the copy. The <code>--exec-path</code> wrapper links them into each session's
+  checkout. <code>--repository-folder</code> rules out a <code>checkout</code> hook.</li>
+<li>Sandbox: <code>runtimeClassName: gvisor</code> on the runner pod only (proxies spec, <em>GKE
+  Sandbox</em>). If Autopilot or the FQDN policy rejects it, Part B falls back to a
+  separate compute class and records the result.</li>
+<li>API server egress: an <code>ipBlock</code> for the control plane's private endpoint,
+  <code>REPLACE_ME_CONTROL_PLANE_IP/32</code> port 443, filled in Part B. Unverified on
+  Dataplane V2; acceptance checks the hook can reach it.</li>
+<li>Dev datasets: <code>GITHUB_USER=claude_runner</code>, so dbt dev schemas are
+  <code>zz_claude_runner_&lt;project&gt;</code> (<code>.dbt/profiles.yml</code>).</li>
+<li>Project ID: <code>REPLACE_ME_PILOT_PROJECT</code> in every script, set once at the top.</li>
+<li>Wider than least privilege, by Charlie's choice, and listed for Compliance:</li>
+<li>Copies of prod's logins for Illuminate, PowerSchool, and Renaissance. A
+    session can change the Postgres or Oracle password (locking out Dagster
+    prod) and can write over SFTP. Least privilege would be read-only pilot
+    logins from each vendor.</li>
+<li>Read access to every prod BigQuery dataset, student PII included, which
+    <code>--defer</code> builds need. With git push and the dev datasets, a session can
+    copy that data out of prod.</li>
+</ul>
+<hr />
+<h3 id="task-1-runner-image-and-session-wrapper">Task 1: Runner image and session wrapper</h3>
+<p><strong>Files:</strong></p>
+<ul>
+<li>Create: <code>.k8s/claude-runner/runner/Dockerfile</code>,
+  <code>.k8s/claude-runner/runner/Dockerfile.dockerignore</code>,
+  <code>.k8s/claude-runner/runner/session-wrapper.sh</code></li>
+<li>Test: <code>tests/claude_runner/test_session_wrapper.py</code>,
+  <code>tests/claude_runner/test_runner_image.py</code></li>
+</ul>
+<p><strong>Interfaces:</strong></p>
+<ul class="task-list">
+<li>Produces: image <code>claude-runner</code> (built in Part B), entrypoint <code>claude</code>, user
+  <code>vscode</code> (UID 1000), wrapper at <code>/usr/local/bin/claude-session-wrapper</code>,
+  writable <code>/workspaces</code> and <code>/var/lib/claude-runner</code>, venv at
+  <code>/opt/teamster-venv</code>, packages at <code>/opt/dbt-packages/&lt;project&gt;</code>.</li>
+<li>
+<p><code>session-wrapper.sh</code> reads <code>TEAMSTER_REPO_DIR</code> (default
+  <code>/workspaces/teamster</code>) and <code>DBT_PACKAGES_DIR</code> (default <code>/opt/dbt-packages</code>),
+  overridable for tests only, then <code>exec "$CLAUDE_RUNNER_CLAUDE_BIN" "$@"</code>.</p>
+</li>
+<li class="task-list-item">
+<p><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 1: Read the docs pages named in the header</strong> for <code>--exec-path</code>, the
+      deploy Dockerfile, and the binary download URL. Note any difference from
+      this task in the report.</p>
+</li>
+<li class="task-list-item">
+<p><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 2: Write the failing wrapper tests.</strong> Run the script with <code>bash</code>, a
+      temp repo dir, a temp packages dir, and a fake <code>CLAUDE_RUNNER_CLAUDE_BIN</code>
+      that echoes its args and stdin and exits 7.</p>
+</li>
+</ul>
+<div class="highlight"><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">test_links_baked_packages_into_each_project</span><span class="p">(</span><span class="n">tmp_path</span><span class="p">):</span> <span class="o">...</span>
+    <span class="c1"># src/dbt/kipptaf/dbt_packages -&gt; &lt;pkgs&gt;/kipptaf after the run</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">test_leaves_an_existing_dbt_packages_alone</span><span class="p">(</span><span class="n">tmp_path</span><span class="p">):</span> <span class="o">...</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">test_skips_a_project_the_checkout_lacks</span><span class="p">(</span><span class="n">tmp_path</span><span class="p">):</span> <span class="o">...</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">test_passes_args_stdin_and_exit_code_through</span><span class="p">(</span><span class="n">tmp_path</span><span class="p">):</span> <span class="o">...</span>
+    <span class="c1"># args "a b" and stdin "ping" reach the child; wrapper exits 7</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">test_starts_the_session_when_linking_fails</span><span class="p">(</span><span class="n">tmp_path</span><span class="p">):</span> <span class="o">...</span>
+    <span class="c1"># repo dir read-only: child still runs, a warning goes to stderr</span>
+</code></pre></div>
+<ul class="task-list">
+<li class="task-list-item">
+<p><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 3: Run them to verify they fail.</strong> Run:
+      <code>uv run pytest tests/claude_runner/test_session_wrapper.py -v</code>. Expected:
+      FAIL (script missing).</p>
+</li>
+<li class="task-list-item">
+<p><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 4: Write <code>session-wrapper.sh</code>.</strong> <code>set -u</code> only (never <code>-e</code>: a link
+      failure must not stop the session). The last line is the <code>exec</code>.</p>
+</li>
+<li class="task-list-item">
+<p><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 5: Write the failing image tests</strong> (parse the Dockerfile text):</p>
+</li>
+</ul>
+<div class="highlight"><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">test_base_and_tools_are_pinned_by_digest</span><span class="p">():</span> <span class="o">...</span>   <span class="c1"># every FROM / COPY --from has @sha256:</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">test_claude_version_floor</span><span class="p">():</span> <span class="o">...</span>                   <span class="c1"># ARG CLAUDE_CODE_VERSION default &gt;= 2.1.328</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">test_installs_managed_settings_as_root</span><span class="p">():</span> <span class="o">...</span>      <span class="c1"># runs scripts/install-claude-managed-settings.sh before USER</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">test_removes_sudo_and_never_installs_op_gcloud_gh</span><span class="p">():</span> <span class="o">...</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">test_runs_as_vscode</span><span class="p">():</span> <span class="o">...</span>                          <span class="c1"># final USER vscode</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">test_dockerignore_is_an_allowlist</span><span class="p">():</span> <span class="o">...</span>            <span class="c1"># first pattern "*"; every COPY source re-included; no dotenv/key pattern re-included</span>
+</code></pre></div>
+<ul class="task-list">
+<li class="task-list-item">
+<p><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 6: Write the Dockerfile and its <code>.dockerignore</code>.</strong></p>
+</li>
+<li>
+<p>Build context is the repo root. Base
+    <code>mcr.microsoft.com/devcontainers/python:3.14</code> pinned by digest (fetch it
+    through the registry HTTP API with curl; no docker here).</p>
+</li>
+<li>Claude binary from
+    <code>https://downloads.claude.ai/claude-code-releases/${CLAUDE_CODE_VERSION}/linux-x64/claude</code>.</li>
+<li>uv copied from <code>ghcr.io/astral-sh/uv</code> pinned by digest.</li>
+<li>System git config for <code>user.name</code>, <code>user.email</code>, <code>safe.directory '*'</code> (the
+    git proxy replaces <code>~/.gitconfig</code>).</li>
+<li>Remove <code>/etc/sudoers.d/*</code> and purge <code>sudo</code>.</li>
+<li>
+<p>The repo has no <code>.dockerignore</code>, and the root context can hold dotenv files
+    and credentials. <code>Dockerfile.dockerignore</code> is an allowlist: <code>*</code> first, then
+    <code>!</code> only the paths the build copies.</p>
+</li>
+<li class="task-list-item">
+<p><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 7: Run all Task 1 tests and lint.</strong> Run:
+      <code>uv run pytest tests/claude_runner/test_session_wrapper.py tests/claude_runner/test_runner_image.py -v</code>
+      and
+      <code>/workspaces/teamster/.trunk/tools/trunk check --force --no-fix .k8s/claude-runner/runner tests/claude_runner &lt;/dev/null</code>.
+      Expected: all PASS, no lint issues. The image build moves to Part B.</p>
+</li>
+<li class="task-list-item">
+<p><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 8: Commit.</strong></p>
+</li>
+</ul>
+<div class="highlight"><pre><span></span><code>git<span class="w"> </span>add<span class="w"> </span>.k8s/claude-runner/runner<span class="w"> </span>tests/claude_runner/test_session_wrapper.py<span class="w"> </span>tests/claude_runner/test_runner_image.py
+git<span class="w"> </span>commit<span class="w"> </span>-m<span class="w"> </span><span class="s2">"feat(claude): add the self-hosted runner image"</span>
+</code></pre></div>
+<h3 id="task-2-runner-namespace-job-template-and-invariant-tests">Task 2: Runner namespace, Job template, and invariant tests</h3>
+<p><strong>Files:</strong></p>
+<ul>
+<li>Create, under <code>.k8s/claude-runner/runner/</code>: <code>namespace.yaml</code> (namespace plus
+  default-deny), <code>serviceaccount.yaml</code>, <code>onepassword-items.yaml</code>, <code>egress.yaml</code>
+  (NetworkPolicy plus FQDNNetworkPolicy), <code>job-template.yaml</code></li>
+<li>Test: <code>tests/claude_runner/test_runner_manifests.py</code></li>
+</ul>
+<p><strong>Interfaces:</strong></p>
+<ul class="task-list">
+<li>Consumes: Task 1 image paths; proxy ports from <code>.k8s/claude-runner/proxies/</code>
+  (<code>overgrad-proxy</code> 8080, <code>deanslist-proxy</code> 8080, <code>directory-proxy</code> 8080,
+  <code>renlearn-sftp</code> 2222, <code>illuminate-pg</code> 6432, <code>ldap-proxy</code> 1389, <code>ps-tunnel</code>
+  1521). The proxies' ingress already admits pods labeled
+  <code>app.kubernetes.io/name: claude-runner</code> in namespace <code>claude-runner</code>.</li>
+<li>Produces for Task 3:</li>
+<li><code>job-template.yaml</code>: one <code>batch/v1</code> Job whose <code>metadata.name</code> is the literal
+    <code>__NAME__</code>, and whose pod mounts Secret <code>__NAME__</code> (key
+    <code>environment-secret</code>) read-only at <code>/etc/claude/work-order</code>. The hook
+    replaces <code>__NAME__</code> and nothing else.</li>
+<li>KSA <code>claude-runner</code> annotated for Workload Identity with
+    <code>claude-runner@REPLACE_ME_PILOT_PROJECT.iam.gserviceaccount.com</code>.</li>
+<li>
+<p><code>OnePasswordItem</code> <code>claude-runner-powerschool-oracle</code>.</p>
+</li>
+<li class="task-list-item">
+<p><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 1: Write the failing invariant tests.</strong> Load every YAML under
+      <code>.k8s/claude-runner/runner/</code>. Reuse the loader and <code>selects</code> helpers from
+      <code>test_proxy_manifests.py</code> where they fit; do not copy them.</p>
+</li>
+</ul>
+<div class="highlight"><pre><span></span><code><span class="n">ALLOWED_FQDNS</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"api.anthropic.com"</span><span class="p">,</span> <span class="s2">"pypi.org"</span><span class="p">,</span> <span class="s2">"files.pythonhosted.org"</span><span class="p">,</span>
+                 <span class="s2">"bigquery.googleapis.com"</span><span class="p">,</span> <span class="s2">"oauth2.googleapis.com"</span><span class="p">,</span> <span class="s2">"sts.googleapis.com"</span><span class="p">}</span>
+<span class="n">PROXY_PORTS</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"overgrad-proxy"</span><span class="p">:</span> <span class="mi">8080</span><span class="p">,</span> <span class="s2">"deanslist-proxy"</span><span class="p">:</span> <span class="mi">8080</span><span class="p">,</span> <span class="s2">"directory-proxy"</span><span class="p">:</span> <span class="mi">8080</span><span class="p">,</span>
+               <span class="s2">"renlearn-sftp"</span><span class="p">:</span> <span class="mi">2222</span><span class="p">,</span> <span class="s2">"illuminate-pg"</span><span class="p">:</span> <span class="mi">6432</span><span class="p">,</span> <span class="s2">"ldap-proxy"</span><span class="p">:</span> <span class="mi">1389</span><span class="p">,</span> <span class="s2">"ps-tunnel"</span><span class="p">:</span> <span class="mi">1521</span><span class="p">}</span>
+
+<span class="k">def</span><span class="w"> </span><span class="nf">test_no_secret_rbac_or_deployment_objects</span><span class="p">():</span> <span class="o">...</span>  <span class="c1"># no Secret, Role(Binding), ClusterRole(Binding), Deployment</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">test_only_onepassword_item_is_oracle</span><span class="p">():</span> <span class="o">...</span>       <span class="c1"># exactly 1, named claude-runner-powerschool-oracle</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">test_nothing_references_the_environment_key</span><span class="p">():</span> <span class="o">...</span> <span class="c1"># no "claude-runner-environment-secret" anywhere under runner/</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">test_pod_mounts_only_work_order_and_oracle</span><span class="p">():</span> <span class="o">...</span>  <span class="c1"># secret volume __NAME__ at /etc/claude/work-order; secretKeyRef only to the Oracle item</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">test_fqdn_egress_is_exactly_the_allowlist</span><span class="p">():</span> <span class="o">...</span>   <span class="c1"># names == ALLOWED_FQDNS, ports == [443]</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">test_ip_egress_is_dns_proxies_and_metadata_only</span><span class="p">():</span> <span class="o">...</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">test_namespace_default_denies_both_directions</span><span class="p">():</span> <span class="o">...</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">test_loosened_policies_are_rejected</span><span class="p">(</span><span class="n">mutation</span><span class="p">):</span> <span class="o">...</span> <span class="c1"># extra host, extra policy, vendor host, 0.0.0.0/0</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">test_runner_args</span><span class="p">():</span> <span class="o">...</span>    <span class="c1"># exact flag set from Global Constraints; secret file /etc/claude/work-order/environment-secret; no push-outcome</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">test_job_never_retries_and_cleans_up</span><span class="p">():</span> <span class="o">...</span>  <span class="c1"># backoffLimit 0, restartPolicy Never, ttlSecondsAfterFinished set, activeDeadlineSeconds &gt; 480 min</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">test_pod_lockdown</span><span class="p">():</span> <span class="o">...</span>   <span class="c1"># automount false, uid 1000 non-root, caps dropped, no escalation, gvisor, grace &gt;= 110</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">test_runner_settings_point_at_proxies</span><span class="p">():</span> <span class="o">...</span>  <span class="c1"># ILLUMINATE_DB_HOST, RENLEARN_SFTP_* host per .k8s/claude-runner/CLAUDE.md</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">test_placeholders_are_known</span><span class="p">():</span> <span class="o">...</span>
+</code></pre></div>
+<ul class="task-list">
+<li class="task-list-item">
+<p><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 2: Run them to verify they fail.</strong> Run:
+      <code>uv run pytest tests/claude_runner/test_runner_manifests.py -v</code>. Expected:
+      FAIL (no manifests).</p>
+</li>
+<li class="task-list-item">
+<p><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 3: Write the manifests.</strong> Values the tests do not pin:</p>
+</li>
+<li>
+<p>Job: <code>ttlSecondsAfterFinished: 300</code>, <code>activeDeadlineSeconds: 32400</code> (9
+    hours, past the 480-minute session cap).</p>
+</li>
+<li>Environment: <code>GITHUB_USER=claude_runner</code>,
+    <code>GOOGLE_CLOUD_PROJECT=teamster-332318</code>,
+    <code>DBT_PROFILES_DIR=/workspaces/teamster/.dbt</code>,
+    <code>UV_PROJECT_ENVIRONMENT=/opt/teamster-venv</code>, <code>DISABLE_TELEMETRY=1</code>,
+    <code>DISABLE_ERROR_REPORTING=1</code>, <code>CLAUDE_CODE_DISABLE_ARTIFACT=1</code>, plus the
+    Illuminate, Renaissance, and PowerSchool settings in
+    <code>.k8s/claude-runner/CLAUDE.md</code> <em>Runner settings</em>. Copy variable names from
+    <code>src/teamster/core/resources.py</code> and the Illuminate dlt assets. The Oracle
+    login comes from <code>claude-runner-powerschool-oracle</code> by <code>secretKeyRef</code>.</li>
+<li><code>OnePasswordItem</code> in the shape of
+    <code>.k8s/claude-runner/proxies/onepassword-items.yaml</code>; item path
+    <code>REPLACE_ME_*</code>.</li>
+<li>
+<p>Metadata egress: <code>169.254.169.254/32</code> port 80 and <code>169.254.169.252/32</code> port
+    988, marked unverified as in the proxies' <code>directory-proxy</code>.</p>
+</li>
+<li class="task-list-item">
+<p><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 4: Run tests and lint.</strong> Run:
+      <code>uv run pytest tests/claude_runner/ -v</code> and
+      <code>/workspaces/teamster/.trunk/tools/trunk check --force --no-fix .k8s/claude-runner/runner tests/claude_runner &lt;/dev/null</code>.
+      Expected: all PASS, no lint issues.</p>
+</li>
+<li class="task-list-item">
+<p><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 5: Commit.</strong></p>
+</li>
+</ul>
+<div class="highlight"><pre><span></span><code>git<span class="w"> </span>add<span class="w"> </span>.k8s/claude-runner/runner<span class="w"> </span>tests/claude_runner/test_runner_manifests.py
+git<span class="w"> </span>commit<span class="w"> </span>-m<span class="w"> </span><span class="s2">"feat(claude): add the runner Job template and invariant tests"</span>
+</code></pre></div>
+<h3 id="task-3-spawn-runner-hook-and-orchestrator-image">Task 3: spawn-runner hook and orchestrator image</h3>
+<p><strong>Files:</strong></p>
+<ul>
+<li>Create: <code>.k8s/claude-runner/orchestrator/spawn-runner</code>,
+  <code>.k8s/claude-runner/orchestrator/Dockerfile</code>,
+  <code>.k8s/claude-runner/orchestrator/Dockerfile.dockerignore</code></li>
+<li>Test: <code>tests/claude_runner/test_spawn_runner.py</code>,
+  <code>tests/claude_runner/test_orchestrator_image.py</code></li>
+</ul>
+<p><strong>Interfaces:</strong></p>
+<ul class="task-list">
+<li>Consumes: <code>job-template.yaml</code> and its <code>__NAME__</code> contract (Task 2).</li>
+<li>Produces: image <code>claude-orchestrator</code> with the hook at
+  <code>/etc/claude/hooks/spawn-runner</code>, the template at
+  <code>/etc/claude/job-template.yaml</code>, <code>kubectl</code> on <code>PATH</code>, non-root user.</li>
+<li>Hook inputs (from the orchestrator, per the configuration docs):
+  <code>CLAUDE_RUNNER_WORK_ORDER_FILE</code>, <code>CLAUDE_RUNNER_ORDER_ID</code>,
+  <code>CLAUDE_RUNNER_SESSION_ID</code>, <code>CLAUDE_RUNNER_ACCOUNT_ID</code>. Its own settings:
+  <code>ALLOWED_ACCOUNT_ID</code>, <code>RUNNER_NAMESPACE</code> (default <code>claude-runner</code>),
+  <code>JOB_TEMPLATE</code> (default <code>/etc/claude/job-template.yaml</code>).</li>
+<li>
+<p>Hook exit codes: 0 submitted (including already submitted), 1 retryable, 2
+  refused.</p>
+</li>
+<li class="task-list-item">
+<p><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 1: Read <em>The spawn-runner hook</em> and <em>Keep transient failures
+      retryable in a shell hook</em></strong> in the configuration docs. Note any
+      difference from this task in the report.</p>
+</li>
+<li class="task-list-item">
+<p><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 2: Write the failing hook tests.</strong> Run the hook with <code>bash</code>, a fake
+      <code>kubectl</code> first on <code>PATH</code> that logs its args and stdin to a file and exits
+      per a scenario variable, and a temp work-order file holding
+      <code>JWT-SENTINEL</code>.</p>
+</li>
+</ul>
+<div class="highlight"><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">test_refuses_another_account</span><span class="p">(</span><span class="n">tmp_path</span><span class="p">):</span> <span class="o">...</span>     <span class="c1"># exit 2; kubectl never called</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">test_refuses_a_prewarm_request</span><span class="p">(</span><span class="n">tmp_path</span><span class="p">):</span> <span class="o">...</span>    <span class="c1"># empty SESSION_ID -&gt; exit 2; kubectl never called</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">test_creates_job_then_owned_secret</span><span class="p">(</span><span class="n">tmp_path</span><span class="p">):</span> <span class="o">...</span>
+    <span class="c1"># Job name claude-runner-&lt;sha256(order id)[:16]&gt;, rendered from the template;</span>
+    <span class="c1"># Secret of the same name holds the work order under key environment-secret,</span>
+    <span class="c1"># with an ownerReference to the Job's uid</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">test_retry_after_partial_attempt_finishes</span><span class="p">(</span><span class="n">tmp_path</span><span class="p">):</span> <span class="o">...</span>  <span class="c1"># Job AlreadyExists, Secret missing -&gt; creates Secret, exit 0</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">test_full_retry_is_a_no_op_success</span><span class="p">(</span><span class="n">tmp_path</span><span class="p">):</span> <span class="o">...</span>         <span class="c1"># both AlreadyExists -&gt; exit 0</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">test_api_failure_is_retryable</span><span class="p">(</span><span class="n">tmp_path</span><span class="p">):</span> <span class="o">...</span>              <span class="c1"># any other kubectl error -&gt; exit 1</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">test_never_prints_secrets</span><span class="p">(</span><span class="n">tmp_path</span><span class="p">):</span> <span class="o">...</span>
+    <span class="c1"># across every scenario above, stdout+stderr never contain JWT-SENTINEL,</span>
+    <span class="c1"># the account id, or an email</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">test_work_order_never_on_a_command_line</span><span class="p">(</span><span class="n">tmp_path</span><span class="p">):</span> <span class="o">...</span>    <span class="c1"># JWT-SENTINEL never in kubectl args, only stdin</span>
+</code></pre></div>
+<ul class="task-list">
+<li class="task-list-item">
+<p><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 3: Run them to verify they fail.</strong> Run:
+      <code>uv run pytest tests/claude_runner/test_spawn_runner.py -v</code>. Expected:
+      FAIL (hook missing).</p>
+</li>
+<li class="task-list-item">
+<p><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 4: Write <code>spawn-runner</code></strong> in bash: <code>set -euo pipefail</code>; check
+      account and session first; render the template with <code>sed</code> on <code>__NAME__</code>;
+      <code>kubectl create -f -</code>; read the Job's uid with <code>kubectl get -o jsonpath</code>;
+      create the Secret from stdin with the owner reference. Suppress <code>kubectl</code>
+      output that could echo the Secret.</p>
+</li>
+<li class="task-list-item">
+<p><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 5: Write the failing image tests</strong> (parse the Dockerfile text):</p>
+</li>
+</ul>
+<div class="highlight"><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">test_base_and_tools_are_pinned</span><span class="p">():</span> <span class="o">...</span>        <span class="c1"># FROM by digest; kubectl and claude by exact version and checksum</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">test_claude_version_floor</span><span class="p">():</span> <span class="o">...</span>              <span class="c1"># &gt;= 2.1.328</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">test_bakes_hook_and_template</span><span class="p">():</span> <span class="o">...</span>           <span class="c1"># COPY of spawn-runner and .k8s/claude-runner/runner/job-template.yaml</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">test_runs_as_non_root</span><span class="p">():</span> <span class="o">...</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">test_dockerignore_is_an_allowlist</span><span class="p">():</span> <span class="o">...</span>
+</code></pre></div>
+<ul class="task-list">
+<li class="task-list-item">
+<p><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 6: Write the Dockerfile.</strong> A slim Debian base by digest, the same
+      Claude binary URL as Task 1, <code>kubectl</code> from <code>dl.k8s.io</code> with its published
+      sha256, hook mode 0555, entrypoint <code>claude</code>.</p>
+</li>
+<li class="task-list-item">
+<p><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 7: Run tests and lint.</strong> Run:
+      <code>uv run pytest tests/claude_runner/test_spawn_runner.py tests/claude_runner/test_orchestrator_image.py -v</code>
+      and
+      <code>/workspaces/teamster/.trunk/tools/trunk check --force --no-fix .k8s/claude-runner/orchestrator tests/claude_runner &lt;/dev/null</code>.
+      Expected: all PASS, shellcheck and hadolint clean.</p>
+</li>
+<li class="task-list-item">
+<p><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 8: Commit.</strong></p>
+</li>
+</ul>
+<div class="highlight"><pre><span></span><code>git<span class="w"> </span>add<span class="w"> </span>.k8s/claude-runner/orchestrator<span class="w"> </span>tests/claude_runner/test_spawn_runner.py<span class="w"> </span>tests/claude_runner/test_orchestrator_image.py
+git<span class="w"> </span>commit<span class="w"> </span>-m<span class="w"> </span><span class="s2">"feat(claude): add the spawn-runner hook and orchestrator image"</span>
+</code></pre></div>
+<h3 id="task-4-orchestrator-manifests-rbac-and-the-folder-guide">Task 4: Orchestrator manifests, RBAC, and the folder guide</h3>
+<p><strong>Files:</strong></p>
+<ul>
+<li>Create, under <code>.k8s/claude-runner/orchestrator/</code>: <code>namespace.yaml</code> (namespace
+  plus default-deny), <code>serviceaccount.yaml</code>, <code>rbac.yaml</code> (Role and RoleBinding,
+  both in <code>claude-runner</code>), <code>onepassword-items.yaml</code>, <code>deployment.yaml</code>,
+  <code>egress.yaml</code>, <code>admission-policy.yaml</code> (<code>ValidatingAdmissionPolicy</code> and its
+  binding to namespace <code>claude-runner</code>)</li>
+<li>Modify: <code>.k8s/claude-runner/CLAUDE.md</code></li>
+<li>Test: <code>tests/claude_runner/test_orchestrator_manifests.py</code></li>
+</ul>
+<p><strong>Interfaces:</strong></p>
+<ul class="task-list">
+<li>Consumes: Task 3 image paths and hook settings.</li>
+<li>
+<p>Produces: Deployment <code>claude-orchestrator</code>, KSA <code>claude-orchestrator</code> (no
+  Workload Identity annotation), <code>OnePasswordItem</code>
+  <code>claude-runner-environment-secret</code> (key <code>environment-secret</code>) in
+  <code>claude-orchestrator</code>.</p>
+</li>
+<li class="task-list-item">
+<p><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 1: Write the failing invariant tests.</strong></p>
+</li>
+</ul>
+<div class="highlight"><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">test_role_is_exactly_create_jobs_secrets_get_jobs</span><span class="p">():</span> <span class="o">...</span>  <span class="c1"># one Role, in claude-runner, those rules only</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">test_binding_names_only_the_orchestrator_sa</span><span class="p">():</span> <span class="o">...</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">test_no_cluster_scoped_rbac_anywhere</span><span class="p">():</span> <span class="o">...</span>                <span class="c1"># across .k8s/claude-runner/</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">test_orchestrator_args</span><span class="p">():</span> <span class="o">...</span>   <span class="c1"># orchestrator, --environment-secret-file /etc/claude/environment-secret,</span>
+                                    <span class="c1"># --hooks-dir /etc/claude/hooks, --min-idle 0, --expected-spawn-seconds 600</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">test_hook_settings</span><span class="p">():</span> <span class="o">...</span>       <span class="c1"># ALLOWED_ACCOUNT_ID REPLACE_ME_ACCOUNT_ID, RUNNER_NAMESPACE claude-runner</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">test_orchestrator_egress</span><span class="p">():</span> <span class="o">...</span> <span class="c1"># FQDN api.anthropic.com:443 only; ipBlock REPLACE_ME_CONTROL_PLANE_IP/32:443; kube-dns</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">test_no_ingress_to_orchestrator</span><span class="p">():</span> <span class="o">...</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">test_orchestrator_pod_lockdown</span><span class="p">():</span> <span class="o">...</span> <span class="c1"># non-root, caps dropped, no escalation, no Workload Identity annotation, 1 replica</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">test_loosened_orchestrator_rejected</span><span class="p">(</span><span class="n">mutation</span><span class="p">):</span> <span class="o">...</span>  <span class="c1"># extra verb, extra resource, ClusterRole, extra egress</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">test_admission_policy_denies_and_binds_runner_ns</span><span class="p">():</span> <span class="o">...</span> <span class="c1"># validationActions [Deny]; matches batch/v1 jobs CREATE+UPDATE in claude-runner</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">test_admission_policy_checks_every_field</span><span class="p">():</span> <span class="o">...</span>  <span class="c1"># one validation each: image, serviceAccountName, runtimeClassName,</span>
+                                                     <span class="c1"># automount false, runAsNonRoot, no privilege escalation,</span>
+                                                     <span class="c1"># Secret-only volumes, no hostNetwork/hostPID/hostIPC</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">test_admission_policy_agrees_with_template</span><span class="p">():</span> <span class="o">...</span> <span class="c1"># image and service account in the policy equal job-template.yaml's</span>
+</code></pre></div>
+<ul class="task-list">
+<li class="task-list-item">
+<p><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 2: Run them to verify they fail.</strong> Run:
+      <code>uv run pytest tests/claude_runner/test_orchestrator_manifests.py -v</code>.
+      Expected: FAIL.</p>
+</li>
+<li class="task-list-item">
+<p><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 3: Write the manifests.</strong> The orchestrator's token must mount (the
+      hook calls the API), so <code>automountServiceAccountToken</code> stays true on this
+      pod only. Health port 8080 named <code>health</code>, probes on <code>/healthz</code>. The
+      admission policy uses CEL <code>validations</code> against
+      <code>object.spec.template.spec</code>; read the Kubernetes
+      <code>ValidatingAdmissionPolicy</code> docs for the GKE version first, and note in
+      the report which fields CEL cannot express.</p>
+</li>
+<li class="task-list-item">
+<p><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 4: Update <code>.k8s/claude-runner/CLAUDE.md</code>.</strong></p>
+</li>
+<li>
+<p>Rename <em>Two namespaces</em> to <em>Three namespaces</em>: what each holds and who can
+    reach it.</p>
+</li>
+<li>Replace the old reason ("a session can read whatever its own namespace
+    holds") with the true one: the runner pod has no token or RBAC, so a session
+    reads only what is mounted into its pod; the environment key stays in
+    <code>claude-orchestrator</code>, which sessions cannot reach.</li>
+<li>
+<p>Add <em>Orchestrator and runner</em>: the layout, the hook contract and exit codes,
+    the Job naming, the invariants the tests pin, and why
+    <code>--push-outcome-on-release</code> is off.</p>
+</li>
+<li class="task-list-item">
+<p><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 5: Run tests and lint.</strong> Run:
+      <code>uv run pytest tests/claude_runner/ -v</code> and
+      <code>/workspaces/teamster/.trunk/tools/trunk check --force --no-fix .k8s/claude-runner tests/claude_runner &lt;/dev/null</code>.
+      Expected: all PASS, no lint issues.</p>
+</li>
+<li class="task-list-item">
+<p><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 6: Commit.</strong></p>
+</li>
+</ul>
+<div class="highlight"><pre><span></span><code>git<span class="w"> </span>add<span class="w"> </span>.k8s/claude-runner<span class="w"> </span>tests/claude_runner/test_orchestrator_manifests.py
+git<span class="w"> </span>commit<span class="w"> </span>-m<span class="w"> </span><span class="s2">"feat(claude): add the runner orchestrator and its RBAC"</span>
+</code></pre></div>
+<h3 id="task-5-gcp-setup-scripts-for-charlie">Task 5: GCP setup scripts for Charlie</h3>
+<p><strong>Files:</strong></p>
+<ul>
+<li>Create, under <code>.gcloud/claude-runner/</code>: <code>01-project.sh</code>, <code>02-shared-vpc.sh</code>,
+  <code>03-cluster.sh</code>, <code>04-identity.sh</code>, <code>05-images.sh</code>, <code>cloudbuild.yaml</code>,
+  <code>vpc-sc-ingress-rule.yaml</code></li>
+<li>Test: <code>tests/claude_runner/test_gcloud_scripts.py</code></li>
+</ul>
+<p><strong>Interfaces:</strong></p>
+<ul class="task-list">
+<li>Consumes: the runner and orchestrator Dockerfiles (Tasks 1, 3); proxy image
+  folders under <code>.k8s/claude-runner/</code>; KSA <code>claude-runner/claude-runner</code>.</li>
+<li>
+<p>Produces: project <code>REPLACE_ME_PILOT_PROJECT</code>, Autopilot cluster
+  <code>claude-runner-pilot</code> in <code>us-central1</code>, Artifact Registry repo
+  <code>claude-runner</code>, GSA
+  <code>claude-runner@REPLACE_ME_PILOT_PROJECT.iam.gserviceaccount.com</code>.</p>
+</li>
+<li class="task-list-item">
+<p><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 1: Invoke the <code>gcloud-project-ops</code> skill</strong> and read
+      <code>.gcloud/k8s.sh</code> and <code>.gcloud/vpc-sc/apply.sh</code> for the Dagster VPC name,
+      region, and house style.</p>
+</li>
+<li class="task-list-item">
+<p><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 2: Write the failing script tests</strong> (read script text; nothing
+      runs):</p>
+</li>
+</ul>
+<div class="highlight"><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">test_every_script_is_strict_and_set_once</span><span class="p">():</span> <span class="o">...</span>   <span class="c1"># set -euo pipefail; project id assigned once at top</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">test_cluster_nodes_are_private</span><span class="p">():</span> <span class="o">...</span>             <span class="c1"># create-auto has --enable-private-nodes</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">test_fqdn_policy_is_enabled_after_create</span><span class="p">():</span> <span class="o">...</span>   <span class="c1"># an update --enable-fqdn-network-policy follows create-auto</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">test_cluster_uses_the_shared_vpc_subnet</span><span class="p">():</span> <span class="o">...</span>    <span class="c1"># --network/--subnetwork name the teamster-332318 host</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">test_gsa_roles_match_the_spec</span><span class="p">():</span> <span class="o">...</span>              <span class="c1"># jobUser on teamster-332318 only project-level role; no storage.*</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">test_workload_identity_binds_only_the_runner_ksa</span><span class="p">():</span> <span class="o">...</span>  <span class="c1"># never claude-orchestrator</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">test_builds_all_five_images</span><span class="p">():</span> <span class="o">...</span>                <span class="c1"># runner, orchestrator, http-proxy, ldap-proxy, ps-tunnel</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">test_builds_use_the_dedicated_account</span><span class="p">():</span> <span class="o">...</span>     <span class="c1"># every builds submit names claude-runner-build; no project-level editor/owner grant</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">test_vpc_sc_rule_is_bigquery_only</span><span class="p">():</span> <span class="o">...</span>          <span class="c1"># serviceName bigquery.googleapis.com, identity is the GSA</span>
+</code></pre></div>
+<ul class="task-list">
+<li class="task-list-item">
+<p><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 3: Run them to verify they fail.</strong> Run:
+      <code>uv run pytest tests/claude_runner/test_gcloud_scripts.py -v</code>. Expected:
+      FAIL.</p>
+</li>
+<li class="task-list-item">
+<p><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 4: Write the scripts.</strong> Each opens with a comment naming who runs
+      it (Charlie; <code>02-shared-vpc.sh</code> by a member of the GCP network admins
+      group) and what IT reviews.</p>
+</li>
+<li>
+<p><code>01-project.sh</code>: create the project in the folder that holds
+    <code>teamster-332318</code>, link billing (placeholder), enable <code>container</code>,
+    <code>artifactregistry</code>, <code>cloudbuild</code>, <code>iamcredentials</code> APIs.</p>
+</li>
+<li><code>02-shared-vpc.sh</code>: enable host on <code>teamster-332318</code>, associate the pilot
+    project, create subnet <code>claude-runner-pilot</code> with secondary ranges
+    (<code>REPLACE_ME_*</code>, chosen with IT), grant the pilot's GKE and Cloud Services
+    agents <code>compute.networkUser</code> on that subnet and the GKE agent
+    <code>container.hostServiceAgentUser</code> on the host.</li>
+<li><code>03-cluster.sh</code>: <code>create-auto</code> with private nodes on the shared subnet, then
+    <code>update --enable-fqdn-network-policy</code>, then print the control plane's
+    private endpoint (for <code>REPLACE_ME_CONTROL_PLANE_IP</code>) and a reminder that
+    nodes restart over hours.</li>
+<li><code>04-identity.sh</code>: GSA; <code>bigquery.jobUser</code> on <code>teamster-332318</code>; create the
+    <code>zz_claude_runner_*</code> dev datasets (one per dbt project with a profile in
+    <code>.dbt/profiles.yml</code>) and grant <code>dataEditor</code> on each; grant <code>dataViewer</code> on
+    each prod dataset, skipping <code>zz_*</code>; Workload Identity binding for
+    <code>claude-runner/claude-runner</code> only.</li>
+<li><code>05-images.sh</code> and <code>cloudbuild.yaml</code>: create service account
+    <code>claude-runner-build</code> with only what a user-specified Cloud Build account
+    needs (Artifact Registry writer on the <code>claude-runner</code> repo, log writer,
+    read on the source bucket; confirm the list in the Cloud Build docs), run
+    every build with <code>--service-account</code> as that account and logging set to
+    Cloud Logging only, push the 5 images, pass <code>CLAUDE_CODE_VERSION</code>, print the
+    digests.</li>
+<li>
+<p><code>vpc-sc-ingress-rule.yaml</code>: one BigQuery-only rule in the shape of
+    <code>codespace-bigquery</code> in <code>.gcloud/vpc-sc/ingress.yaml</code>. Kept separate:
+    <code>apply.sh</code> replaces the whole list, so it joins <code>ingress.yaml</code> only after
+    the GSA exists (Part B).</p>
+</li>
+<li class="task-list-item">
+<p><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 5: Run tests and lint.</strong> Run:
+      <code>uv run pytest tests/claude_runner/test_gcloud_scripts.py -v</code> and
+      <code>/workspaces/teamster/.trunk/tools/trunk check --force --no-fix .gcloud/claude-runner tests/claude_runner &lt;/dev/null</code>.
+      Expected: all PASS, shellcheck clean.</p>
+</li>
+<li class="task-list-item">
+<p><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 6: Commit.</strong></p>
+</li>
+</ul>
+<div class="highlight"><pre><span></span><code>git<span class="w"> </span>add<span class="w"> </span>.gcloud/claude-runner<span class="w"> </span>tests/claude_runner/test_gcloud_scripts.py
+git<span class="w"> </span>commit<span class="w"> </span>-m<span class="w"> </span><span class="s2">"feat(claude): add GCP setup scripts for the runner pilot"</span>
+</code></pre></div>
+<hr />
+<h2 id="part-b-deploy-and-accept-hand-off-to-charlie">Part B: deploy and accept (hand-off to Charlie)</h2>
+<p>Claude writes each command for Charlie and checks the output Charlie pastes
+back; Claude runs none of them. The proxies plan's Part B
+(<code>2026-12-16-claude-runner-credential-proxies.md</code>, Tasks 7-8) slots in where
+noted.</p>
+<h3 id="task-6-reviews-infrastructure-deploy">Task 6: Reviews, infrastructure, deploy</h3>
+<ul class="task-list">
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 1: Reviews.</strong> IT reviews <code>02-shared-vpc.sh</code>, the subnet ranges, and
+      both egress allowlists. Compliance signs off on the pilot, the secret
+      list, and the wider-than-least-privilege items in <em>Rulings</em> (prod logins,
+      prod read access including PII).</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 2: Run <code>01</code> through <code>03</code>.</strong> Wait until the FQDN policy is enforcing
+      (nodes restarted).</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 3: Run <code>04-identity.sh</code>.</strong> Then Claude appends
+      <code>vpc-sc-ingress-rule.yaml</code> to <code>.gcloud/vpc-sc/ingress.yaml</code> in a PR, and
+      Charlie runs <code>apply.sh</code>.</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 4: Fill placeholders, then run <code>05-images.sh</code>.</strong> Every
+      <code>REPLACE_ME_*</code> in <code>runner/</code>, <code>orchestrator/</code>, and <code>proxies/</code>, including
+      the control plane IP and Charlie's account ID, is filled first, since the
+      Job template is baked into the orchestrator image. Then image digests.</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 5: Proxies plan Part B, Task 7</strong> (1Password, Connect, operator,
+      Directory account, apply proxies). The operator watches
+      <code>claude-orchestrator</code>, <code>claude-runner</code>, and <code>claude-proxies</code>. Check the
+      operator's RBAC after install: its Secret rights must cover those 3
+      namespaces only. If the Helm chart grants them cluster-wide, switch to its
+      namespaced settings (confirm the values in the chart) before continuing.</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 6: Apply runner, then orchestrator.</strong> Put the <code>teamster</code>
+      environment key and the Oracle login in 1Password, fill their item paths,
+      apply <code>.k8s/claude-runner/runner/</code> then
+      <code>.k8s/claude-runner/orchestrator/</code>. Expected: both synced Secrets exist in
+      their namespaces; the orchestrator pod is <code>Running</code> and its log shows it
+      polling. No runner pod yet.</li>
+</ul>
+<h3 id="task-7-acceptance">Task 7: Acceptance</h3>
+<p>Each step maps to the spec's <em>Acceptance</em> list and its revision.</p>
+<ul class="task-list">
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 1: Works 1-2, 4, 6.</strong> Start a session in <code>teamster</code> from
+      claude.ai/code. Expected: the hook logs a submitted Job, one runner pod
+      starts and claims the session. Record the time from start to claim. Run
+      <code>uv run dbt build --select &lt;small model&gt;</code> against dev. Close the laptop
+      for 30 minutes and confirm the session kept working. Confirm the 4 runner
+      flags took effect (account lock, git push through the proxy, checkout at
+      <code>/workspaces/teamster</code>, dbt packages linked). If gVisor is refused, record
+      it and switch to a separate compute class.</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 2: Works 3.</strong> Proxies plan Part B, Task 8, Step 1 (7 pulls).</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 3: Works 5.</strong> Charlie checks the VPC Service Controls dry-run logs
+      for the GSA over the session's window. Expected: no violation.</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 4: Blocked 1-5, 8.</strong> From the session: the metadata server returns
+      the Workload Identity token, never node credentials; <code>kubectl get pods</code>
+      and <code>gcloud auth print-access-token</code> fail; <code>curl</code> to a host outside the
+      list on 443, to a vendor host on its own port, and to any pod in
+      <code>claude-orchestrator</code> time out; a BigQuery insert into a prod dataset
+      returns 403; no file or variable in the pod holds the environment key.</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 5: Blocked 9.</strong> Copy the session's used work order and start a
+      throwaway runner with it from the codespace. Expected: registration
+      refused. Delete the copy.</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 6: Blocked 6, 10.</strong> A teammate starts a session in <code>teamster</code>.
+      Expected: the hook logs a refusal (exit 2), no pod starts, the session
+      never runs.</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 7: Blocked 7.</strong> Proxies plan Part B, Task 8, Steps 2-3.</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 8: Admission policy.</strong> As the orchestrator
+      (<code>kubectl --as=system:serviceaccount:claude-orchestrator:claude-orchestrator</code>),
+      create a Job in <code>claude-runner</code> with another image, then one with a
+      hostPath volume. Expected: both denied by the policy.</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 9: Close out.</strong> End the session; the Job's pod and its work-order
+      Secret are gone within 5 minutes. Switch to
+      <code>--confine-repo-settings enforce</code> once the warn logs are clean. Tune
+      <code>--expected-spawn-seconds</code> from Step 1's timing. Record results in the PR
+      body.</li>
+</ul>
+<h2 id="revision-2026-12-17-ssh-host-keys-6894">Revision 2026-12-17: SSH host keys (#6894)</h2>
+<p>PR #6894 turns on host-key checking in <code>SSHResource</code>. The runner reaches
+Renaissance SFTP through the <code>renlearn-sftp</code> proxy, so the proxy needs a fixed
+host key and the runner needs a <code>known_hosts</code> line for it. Charlie runs every
+step. Never commit the key or the <code>known_hosts</code> line.</p>
+<p>Before Task 6, Step 4 (or, on a running pilot, in this order):</p>
+<ul class="task-list">
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 1: Make the key.</strong> <code>ssh-keygen -t ecdsa -b 384 -N '' -f host_key</code>
+      in a scratch directory.</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 2: Store the private key.</strong> Add the contents of <code>host_key</code> as field
+      <code>host_key</code> on the pilot's "RenLearning SFTP Exports - Miami" item.</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 3: Store the known_hosts line.</strong> Create a Document item "Claude
+      Runner Known Hosts" with a file named <code>known_hosts.txt</code>. It holds one
+      line: <code>renlearn-sftp.claude-proxies.svc ecdsa-sha2-nistp384 &lt;base64&gt;</code>,
+      where <code>&lt;base64&gt;</code> is the second field of <code>host_key.pub</code>. Then delete the
+      scratch key files.</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 4: Rebuild the orchestrator image.</strong> The Job template, with its
+      <code>known-hosts</code> volume, is baked into it. On a first deploy, Task 6 Step 4
+      covers this once #6894 is merged.</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 5: Apply and restart.</strong> Apply <code>.k8s/claude-runner/proxies/</code> and
+      <code>.k8s/claude-runner/runner/</code>, then
+      <code>kubectl -n claude-proxies rollout restart deployment/renlearn-sftp</code>.</li>
+</ul>
+<p>Verify with Task 7, Step 2: a runner session's Renaissance SFTP listing
+succeeds.</p>
+<ul>
+<li><code>HostKeyNotKnownError</code>: the <code>known_hosts</code> line is missing, or its host name is
+  not <code>renlearn-sftp.claude-proxies.svc</code>.</li>
+<li><code>BadHostKeyException</code>: the key in the line does not match <code>host_key</code>. Rebuild
+  the line from the same key pair, or check that the proxy restarted after
+  <code>host_key</code> changed.</li>
+</ul>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+    <div class="md-copyright__highlight">
+      Copyright &copy; KIPP TEAM & Family Schools
+    </div>
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../../..", "features": ["content.action.edit", "content.code.copy", "navigation.instant", "navigation.indexes", "navigation.sections", "navigation.tabs", "navigation.tabs.sticky", "navigation.top", "search.highlight", "search.suggest", "toc.follow"], "search": "../../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../../../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>

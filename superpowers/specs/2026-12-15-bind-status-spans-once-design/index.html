@@ -1,0 +1,2587 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Data engineering platform for KIPP TEAM & Family Schools">
+      
+      
+      
+      
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../../images/truck.svg">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+    
+    
+      
+        <title>Bind student status spans to stints once; buckets at stint x subject grain - teamster</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../../assets/stylesheets/main.57a0d79d.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("../../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    <body dir="ltr">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#bind-student-status-spans-to-stints-once-buckets-at-stint-x-subject-grain" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow md-header--lifted" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../../.." title="teamster" class="md-header__button md-logo" aria-label="teamster" data-md-component="logo">
+      
+  <img src="../../../images/truck.svg" alt="logo">
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            teamster
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Bind student status spans to stints once; buckets at stint x subject grain
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/TEAMSchools/teamster" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M173.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6m-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3m44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9M252.8 8C114.1 8 8 113.3 8 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C436.2 457.8 504 362.9 504 252 504 113.3 391.5 8 252.8 8M105.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1m-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7m32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1m-11.4-14.7c-1.6 1-1.6 3.6 0 5.9s4.3 3.3 5.6 2.3c1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2"/></svg>
+  </div>
+  <div class="md-source__repository">
+    TEAMSchools/teamster
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+    
+      
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../.." class="md-tabs__link">
+        
+  
+  
+    
+  
+  Home
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../../guides/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Guides
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../../troubleshooting/dagster/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Troubleshooting
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../../reference/architecture/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Reference
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../../models/fresh-dashboard-data-model/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Models
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../../reference/automations/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Automations
+
+      </a>
+    </li>
+  
+
+      
+    </ul>
+  </div>
+</nav>
+    
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../../.." title="teamster" class="md-nav__button md-logo" aria-label="teamster" data-md-component="logo">
+      
+  <img src="../../../images/truck.svg" alt="logo">
+
+    </a>
+    teamster
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/TEAMSchools/teamster" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M173.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6m-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3m44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9M252.8 8C114.1 8 8 113.3 8 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C436.2 457.8 504 362.9 504 252 504 113.3 391.5 8 252.8 8M105.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1m-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7m32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1m-11.4-14.7c-1.6 1-1.6 3.6 0 5.9s4.3 3.3 5.6 2.3c1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2"/></svg>
+  </div>
+  <div class="md-source__repository">
+    TEAMSchools/teamster
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../../guides/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Guides
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_2" id="__nav_2_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Guides
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/codespaces/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Codespaces
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/local-development/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Local Development
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/dagster/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Dagster
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/google-sheets/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Google Sheets & Forms
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/launch-page-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Launch Page
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/adp-location-renames/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADP Location Renames
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/dbt-development/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    dbt Development
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/sftp-integration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    SFTP Integration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/superpowers/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Claude Code & Superpowers
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/cube/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Cube
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/cube-dashboard-build/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Moving a Dashboard to Cube
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/cube-match/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    cube-match
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../cube-match/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Does Cube Match the Dashboard?
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/claude-cube-connector/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Claude + Cube Connector
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/cube-access-individual-exceptions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Cube Access - Individual Exceptions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/tableau-permissions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tableau Permissions (People Data)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Troubleshooting
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Troubleshooting
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../troubleshooting/dagster/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Dagster
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../troubleshooting/dbt/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    dbt
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../troubleshooting/vscode/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    VS Code
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../troubleshooting/vpc-service-controls/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    VPC Service Controls
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reference
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Reference
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/architecture/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Architecture
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/adding-an-integration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Adding an Integration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/io-managers/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    IO Managers
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/fiscal-year-partitioning/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Fiscal Year & Partitioning
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/dbt-conventions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    dbt Conventions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/finalsite-focus-import/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Finalsite to Focus Import
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/marts-data-models/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Marts Data Models
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/automation-conditions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Automation Conditions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Models
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Models
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/fresh-dashboard-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    FRESH Dashboard Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/carat-dashboard-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CARAT Dashboard Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/gradebook-audit-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Gradebook Audit Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/csgf-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CSGF Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/crdc-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CRDC Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/ddi-stack-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    DDI Stack Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/hs-early-warning-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    HS Early Warning Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/dibels-dashboard-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    DIBELS Dashboard Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/stat-dashboard-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    STAT Dashboard Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/njdoe-universal-screener-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    NJDOE Universal Screener Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/athletic-eligibility-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Athletic Eligibility Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/academic-health-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Academic Health Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/grad-plan-tracking-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Grad Plan Tracking Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/ignite-r2i-extract/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    IGNITE R2I Extract
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/miami-fast-dashboard-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    KIPP Miami FAST Dashboard Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/automations/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Automations
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#intent" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Intent
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#evidence-2026-12-15-dry-runs-against-prod" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Evidence (2026-12-15, dry runs against prod)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#goals" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Goals
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#non-goals" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Non-goals
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#anti-goals" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Anti-goals
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#approaches" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Approaches
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#design" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Design
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Design">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#1-int_students__bucket_assignments-drop-the-roster-join" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1. int_students__bucket_assignments: drop the roster join
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#2-status-models-return-to-span-grain" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2. Status models return to span grain
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#3-new-domain-model-the-stint-binding" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3. New domain model: the stint binding
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#4-int_students__enrollment_status_rollup-pivot-of-the-union-model" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4. int_students__enrollment_status_rollup: pivot of the union model
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#5-dim_student_enrollments-drop-the-buckets" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5. dim_student_enrollments: drop the buckets
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#6-new-mart-buckets-at-stint-x-subject" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        6. New mart: buckets at stint x subject
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#7-cube" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        7. Cube
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#verification-gates-before-the-pr-leaves-draft" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Verification gates (before the PR leaves draft)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#constraints" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Constraints
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#decisions-that-are-not-charlies" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Decisions that are not Charlie's
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#left-to-the-builder" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Left to the builder
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#revision-2026-12-15-buckets-move-to-the-subject-status-fact" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Revision 2026-12-15: buckets move to the subject status fact
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+    <a href="https://github.com/TEAMSchools/teamster/edit/main/docs/superpowers/specs/2026-12-15-bind-status-spans-once-design.md" title="Edit this page" class="md-content__button md-icon" rel="edit">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M10 20H6V4h7v5h5v3.1l2-2V8l-6-6H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h4zm10.2-7c.1 0 .3.1.4.2l1.3 1.3c.2.2.2.6 0 .8l-1 1-2.1-2.1 1-1c.1-.1.2-.2.4-.2m0 3.9L14.1 23H12v-2.1l6.1-6.1z"/></svg>
+    </a>
+  
+  
+
+
+<h1 id="bind-student-status-spans-to-stints-once-buckets-at-stint-x-subject-grain">Bind student status spans to stints once; buckets at stint x subject grain</h1>
+<p>Refs #6815. Context: #6795 (open, the planning failure), #6794, #6723.</p>
+<h2 id="intent">Intent</h2>
+<p><code>dim_student_enrollments</code> is too expensive for BigQuery to plan. Since #6794
+joined <code>int_students__enrollment_status_rollup</code> to it, a Cube share measure plus
+<code>count_students</code> fails with "query is too complex" (#6795).</p>
+<p>The cost is duplicated work inside the views, not one heavy input:</p>
+<ul>
+<li>Each status model (ELL, IEP, meal, bucket) binds its own spans to enrollment
+  stints. BigQuery inlines <code>int_students__enrollment_stints</code> about 7 times per
+  copy of the dimension.</li>
+<li><code>int_students__bucket_assignments</code> reads the wide roster
+  <code>int_students__student_enrollments</code> only as an enrolled-student filter that
+  both of its readers already apply.</li>
+</ul>
+<p>Remove the duplication first, so that any later materialization (#6795) builds
+the smallest model that works. Fix a grain violation on the way: a bucket varies
+by subject, so it belongs at stint x subject, not on the stint dimension
+(<em>Grain</em>, "Across", in <code>.claude/rules/dbt-marts.md</code>).</p>
+<h2 id="evidence-2026-12-15-dry-runs-against-prod">Evidence (2026-12-15, dry runs against prod)</h2>
+<p>Cube's compiled SQL for <code>pct_students_at_level</code> plus <code>count_students</code> by
+<code>mastery_level</code> (overall, Illuminate, 2025), with relations swapped inline. A
+failure is "Not enough resources for query planning". "Stacked copies" is the
+plain <code>count_students</code> query <code>UNION ALL</code>-ed N times, a relative headroom
+measure.</p>
+<table>
+<thead>
+<tr>
+<th>Dimension variant</th>
+<th>Share + count</th>
+<th>By <code>is_iep</code></th>
+<th>Stacked copies</th>
+<th>By bucket</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Current</td>
+<td>fails</td>
+<td>fails</td>
+<td>6 plan, 8 fail</td>
+<td>n/a</td>
+</tr>
+<tr>
+<td>No rollup join</td>
+<td>plans</td>
+<td>n/a</td>
+<td>28 plan, 40 fail</td>
+<td>plans with the bucket mart</td>
+</tr>
+<tr>
+<td>Buckets moved, bindings as today</td>
+<td>plans</td>
+<td>plans</td>
+<td>14 fail</td>
+<td>fails</td>
+</tr>
+<tr>
+<td>Bind once, buckets moved (this design)</td>
+<td>plans</td>
+<td>plans</td>
+<td>14 plan, 20 fail</td>
+<td>fails</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>View-expansion leaf reads: <code>dim_student_enrollments</code> 553; the rollup 434, of
+  which <code>int_students__bucket_status</code> read twice is 292;
+  <code>int_students__bucket_assignments</code> 124, of which the wide roster is 114.</li>
+<li>Fixing only the bucket path (roster join dropped, bucket status read once,
+  buckets left on the dimension) still fails share plus count.</li>
+<li>Bucket usage by the Cube service account, last 90 days: scores fact 2,465
+  jobs, expectations bridge 2, section enrollments 1, attendance daily 1. All
+  but 8 of the scores jobs are plain group-by queries; the 8 are multi-stage
+  shares sliced by bucket, and 2 of them failed planning.</li>
+<li>The <code>proficiency_rollup</code> build shape (1 plain group-by with <code>is_iep</code> and
+  <code>bucket</code> through 2 role joins to the bucket mart) plans against this design,
+  even stacked 4 times. Only the multi-stage share by bucket fails.</li>
+</ul>
+<h2 id="goals">Goals</h2>
+<ul>
+<li>Share plus <code>count_students</code> plans unsliced and sliced by <code>is_iep</code>, <code>is_ell</code>,
+  and <code>meal_eligibility</code>.</li>
+<li>At least 14 stacked <code>count_students</code> copies plan.</li>
+<li>Every ELL, IEP, meal, and bucket value per stint is unchanged.</li>
+<li>Buckets live at stint x subject grain. Scores and expectations expose 1
+  <code>bucket</code> member.</li>
+</ul>
+<h2 id="non-goals">Non-goals</h2>
+<ul>
+<li>A share sliced by bucket alongside the dimension. No view-only design in the
+  spike plans it. It returns to #6795 with the materialization comparison.</li>
+<li>Any materialization change.</li>
+<li>Any status rule change: ELL any span, IEP latest span, the meal October 15
+  rule, bucket latest span with <code>Bucket 4</code> fill from 2025-26.</li>
+<li><code>dim_student_section_enrollments</code>, which also reads stints, and
+  <code>dim_student_504_status</code>.</li>
+</ul>
+<h2 id="anti-goals">Anti-goals</h2>
+<ul>
+<li>A changed count or label for any stint. Value parity is a merge gate.</li>
+<li>A bucket member that can silently put 1 student in 2 bucket groups.</li>
+</ul>
+<h2 id="approaches">Approaches</h2>
+<ul>
+<li><strong>A. One long model holds the binding, read by both consumers (chosen).</strong> The
+  status models return to span grain. A new domain model unions their spans and
+  binds them to stints once. The rollup and the bucket mart both read it. Cost:
+  1 more model. It gives the binding 1 home and gives #6795 1 table candidate.</li>
+<li><strong>B. Each reader binds for itself.</strong> No new model, but the binding logic lives
+  in the rollup and the bucket mart, and a materialization needs 2 tables. A
+  macro would share the code but not the query-time cost.</li>
+<li><strong>Dropped: the rollup becomes the bound model, and the dimension picks each
+  status off it.</strong> The dimension would reference the view once per status, which
+  is 3 expansions and worse than today.</li>
+<li><strong>Dropped: a pivot straight to stint grain with <code>ela_bucket</code> and
+  <code>math_bucket</code>.</strong> Puts subject wide in an intermediate (A6).</li>
+</ul>
+<p>Charlie chose A. He also chose to drop buckets from the attendance and
+section-enrollment views, and to show 1 <code>bucket</code> member where a subject exists.</p>
+<h2 id="design">Design</h2>
+<h3 id="1-int_students__bucket_assignments-drop-the-roster-join">1. <code>int_students__bucket_assignments</code>: drop the roster join</h3>
+<p>Delete the inner join to <code>int_students__student_enrollments</code> (<code>rn_year = 1</code>).
+Both readers already restrict to enrolled students: the new union model binds
+bucket spans by student, region, academic year, and date, and
+<code>int_extracts__student_enrollments_subjects</code> drives from the roster.
+<code>rn_assignment_year_desc</code> partitions by year, region, student, and subject, so
+extra rows for unenrolled students do not change an enrolled student's rank.
+Update the model description and drop the unit-test case that asserts the
+filter.</p>
+<h3 id="2-status-models-return-to-span-grain">2. Status models return to span grain</h3>
+<p><code>int_students__ell_status</code>, <code>int_students__iep_status</code>, and
+<code>int_students__meal_eligibility_status</code> stop reading
+<code>int_students__enrollment_stints</code>. Each emits its source spans per student and
+region, unclipped.</p>
+<ul>
+<li>Grain stays (<code>student_number</code>, <code>_dbt_source_project</code>, <code>effective_date_start</code>),
+  the grain their uniqueness tests already assert. The overlap tests keep
+  working unchanged.</li>
+<li>Drop the stint columns (<code>academic_year</code>, <code>entrydate</code>, <code>_dbt_source_relation</code>)
+  from their output and properties.</li>
+<li><strong>NJ legs</strong> end at their existing raw spans (<code>nj_leg_raw</code> in IEP and meal).
+  ELL's NJ legs resolve <code>student_number</code> from <code>stg_powerschool__students</code> on
+  <code>studentsdcid = dcid</code> and region, instead of through the stint's
+  <code>students_dcid</code>.</li>
+<li><strong>Miami legs</strong> have no source dates. Today each takes the stint's window. Each
+  becomes 1 span per student covering every date (open start, <code>9999-12-31</code> end).
+  Binding clips it to each stint, which gives today's result. These spans now
+  start from <code>int_students__student_core_fields</code> (IEP, ELL) and
+  <code>int_focus__students</code> (meal) instead of from stints, keeping today's
+  <code>'No IEP'</code> and <code>'Unknown'</code> defaults. A Miami stint whose student is missing
+  from those tables would read null instead of the default; on 2026-12-15, 0 of
+  9,983 Miami stints were missing. (Claude's call.)</li>
+<li><code>int_students__bucket_status</code> is retired: the union model holds its data in
+  full. Delete it and its tests per <em>Retiring a model</em> in
+  <code>.claude/rules/dbt-models.md</code>; move its unit-test cases to the union model.
+  <code>int_students__bucket_assignments</code> is the bucket span model.</li>
+</ul>
+<h3 id="3-new-domain-model-the-stint-binding">3. New domain model: the stint binding</h3>
+<p>Proposed name <code>int_students__enrollment_status_union</code> (A3 reshape suffix;
+Charlie confirms).</p>
+<ul>
+<li>Reads <code>int_students__enrollment_stints</code> once, the 3 status models, and
+  <code>int_students__bucket_assignments</code>.</li>
+<li>Unions the spans long with <code>status_type</code> (<code>ell</code>, <code>iep</code>, <code>meal</code>, <code>bucket</code>),
+  <code>subject</code> (bucket only), and typed status columns, null where they do not
+  apply (S17 padding).</li>
+<li>Left-joins stints to the union on student, region, and date overlap, and clips
+  each span to the stint (<code>greatest</code> start, <code>least</code> end). Bucket spans also
+  match on <code>academic_year</code>, as <code>int_students__bucket_status</code> does today, so an
+  assignment with no exit date never reaches a later year's stint. The bucket
+  conversions move here unchanged: <code>exit_date</code> is half-open (minus 1 day), and
+  same-day assignments and stints that exit on their entry date cover no date.
+  Express the per-type join as a named column on the span side (S10), not an
+  <code>or</code> in <code>on</code>.</li>
+<li>A stint with no span keeps 1 row with null <code>status_type</code>, so both readers see
+  every stint without reading stints again.</li>
+<li>Carries the stint keys and <code>grade_level</code>, and computes the picks as ranks (A5,
+  <code>standard_exempt</code> with pinned hashes): latest span per stint, status type, and
+  subject; the meal October 15 rank.</li>
+<li>Grain: stint x <code>status_type</code> x <code>subject</code> x the span's unclipped start
+  (<code>assignment_date</code> for buckets). Clipped starts collide when 2 spans begin
+  before the stint's entry date. Uniqueness test at <code>error</code>.</li>
+</ul>
+<h3 id="4-int_students__enrollment_status_rollup-pivot-of-the-union-model">4. <code>int_students__enrollment_status_rollup</code>: pivot of the union model</h3>
+<p>Reads only the union model. Pivots ELL, IEP, and meal to stint grain with the
+same rules and the same output columns, minus <code>ela_bucket</code> and <code>math_bucket</code>.
+Keeps its grain test. The 2-stints and 2-ELL-spans unit tests stay, with inputs
+rewritten for the new parents. The bucket unit test moves to step 6.</p>
+<h3 id="5-dim_student_enrollments-drop-the-buckets">5. <code>dim_student_enrollments</code>: drop the buckets</h3>
+<p>Remove <code>ela_bucket</code> and <code>math_bucket</code> from the SQL, the contract, and the
+properties. Grep <code>marts/</code> and <code>extracts/</code> for <code>select *</code> consumers of the
+dimension and update their contracts.</p>
+<h3 id="6-new-mart-buckets-at-stint-x-subject">6. New mart: buckets at stint x subject</h3>
+<p>Proposed name <code>dim_student_enrollment_buckets</code> (Charlie confirms).</p>
+<ul>
+<li>1 row per stint and subject (<code>Reading</code>, <code>Math</code>) for stints from 2025-26 on,
+  excluding grade 99. Before 2025-26 and on grade 99 rows there is no row, and
+  the consumer's left join reads null, as the dimension column does today.
+  (Claude's call: same consumer result, fewer rows.)</li>
+<li><code>bucket</code> is the latest span's bucket, or <code>Bucket 4</code> when the stint has no span
+  for that subject.</li>
+<li>Columns: <code>student_enrollment_bucket_key</code> (PK, <code>generate_surrogate_key</code> over
+  the <code>student_enrollment_key</code> inputs plus <code>subject</code>), <code>student_enrollment_key</code>
+  (FK to <code>dim_student_enrollments</code> under <code>config.meta.foreign_key</code>), <code>subject</code>,
+  <code>bucket</code>. Every FK resolves: the mart's stints come from
+  <code>int_students__enrollment_stints</code>, and the <code>equal_rowcount</code> test at <code>error</code> on
+  <code>int_students__student_enrollments</code> (which inner-joins stints) keeps the
+  dimension's rows the same set.</li>
+<li>PII: both keys and <code>bucket</code> <code>true</code>, <code>subject</code> <code>false</code>, copying the tags the
+  bucket columns carry today. Compliance confirms.</li>
+<li>Tests: <code>unique</code> on the PK at <code>error</code>; the bucket unit test from step 4.</li>
+<li>Add it to <code>cube_semantic_layer.depends_on</code> in the exposures.</li>
+</ul>
+<h3 id="7-cube">7. Cube</h3>
+<ul>
+<li><strong>2 hidden role cubes</strong> over <code>kipptaf_marts.dim_student_enrollment_buckets</code>,
+  for example <code>student_enrollment_ela_buckets</code> and
+  <code>student_enrollment_math_buckets</code>, each a fresh <code>sql_table</code> cube
+  (<code>public: false</code>). <code>student_school_enrollments</code> joins each <code>one_to_one</code> on
+  <code>student_enrollment_key</code> plus a readable literal
+  (<code>{CUBE}.subject = 'Reading'</code>). This follows the role-cube rule in
+  <code>.claude/rules/cube-authoring.md</code> and needs no join that references a third
+  cube.</li>
+<li><strong>Scores:</strong> <code>student_assessment_scores.bucket</code> keeps its name and its
+  <code>CASE {student_assessments.bucket_subject}</code>, now reading the 2 role cubes.
+  <code>proficiency_rollup</code> keeps the member. Confirm it still matches with a
+  <code>dry_run</code> and that it compiles against the branch build.</li>
+<li><strong>Expectations:</strong> replace the <code>ela_bucket</code> include with a <code>bucket</code> member on
+  the expectations cube built the same way. Restate the view-override
+  <code>ai_context</code> without <code>ela_bucket</code>.</li>
+<li><strong>Removed:</strong> <code>ela_bucket</code> and <code>math_bucket</code> on <code>student_school_enrollments</code>
+  and their includes in <code>student_attendance_enrollment_daily_view</code>,
+  <code>student_attendance_enrollment_periods_view</code>, and
+  <code>student_section_enrollments_view</code>. Then
+  <code>grep -rn 'ela_bucket\|math_bucket' src/cube/</code> returns nothing, prose
+  included. Update <code>student_assessments.bucket_subject</code>'s description, which
+  names the dimension columns.</li>
+<li>Run <code>uv run scripts/sync_cube_descriptions.py --check</code> and
+  <code>uv run pytest tests/cube/</code> with <code>node_modules</code> installed.</li>
+</ul>
+<h2 id="verification-gates-before-the-pr-leaves-draft">Verification gates (before the PR leaves draft)</h2>
+<ol>
+<li><strong>Value parity.</strong> Dev build of the changed models with <code>--defer</code>, then
+   compare by stint against prod: every rollup column (0 differences), and
+   <code>dim_student_enrollment_buckets</code> against prod <code>ela_bucket</code> / <code>math_bucket</code> (0
+   differences, null rows matched to absent rows).</li>
+<li><strong>Planning.</strong> The dry-run harness, pointed at the dev build, for the Goals
+   queries plus the multi-stage measures of the 2 attendance views. Stacked
+   copies of at least 14 plan. Cube's compiled SQL for a plain scores query by
+   <code>bucket</code> and <code>is_iep</code>, and for the <code>proficiency_rollup</code> build, plans.</li>
+<li><strong>Cube.</strong> Local compile of a scores query by <code>bucket</code>, an expectations query
+   by <code>bucket</code>, and <code>proficiency_rollup</code> still matching a bucket query.</li>
+<li>dbt unit tests for every changed model directory, and the layer check.</li>
+</ol>
+<h2 id="constraints">Constraints</h2>
+<ul>
+<li><strong>A5.</strong> Every pick moves into the union model, with a fresh <code>standard_exempt</code>
+  hash. The rollup keeps none of its own.</li>
+<li><strong>A4.</strong> The union model is the only model at its grain; the retired
+  <code>int_students__bucket_status</code> leaves no sibling.</li>
+<li><strong>Hash discipline.</strong> No existing surrogate key changes. The new mart's PK is a
+  structural add.</li>
+<li><strong>Breaking-change rule.</strong> Every consumer of a removed column ships in this PR:
+  Cube, contracts, and any <code>select *</code> consumer.</li>
+<li><strong>CI fan-out.</strong> These models sit under most student marts, so dbt Cloud CI's
+  <code>state:modified+</code> rebuilds a large graph. Expect unrelated warn tests.</li>
+</ul>
+<h2 id="decisions-that-are-not-charlies">Decisions that are not Charlie's</h2>
+<ul>
+<li><strong>PII tags</strong> on the new mart and union model columns copy existing tags.
+  Compliance confirms.</li>
+<li>No business rule changes, so no domain-owner call is expected. If parity finds
+  a difference, it goes to the bucket or status rule's owner before merge.</li>
+</ul>
+<h2 id="left-to-the-builder">Left to the builder</h2>
+<ul>
+<li>Final model and cube names, within A3 and the Cube naming rule.</li>
+<li>The union model's typed column list, and whether the meal October 15 rank uses
+  clipped or unclipped dates. It must match today's result, and the parity gate
+  checks it.</li>
+<li>The open-start date for Miami spans.</li>
+</ul>
+<h2 id="revision-2026-12-15-buckets-move-to-the-subject-status-fact">Revision 2026-12-15: buckets move to the subject status fact</h2>
+<p>Charlie changed the design after PR review. It replaces Design sections 3
+(bucket branch), 6 and 7.</p>
+<ul>
+<li><code>bucket</code> is a column on <code>fct_student_subject_status_annual</code> at student x year
+  x discipline grain. It is the year's latest assignment
+  (<code>int_students__bucket_assignments.rn_assignment_year_desc = 1</code>), Bucket 4
+  when there is none, and null before 2025-26. That fact is already the DDI
+  Suite's per-subject status, and Cube already joins it through its ELA and math
+  role cubes, so <code>dim_student_enrollment_buckets</code> and its 2 bucket role cubes
+  are not built.</li>
+<li><code>int_students__enrollment_status_union</code> binds ELL, IEP and meal only. It has
+  no <code>subject</code> or <code>bucket</code> column.</li>
+<li>Against prod's stint buckets, 13 of 46,124 stint-subjects since 2025-26
+  change. Each goes from Bucket 4 to the student's assignment that year, where
+  the assignment does not overlap that stint's dates.</li>
+<li><code>int_students__student_core_fields</code> is deleted. Its only readers, the Miami
+  legs of the ELL and IEP status models, read <code>int_focus__students</code> directly.</li>
+</ul>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+    <div class="md-copyright__highlight">
+      Copyright &copy; KIPP TEAM & Family Schools
+    </div>
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../../..", "features": ["content.action.edit", "content.code.copy", "navigation.instant", "navigation.indexes", "navigation.sections", "navigation.tabs", "navigation.tabs.sticky", "navigation.top", "search.highlight", "search.suggest", "toc.follow"], "search": "../../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../../../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>

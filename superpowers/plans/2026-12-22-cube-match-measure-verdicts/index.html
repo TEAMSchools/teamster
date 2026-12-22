@@ -1,0 +1,2667 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Data engineering platform for KIPP TEAM & Family Schools">
+      
+      
+      
+      
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../../images/truck.svg">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+    
+    
+      
+        <title>cube-match measure verdicts Implementation Plan - teamster</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../../assets/stylesheets/main.57a0d79d.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("../../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    <body dir="ltr">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#cube-match-measure-verdicts-implementation-plan" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow md-header--lifted" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../../.." title="teamster" class="md-header__button md-logo" aria-label="teamster" data-md-component="logo">
+      
+  <img src="../../../images/truck.svg" alt="logo">
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            teamster
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              cube-match measure verdicts Implementation Plan
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/TEAMSchools/teamster" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M173.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6m-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3m44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9M252.8 8C114.1 8 8 113.3 8 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C436.2 457.8 504 362.9 504 252 504 113.3 391.5 8 252.8 8M105.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1m-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7m32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1m-11.4-14.7c-1.6 1-1.6 3.6 0 5.9s4.3 3.3 5.6 2.3c1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2"/></svg>
+  </div>
+  <div class="md-source__repository">
+    TEAMSchools/teamster
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+    
+      
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../.." class="md-tabs__link">
+        
+  
+  
+    
+  
+  Home
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../../guides/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Guides
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../../troubleshooting/dagster/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Troubleshooting
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../../reference/architecture/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Reference
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../../models/fresh-dashboard-data-model/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Models
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../../reference/automations/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Automations
+
+      </a>
+    </li>
+  
+
+      
+    </ul>
+  </div>
+</nav>
+    
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../../.." title="teamster" class="md-nav__button md-logo" aria-label="teamster" data-md-component="logo">
+      
+  <img src="../../../images/truck.svg" alt="logo">
+
+    </a>
+    teamster
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/TEAMSchools/teamster" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M173.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6m-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3m44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9M252.8 8C114.1 8 8 113.3 8 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C436.2 457.8 504 362.9 504 252 504 113.3 391.5 8 252.8 8M105.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1m-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7m32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1m-11.4-14.7c-1.6 1-1.6 3.6 0 5.9s4.3 3.3 5.6 2.3c1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2"/></svg>
+  </div>
+  <div class="md-source__repository">
+    TEAMSchools/teamster
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../../guides/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Guides
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_2" id="__nav_2_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Guides
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/codespaces/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Codespaces
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/local-development/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Local Development
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/dagster/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Dagster
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/google-sheets/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Google Sheets & Forms
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/launch-page-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Launch Page
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/adp-location-renames/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADP Location Renames
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/dbt-development/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    dbt Development
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/sftp-integration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    SFTP Integration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/superpowers/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Claude Code & Superpowers
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/cube/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Cube
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/cube-dashboard-build/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Moving a Dashboard to Cube
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/cube-match/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    cube-match
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../cube-match/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Does Cube Match the Dashboard?
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/claude-cube-connector/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Claude + Cube Connector
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/cube-access-individual-exceptions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Cube Access - Individual Exceptions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/tableau-permissions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tableau Permissions (People Data)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Troubleshooting
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Troubleshooting
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../troubleshooting/dagster/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Dagster
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../troubleshooting/dbt/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    dbt
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../troubleshooting/vscode/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    VS Code
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../troubleshooting/vpc-service-controls/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    VPC Service Controls
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reference
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Reference
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/architecture/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Architecture
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/adding-an-integration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Adding an Integration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/io-managers/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    IO Managers
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/fiscal-year-partitioning/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Fiscal Year & Partitioning
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/dbt-conventions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    dbt Conventions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/finalsite-focus-import/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Finalsite to Focus Import
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/marts-data-models/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Marts Data Models
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/automation-conditions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Automation Conditions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Models
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Models
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/fresh-dashboard-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    FRESH Dashboard Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/carat-dashboard-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CARAT Dashboard Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/gradebook-audit-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Gradebook Audit Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/csgf-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CSGF Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/crdc-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CRDC Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/ddi-stack-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    DDI Stack Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/hs-early-warning-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    HS Early Warning Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/dibels-dashboard-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    DIBELS Dashboard Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/stat-dashboard-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    STAT Dashboard Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/njdoe-universal-screener-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    NJDOE Universal Screener Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/athletic-eligibility-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Athletic Eligibility Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/academic-health-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Academic Health Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/grad-plan-tracking-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Grad Plan Tracking Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/ignite-r2i-extract/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    IGNITE R2I Extract
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/miami-fast-dashboard-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    KIPP Miami FAST Dashboard Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/automations/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Automations
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#global-constraints" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Global Constraints
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#review-focus" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Review Focus
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Review Focus">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#task-1-the-run-records-per-sheet-facts" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Task 1: The run records per-sheet facts
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#task-2-no-default-tracking-and-missing-in-cube" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Task 2: No default tracking, and Missing in Cube
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#task-3-sheet-and-measure-verdicts" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Task 3: Sheet and measure verdicts
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#task-4-fingerprints-and-the-validation-block" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Task 4: Fingerprints and the validation block
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#task-5-results-merge-verdict-writing-and-reset" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Task 5: Results merge, verdict writing and reset
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#task-6-check-by-measure-pending-and-status" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Task 6: Check by measure, --pending, and status
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#task-7-ci-fails-on-a-stale-verdict" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Task 7: CI fails on a stale verdict
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#task-8-asana_sync-reads-verdicts-from-the-yaml" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Task 8: asana_sync reads verdicts from the YAML
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#task-9-rules-skills-and-catalog" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Task 9: Rules, skills and catalog
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#after-the-plan" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        After the plan
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+    <a href="https://github.com/TEAMSchools/teamster/edit/main/docs/superpowers/plans/2026-12-22-cube-match-measure-verdicts.md" title="Edit this page" class="md-content__button md-icon" rel="edit">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M10 20H6V4h7v5h5v3.1l2-2V8l-6-6H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h4zm10.2-7c.1 0 .3.1.4.2l1.3 1.3c.2.2.2.6 0 .8l-1 1-2.1-2.1 1-1c.1-.1.2-.2.4-.2m0 3.9L14.1 23H12v-2.1l6.1-6.1z"/></svg>
+    </a>
+  
+  
+
+
+<h1 id="cube-match-measure-verdicts-implementation-plan">cube-match measure verdicts Implementation Plan</h1>
+<blockquote>
+<p><strong>For agentic workers:</strong> REQUIRED SUB-SKILL: Use
+superpowers:subagent-driven-development (recommended) or
+superpowers:executing-plans to implement this plan task-by-task. Steps use
+checkbox (<code>- [ ]</code>) syntax for tracking.</p>
+</blockquote>
+<p><strong>Goal:</strong> Give each Cube measure a <code>pass</code> / <code>fail</code> / <code>blocked</code> / <code>in_progress</code>
+verdict from cube-match, stored in its Cube YAML <code>meta.validation</code>, reset by CI
+when its SQL or mart changes.</p>
+<p><strong>Architecture:</strong> The run records per-sheet facts it already computes; a new
+<code>verdicts.py</code> turns them into sheet and measure verdicts; a new <code>model_meta.py</code>
+fingerprints measures offline through <code>src/cube/compile-sql.js</code> and reads and
+writes the <code>validation</code> block; <code>cli.py</code> writes result entries and YAML verdicts
+after a production run and adds <code>reset</code>; a schema test fails on stale verdicts;
+<code>asana_sync.py</code> reads the YAML.</p>
+<p><strong>Tech Stack:</strong> Python 3 (<code>uv run</code>), PyYAML, ruamel.yaml, Node (Cube
+<code>@cubejs-backend/server-core</code>), pytest.</p>
+<p><strong>Spec:</strong>
+<code>docs/superpowers/specs/2026-12-22-cube-match-measure-verdicts-design.md</code></p>
+<h2 id="global-constraints">Global Constraints</h2>
+<ul>
+<li>Worktree:
+  <code>/workspaces/teamster/.claude/worktrees/cristinabaldor/feat/claude-cube-match-member-verdicts</code>.
+  Every <code>git</code> call is <code>git -C &lt;worktree&gt;</code>; every command runs with <code>uv run</code> from
+  the worktree. IDE Pyright errors on worktree files are expected noise.</li>
+<li>Tests: <code>uv run pytest &lt;touched test files&gt;</code> only, never bare <code>uv run pytest</code>.</li>
+<li>States, exactly: <code>pass</code>, <code>fail</code>, <code>blocked</code>, <code>in_progress</code>. Severity order for
+  combining: <code>fail</code> &gt; <code>in_progress</code> &gt; <code>blocked</code> &gt; <code>pass</code>.</li>
+<li>Only <code>target == "production"</code> with production's <code>cube_host</code> writes verdicts.</li>
+<li>No student values, cell keys or names in result files, YAML, commits or
+  GitHub. Counts under 10 stay masked (<code>report.mask</code>).</li>
+<li><code>meta.validation</code> keys, exactly: <code>state</code>, <code>checked_on</code>, <code>dashboards</code>,
+  <code>sql_fingerprints</code>, <code>mart_fingerprint</code>.</li>
+<li>The YAML writer changes nothing outside the <code>validation</code> block.</li>
+<li>Never commit <code>/workspaces/teamster/tests/test_zz_cube_match_*.py</code>.</li>
+<li>Stage named files only (<code>git add &lt;path&gt;</code>), never <code>-A</code>.</li>
+</ul>
+<h2 id="review-focus">Review Focus</h2>
+<ul>
+<li>A measure on a view override (<code>- name: &lt;member&gt;</code> with <code>meta:</code>) must carry the
+  same <code>validation</code> block there, or <code>/v1/meta</code> serves the view without it. Test
+  in Task 4.</li>
+<li>A <code>--sheet</code> run must not erase earlier sheet entries in the result file. Test
+  in Task 5.</li>
+<li>A cube whose <code>sql:</code> is <code>SELECT * FROM kipptaf_marts.&lt;t&gt; WHERE ...</code> (the
+  bounded-range exception) must still resolve its mart file. Test in Task 4.</li>
+<li>A measure exposed through a <code>prefix: true</code> join resolves to the right cube
+  measure (<code>&lt;prefix&gt;_&lt;member&gt;</code>). Test in Task 4.</li>
+<li>A run whose checkout differs from <code>origin/main</code> in the model or mart files
+  writes no verdict and says why. Test in Task 5.</li>
+</ul>
+<hr />
+<h3 id="task-1-the-run-records-per-sheet-facts">Task 1: The run records per-sheet facts</h3>
+<p><strong>Files:</strong></p>
+<ul>
+<li>Modify: <code>scripts/cube_match/run.py</code> (<code>RunResult</code>, <code>_Ctx.explain</code>, <code>_combos</code>,
+  <code>_drill_matching</code>)</li>
+<li>Test: <code>tests/scripts/cube_match/test_run.py</code></li>
+</ul>
+<p><strong>Interfaces:</strong></p>
+<ul class="task-list">
+<li>Produces on <code>RunResult</code>:</li>
+<li><code>combos_differing_by_sheet: dict[str, int]</code>: unexplained differing
+    combinations per sheet.</li>
+<li><code>matching_hidden_by_sheet: dict[str, int]</code>: step 6 hidden cells per sheet.</li>
+<li>
+<p><code>rule_hits: dict[str, set[str]]</code>: per sheet, the ids of rules that covered
+    at least 1 differing student in any step (default, filter, combination).</p>
+</li>
+<li class="task-list-item">
+<p><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 1: Write failing tests</strong> in <code>test_run.py</code>, reusing <code>_dashboard</code>,
+      <code>_sheet</code>, <code>_sc_rule</code>, <code>FakeWarehouse</code>:</p>
+</li>
+<li><code>test_rule_hits_name_the_rule_that_covered_a_sheet</code>: the run from
+    <code>test_rule_explains_a_difference_and_reports_its_size</code> has
+    <code>r.rule_hits == {"BAN 1": {"sc"}}</code>.</li>
+<li><code>test_a_clean_run_records_no_hits_or_hidden_cells</code>: the run from
+    <code>test_a_clean_dashboard_is_validated</code> has <code>r.rule_hits == {}</code>,
+    <code>r.combos_differing_by_sheet.get("BAN 1", 0) == 0</code>,
+    <code>r.matching_hidden_by_sheet.get("BAN 1", 0) == 0</code>.</li>
+<li><code>test_differing_combinations_are_counted_per_sheet</code>: with a fake that makes
+    every combination differ unexplained,
+    <code>r.combos_differing_by_sheet["BAN 1"] == r.combos_differing</code>.</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 2:</strong> <code>uv run pytest tests/scripts/cube_match/test_run.py -q</code>.
+      Expected: the 3 new tests fail on missing attributes.</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 3:</strong> Add the 3 fields (default empty dicts). Record <code>rule_hits</code> in
+      <code>_Ctx.explain</code> for every call, sized or not, from <code>results</code> with
+      <code>students &gt; 0</code>, under the lock. Increment the per-sheet counters where
+      <code>_combos</code> adds to <code>combos_differing</code> and <code>_drill_matching</code> adds to
+      <code>matching_hidden</code>.</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 4:</strong> Rerun the file. Expected: all pass.</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 5:</strong> Commit
+      <code>feat(cube-match): record per-sheet combinations, rule hits and hidden cells</code>.</li>
+</ul>
+<h3 id="task-2-no-default-tracking-and-missing-in-cube">Task 2: No default tracking, and Missing in Cube</h3>
+<p><strong>Files:</strong></p>
+<ul>
+<li>Modify: <code>scripts/cube_match/run.py</code> (drop the <code>filter_drift</code> call and the
+  <code>published_filters</code> parameter; rename <code>cube_gaps</code> to <code>missing_in_cube</code>),
+  <code>scripts/cube_match/freshness.py</code> (delete <code>filter_drift</code>),
+  <code>scripts/cube_match/compare.py</code> (<code>effective_values</code>),
+  <code>scripts/cube_match/dashfile.py</code> (<code>FilterMap</code>),
+  <code>scripts/cube_match/report.py</code>, <code>scripts/cube_match/cli.py</code> (stop reading
+  published filters for <code>check</code>)</li>
+<li>Test: <code>tests/scripts/cube_match/test_run.py</code>, <code>test_freshness.py</code>,
+  <code>test_compare.py</code>, <code>test_dashfile.py</code></li>
+</ul>
+<p><strong>Interfaces:</strong></p>
+<ul class="task-list">
+<li>Produces:</li>
+<li><code>FilterMap.missing_in_cube: str | None = None</code>: <code>"not_needed"</code> or None;
+    <code>FilterMap.reason: str = ""</code>. <code>dashfile</code> refuses <code>not_needed</code> with no reason
+    and <code>not_needed</code> on a filter that has a <code>member</code>.</li>
+<li><code>RunResult.missing_in_cube: dict[str, list[str]]</code>: per sheet, captions with
+    no Cube member and not <code>not_needed</code>.</li>
+<li><code>compare.effective_values(sheet, overrides=None, testing=None, year_filter="Academic Year", today: date | None = None)</code>:
+    when the <code>year_filter</code> filter has a member and no <code>values</code>, it starts at the
+    current academic year: <code>today.year if today.month &gt;= 7 else today.year - 1</code>.</li>
+<li>
+<p><code>compare.current_academic_year(today: date) -&gt; int</code>.</p>
+</li>
+<li class="task-list-item">
+<p><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 1: Write failing tests:</strong></p>
+</li>
+<li><code>test_year_filter_with_no_values_starts_at_the_current_year</code>: on 2026-12-22
+    the year is 2026; on 2027-06-30 it is 2026; on 2027-07-01 it is 2027.</li>
+<li><code>test_a_filter_with_no_values_starts_at_every_value</code>: no key for it in
+    <code>effective_values</code>.</li>
+<li><code>test_missing_in_cube_lists_filters_with_no_member</code>; a <code>not_needed</code> filter
+    is left out.</li>
+<li><code>test_not_needed_needs_a_reason</code> (dashfile raises).</li>
+<li><code>test_report_says_missing_in_cube</code>: the rendered report holds
+    <code>Missing in Cube: Has IEP</code> and not <code>Cube can't filter by</code>.</li>
+<li>Delete the <code>filter_drift</code> tests in <code>test_freshness.py</code> and any <code>test_run.py</code>
+    test that expects a drift <code>not_checked</code> entry.</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 2:</strong> Run the 4 test files. Expected: new tests fail.</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 3:</strong> Implement. <code>result_json</code> writes <code>missing_in_cube</code> in place of
+      <code>cube_gaps</code>; the Asana and docs text in <code>publish.py</code> follows the rename.</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 4:</strong> <code>uv run pytest tests/scripts/cube_match -q</code>. Expected: all
+      pass.</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 5:</strong> Commit
+      <code>feat(cube-match): drop default tracking; name Missing in Cube filters</code>.</li>
+</ul>
+<h3 id="task-3-sheet-and-measure-verdicts">Task 3: Sheet and measure verdicts</h3>
+<p><strong>Files:</strong></p>
+<ul>
+<li>Create: <code>scripts/cube_match/verdicts.py</code></li>
+<li>Test: <code>tests/scripts/cube_match/test_verdicts.py</code></li>
+</ul>
+<p><strong>Interfaces:</strong></p>
+<ul>
+<li>Consumes: <code>RunResult</code> (Task 1 fields plus <code>not_checked</code>, <code>to_reconfirm</code>,
+  <code>no_formulas</code>, <code>default</code>, <code>filters</code>, <code>served</code>, <code>unexplained</code>, <code>rules</code>,
+  <code>steps_reached</code>), <code>Dashboard</code>, <code>Sheet</code>, <code>report._rows_ok</code>.</li>
+<li>Produces:</li>
+</ul>
+<div class="highlight"><pre><span></span><code><span class="n">STATES</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"fail"</span><span class="p">,</span> <span class="s2">"in_progress"</span><span class="p">,</span> <span class="s2">"blocked"</span><span class="p">,</span> <span class="s2">"pass"</span><span class="p">)</span>  <span class="c1"># worst first</span>
+
+<span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">SheetVerdict</span><span class="p">:</span>
+    <span class="n">sheet</span><span class="p">:</span> <span class="nb">str</span>
+    <span class="n">state</span><span class="p">:</span> <span class="nb">str</span>            <span class="c1"># "pass" | "fail" | "blocked"</span>
+    <span class="n">reasons</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span>
+
+<span class="k">def</span><span class="w"> </span><span class="nf">sheet_verdicts</span><span class="p">(</span><span class="n">d</span><span class="p">:</span> <span class="n">Dashboard</span><span class="p">,</span> <span class="n">r</span><span class="p">:</span> <span class="n">RunResult</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">SheetVerdict</span><span class="p">]</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">measures_of</span><span class="p">(</span><span class="n">sheet</span><span class="p">:</span> <span class="n">Sheet</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span>           <span class="c1"># sheet.cube_query["measures"]</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">combine</span><span class="p">(</span><span class="n">states</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">str</span>     <span class="c1"># None = no current entry</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">measure_states</span><span class="p">(</span><span class="n">d</span><span class="p">:</span> <span class="n">Dashboard</span><span class="p">,</span> <span class="n">current</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span>
+    <span class="c1"># current: sheet name -&gt; its current entry's state; covers every</span>
+    <span class="c1"># unskipped sheet; a sheet missing from `current` reads in_progress</span>
+</code></pre></div>
+<p>Reason codes, exactly. Blocked: <code>not_checked</code>, <code>workbook_date_unread</code>,
+<code>formula_stale</code>, <code>formula_draft</code>, <code>no_formulas</code>, <code>rule_out_of_range</code>,
+<code>owner_question</code>, <code>run_stopped_early</code>. Fail: <code>default_cells</code>, <code>filter_values</code>,
+<code>combinations</code>, <code>served</code>, <code>empty_side</code>, <code>hidden_at_student_level</code>,
+<code>fix_pending</code>.</p>
+<p>Rules from the spec, <em>Sheet verdict</em>: <code>fail</code> beats <code>blocked</code>; a <code>not_checked</code>
+entry whose <code>where</code> is the sheet name blocks that sheet;
+<code>("formulas", "Tableau error: workbook date not read")</code> blocks every sheet with
+<code>workbook_date_unread</code>; other <code>("sheets", ...)</code> and <code>("formulas", ...)</code> entries
+block nothing; <code>formula_draft</code> when any of the sheet's formulas has
+<code>confirmed_on == "draft"</code>; <code>formula_stale</code> when one is in <code>r.to_reconfirm</code>;
+<code>run_stopped_early</code> when <code>r.steps_reached &lt; 4</code>; a rule in <code>r.rule_hits[sheet]</code>
+of kind <code>cube_fix</code> or <code>source_fix</code> gives <code>fix_pending</code>, of kind <code>owner_question</code>
+gives <code>owner_question</code>, and one with <code>in_range</code> false in <code>r.rules</code> gives
+<code>rule_out_of_range</code>.</p>
+<ul class="task-list">
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 1: Write failing tests</strong> in <code>test_verdicts.py</code> (build <code>RunResult</code>
+      and <code>Dashboard</code> directly; import <code>run</code>, <code>dashfile</code>, <code>verdicts</code> from
+      <code>cube_match</code>):</li>
+<li><code>test_a_clean_sheet_passes</code>: state <code>pass</code>, reasons <code>()</code>.</li>
+<li><code>test_a_draft_formula_blocks</code>: reasons contain <code>formula_draft</code>.</li>
+<li><code>test_unread_workbook_date_blocks_every_sheet</code>.</li>
+<li><code>test_a_partial_run_note_blocks_nothing</code>:
+    <code>not_checked=[("sheets", "partial run: ...")]</code> leaves a clean sheet <code>pass</code>.</li>
+<li><code>test_a_cube_fix_rule_hit_fails_the_sheet</code>: <code>fix_pending</code>, state <code>fail</code>.</li>
+<li><code>test_a_deliberate_rule_hit_still_passes</code>.</li>
+<li><code>test_fail_beats_blocked</code>: draft formula plus unexplained cells is <code>fail</code>.</li>
+<li><code>test_hidden_student_differences_fail</code>.</li>
+<li><code>test_combine_orders_states</code>: <code>combine(["pass", "blocked"]) == "blocked"</code>,
+    <code>combine(["pass", None]) == "in_progress"</code>,
+    <code>combine(["blocked", "fail"]) == "fail"</code>, <code>combine([]) == "in_progress"</code>.</li>
+<li><code>test_a_measure_waits_for_every_sheet_showing_it</code>: 2 sheets show <code>v.m</code>,
+    <code>current</code> has only 1 (<code>pass</code>); <code>measure_states</code> gives <code>in_progress</code>.</li>
+<li><code>test_a_skipped_sheet_never_holds_a_measure</code>.</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 2:</strong> <code>uv run pytest tests/scripts/cube_match/test_verdicts.py -q</code>.
+      Expected: fail, module missing.</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 3:</strong> Implement the module. <code>report.validated()</code> stays unchanged.</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 4:</strong> Rerun. Expected: all pass.</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 5:</strong> Commit <code>feat(cube-match): sheet and measure verdicts</code>.</li>
+</ul>
+<h3 id="task-4-fingerprints-and-the-validation-block">Task 4: Fingerprints and the <code>validation</code> block</h3>
+<p><strong>Files:</strong></p>
+<ul>
+<li>Modify: <code>src/cube/compile-sql.js</code> (accept <code>{"queries": [...]}</code> and print
+  <code>{"sqls": [...]}</code>, 1 compile for all; the single-<code>query</code> form stays)</li>
+<li>Create: <code>scripts/cube_match/model_meta.py</code></li>
+<li>Test: <code>tests/scripts/cube_match/test_model_meta.py</code>, fixture model under
+  <code>tests/scripts/cube_match/fixtures/model_meta/</code> (1 cube, 1 view with a
+  <code>prefix: true</code> join and a measure override, 1 mart <code>.sql</code>)</li>
+</ul>
+<p><strong>Interfaces:</strong></p>
+<div class="highlight"><pre><span></span><code><span class="n">FIXED_CONTEXT</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"groups"</span><span class="p">:</span> <span class="p">[</span><span class="s2">"student"</span><span class="p">],</span> <span class="s2">"allowed_student_abbreviations"</span><span class="p">:</span> <span class="p">[</span><span class="s2">"FINGERPRINT"</span><span class="p">]}</span>
+
+<span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">Located</span><span class="p">:</span>
+    <span class="n">view_member</span><span class="p">:</span> <span class="nb">str</span>      <span class="c1"># "&lt;view&gt;.&lt;exposed&gt;"</span>
+    <span class="n">cube</span><span class="p">:</span> <span class="nb">str</span>
+    <span class="n">measure</span><span class="p">:</span> <span class="nb">str</span>
+    <span class="n">cube_file</span><span class="p">:</span> <span class="n">Path</span>
+    <span class="n">view_file</span><span class="p">:</span> <span class="n">Path</span>
+    <span class="n">has_override</span><span class="p">:</span> <span class="nb">bool</span>
+    <span class="n">mart_file</span><span class="p">:</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span>
+
+<span class="k">def</span><span class="w"> </span><span class="nf">locate</span><span class="p">(</span><span class="n">view_member</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">model_dir</span><span class="p">:</span> <span class="n">Path</span><span class="p">,</span> <span class="n">marts_dir</span><span class="p">:</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Located</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">sql_fingerprints</span><span class="p">(</span><span class="n">view_members</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span> <span class="n">cube_dir</span><span class="p">:</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span>
+    <span class="c1"># sha256 of whitespace-normalized SQL, first 16 hex; 1 node call</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">mart_fingerprint</span><span class="p">(</span><span class="n">path</span><span class="p">:</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span>          <span class="c1"># `git hash-object &lt;path&gt;`</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">read_validation</span><span class="p">(</span><span class="n">loc</span><span class="p">:</span> <span class="n">Located</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span> <span class="o">|</span> <span class="kc">None</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">write_validation</span><span class="p">(</span><span class="n">loc</span><span class="p">:</span> <span class="n">Located</span><span class="p">,</span> <span class="n">block</span><span class="p">:</span> <span class="nb">dict</span> <span class="o">|</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span>
+    <span class="c1"># writes the cube measure's meta.validation, and the view override's</span>
+    <span class="c1"># when has_override; None removes it</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">stale</span><span class="p">(</span><span class="n">model_dir</span><span class="p">:</span> <span class="n">Path</span><span class="p">,</span> <span class="n">marts_dir</span><span class="p">:</span> <span class="n">Path</span><span class="p">,</span> <span class="n">cube_dir</span><span class="p">:</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="n">Located</span><span class="p">,</span> <span class="nb">str</span><span class="p">]]</span>
+    <span class="c1"># every measure whose state is pass, fail or blocked and whose stored</span>
+    <span class="c1"># fingerprint differs; the str says "sql" or "mart"</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">differs_from_main</span><span class="p">(</span><span class="n">paths</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">Path</span><span class="p">],</span> <span class="n">repo</span><span class="p">:</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">Path</span><span class="p">]</span>
+    <span class="c1"># `git diff --quiet origin/main -- &lt;path&gt;` per path</span>
+</code></pre></div>
+<p>Resolve view members with the same rule as <code>_view_member_to_qualified_name</code> in
+<code>tests/cube/test_cube_schema.py</code> (<code>prefix: true</code> → <code>&lt;last join segment&gt;_&lt;m&gt;</code>).
+Resolve the mart with the <code>kipptaf_marts\.(\w+)</code> pattern on the cube's
+<code>sql_table</code> or <code>sql</code>, then the file <code>&lt;table&gt;.sql</code> under <code>marts_dir</code>. Write with
+ruamel round trip using <code>scripts/sync_cube_descriptions.py</code>'s settings
+(<code>preserve_quotes</code>, <code>width=80</code>, <code>indent(mapping=2, sequence=4, offset=2)</code>).</p>
+<ul class="task-list">
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 1: Write failing tests:</strong></li>
+<li><code>test_locate_resolves_a_prefixed_join_member</code>.</li>
+<li><code>test_locate_finds_the_mart_behind_a_bounded_sql_cube</code>.</li>
+<li><code>test_write_then_read_round_trips_the_block</code>.</li>
+<li><code>test_write_touches_nothing_outside_the_block</code>: the fixture file's diff
+    after a write is only the added lines; for each of
+    <code>src/cube/model/cubes/student_assessments/*.yml</code>, a ruamel load and dump
+    with no change gives identical bytes.</li>
+<li><code>test_write_copies_the_block_into_a_view_override</code>.</li>
+<li><code>test_write_none_removes_the_block</code>.</li>
+<li><code>test_stale_names_a_changed_mart</code> (store a wrong <code>mart_fingerprint</code>).</li>
+<li><code>test_sql_fingerprints_compile_offline</code>: skip unless
+    <code>src/cube/node_modules/@cubejs-backend</code> exists; 2 real Literacy members give
+    2 distinct 16-character values, stable across 2 calls.</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 2:</strong>
+      <code>uv run pytest tests/scripts/cube_match/test_model_meta.py -q</code>. Expected:
+      fail, module missing.</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 3:</strong> Implement <code>compile-sql.js</code> batch mode, then the module.</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 4:</strong> Rerun with <code>npm ci --prefix src/cube</code> done once. Expected: all
+      pass, none skipped. Also run
+      <code>uv run pytest tests/cube/test_cube_dry_run.py -k compile_sql_reaches_rows</code>
+      to show the single-query form still works.</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 5:</strong> Commit
+      <code>feat(cube-match): fingerprint measures and write their validation block</code>.</li>
+</ul>
+<h3 id="task-5-results-merge-verdict-writing-and-reset">Task 5: Results merge, verdict writing and <code>reset</code></h3>
+<p><strong>Files:</strong></p>
+<ul>
+<li>Modify: <code>scripts/cube_match/report.py</code> (<code>result_json</code> gains <code>entries</code>),
+  <code>scripts/cube_match/cli.py</code> (<code>_check</code>, new <code>_reset</code>)</li>
+<li>Create: <code>scripts/cube_match/results.py</code></li>
+<li>Test: <code>tests/scripts/cube_match/test_results.py</code>,
+  <code>tests/scripts/cube_match/test_publish_cli.py</code></li>
+</ul>
+<p><strong>Interfaces:</strong></p>
+<div class="highlight"><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">entries</span><span class="p">(</span><span class="n">d</span><span class="p">:</span> <span class="n">Dashboard</span><span class="p">,</span> <span class="n">r</span><span class="p">:</span> <span class="n">RunResult</span><span class="p">,</span> <span class="n">verdicts</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">SheetVerdict</span><span class="p">],</span>
+            <span class="n">fingerprints</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">],</span> <span class="n">mart_fps</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">],</span>
+            <span class="n">today</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">dict</span><span class="p">]</span>
+    <span class="c1"># per checked sheet: {"checked_on", "state", "reasons", "measures",</span>
+    <span class="c1">#  "sliced_by", "missing_in_cube", "fingerprints": {member: fp},</span>
+    <span class="c1">#  "mart_fingerprints": {member: fp}}</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">merge</span><span class="p">(</span><span class="n">old</span><span class="p">:</span> <span class="nb">dict</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span> <span class="n">new_entries</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">dict</span><span class="p">],</span> <span class="n">run_json</span><span class="p">:</span> <span class="nb">dict</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span>
+    <span class="c1"># old["entries"] kept for sheets this run did not check</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">current_states</span><span class="p">(</span><span class="n">result</span><span class="p">:</span> <span class="nb">dict</span><span class="p">,</span> <span class="n">fingerprints</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">],</span>
+                   <span class="n">mart_fps</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span>
+    <span class="c1"># sheet -&gt; state, only for entries whose stored fingerprints all match</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">apply_to_model</span><span class="p">(</span><span class="n">d</span><span class="p">:</span> <span class="n">Dashboard</span><span class="p">,</span> <span class="n">states</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">],</span> <span class="n">dashboard_key</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+                   <span class="n">today</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">model_dir</span><span class="p">:</span> <span class="n">Path</span><span class="p">,</span> <span class="n">marts_dir</span><span class="p">:</span> <span class="n">Path</span><span class="p">,</span>
+                   <span class="n">cube_dir</span><span class="p">:</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]]</span>
+    <span class="c1"># writes each measure's dashboards[dashboard_key] and recomputes state;</span>
+    <span class="c1"># returns (view_member, old state or "", new state)</span>
+</code></pre></div>
+<p><code>sliced_by</code> is the sheet's cube query dimensions plus every filter with a Cube
+member; <code>missing_in_cube</code> is the run's list for the sheet. <code>_check</code> with
+<code>target == "production"</code>: refuse to write verdicts (print the paths) when
+<code>differs_from_main</code> returns any model or mart path; else write the merged result
+file (partial runs too; the file's <code>validated</code> stays false after a partial run)
+and the YAML verdicts, and print each measure whose state changed. <code>reset</code>: for
+each <code>stale()</code> measure set <code>state: in_progress</code>, keep <code>dashboards</code> and
+<code>checked_on</code>, print the list; exit 0.</p>
+<ul class="task-list">
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 1: Write failing tests:</strong></li>
+<li><code>test_merge_keeps_entries_for_sheets_not_checked</code>.</li>
+<li><code>test_an_entry_under_an_old_fingerprint_is_not_current</code>.</li>
+<li><code>test_entries_hold_no_cell_keys_or_students</code> (mirror
+    <code>test_result_json_holds_no_cell_keys</code>).</li>
+<li><code>test_a_partial_production_check_writes_the_result_file</code> (fake Tableau,
+    Cube, warehouse as in <code>test_publish_cli.py</code>; model writes go to a temp copy
+    of the fixture model).</li>
+<li><code>test_check_refuses_verdicts_when_the_model_differs_from_main</code>.</li>
+<li><code>test_reset_marks_stale_measures_in_progress</code>.</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 2:</strong> Run both test files. Expected: new tests fail.</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 3:</strong> Implement <code>results.py</code>, then wire <code>cli.py</code>.</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 4:</strong> Run <code>uv run pytest tests/scripts/cube_match -q</code>. Expected: all
+      pass.</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 5:</strong> Commit
+      <code>feat(cube-match): write measure verdicts after a production check, and reset</code>.</li>
+</ul>
+<h3 id="task-6-check-by-measure-pending-and-status">Task 6: Check by measure, <code>--pending</code>, and <code>status</code></h3>
+<p><strong>Files:</strong></p>
+<ul>
+<li>Modify: <code>scripts/cube_match/cli.py</code>, <code>scripts/cube_match/results.py</code></li>
+<li>Test: <code>tests/scripts/cube_match/test_results.py</code>,
+  <code>tests/scripts/cube_match/test_publish_cli.py</code></li>
+</ul>
+<p><strong>Interfaces:</strong></p>
+<div class="highlight"><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">sheets_for</span><span class="p">(</span><span class="n">d</span><span class="p">:</span> <span class="n">Dashboard</span><span class="p">,</span> <span class="n">measures</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span>
+    <span class="c1"># unskipped sheets whose cube_query measures include any of them;</span>
+    <span class="c1"># an unknown measure raises ValueError naming it</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">pending</span><span class="p">(</span><span class="n">d</span><span class="p">:</span> <span class="n">Dashboard</span><span class="p">,</span> <span class="n">result</span><span class="p">:</span> <span class="nb">dict</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span> <span class="n">fingerprints</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">],</span>
+            <span class="n">mart_fps</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span>
+    <span class="c1"># unskipped sheets with no current entry</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">status_text</span><span class="p">(</span><span class="n">d</span><span class="p">:</span> <span class="n">Dashboard</span><span class="p">,</span> <span class="n">result</span><span class="p">:</span> <span class="nb">dict</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span> <span class="n">fingerprints</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">],</span>
+                <span class="n">mart_fps</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">str</span>
+</code></pre></div>
+<p><code>check</code> gains <code>--measure</code> (repeatable) and <code>--pending</code>; with both, the run takes
+the intersection; either one alone, or <code>--sheet</code>, makes a partial run.
+<code>status &lt;file&gt;</code> reads the result file and fingerprints offline and prints, per
+measure, worst first:
+<code>&lt;view.member&gt;  &lt;state&gt;  &lt;done&gt;/&lt;total&gt; sheets  &lt;reason codes&gt;</code>, then the sheets
+still to run; then a <code>Missing in Cube</code> section with each caption once and the
+sheets that need it. It runs no BigQuery query and needs no credentials beyond
+the local Cube packages.</p>
+<ul class="task-list">
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 1: Write failing tests:</strong></li>
+<li><code>test_sheets_for_picks_every_sheet_showing_the_measure</code>.</li>
+<li><code>test_sheets_for_rejects_an_unknown_measure</code>.</li>
+<li><code>test_pending_skips_sheets_with_a_current_entry</code>.</li>
+<li><code>test_pending_returns_a_sheet_checked_under_an_old_fingerprint</code>.</li>
+<li><code>test_status_lists_missing_in_cube_once_per_caption</code>.</li>
+<li><code>test_check_measure_runs_only_its_sheets</code> (fake run; assert the sheet names
+    handed to <code>run.run</code>).</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 2:</strong> Run both test files. Expected: new tests fail.</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 3:</strong> Implement.</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 4:</strong> <code>uv run pytest tests/scripts/cube_match -q</code>. Expected: all
+      pass.</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 5:</strong> Commit
+      <code>feat(cube-match): check by measure, run only pending sheets, and status</code>.</li>
+</ul>
+<h3 id="task-7-ci-fails-on-a-stale-verdict">Task 7: CI fails on a stale verdict</h3>
+<p><strong>Files:</strong></p>
+<ul>
+<li>Modify: <code>tests/cube/test_cube_schema.py</code>,
+  <code>.github/workflows/cube-model-check.yaml</code></li>
+</ul>
+<p><strong>Interfaces:</strong> Consumes <code>model_meta.stale</code>, loaded through
+<code>importlib.util.spec_from_file_location</code> as
+<code>tests/scripts/cube_match/conftest.py</code> does.</p>
+<ul class="task-list">
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 1:</strong> Add <code>test_validated_measures_rest_on_current_sql</code> (fails
+      listing each stale measure and the command
+      <code>uv run python -m scripts.cube_match reset</code>) and
+      <code>test_validation_blocks_agree_with_their_view_override</code>.</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 2:</strong> Prove it fails: temporarily store a wrong <code>mart_fingerprint</code>
+      on 1 fixture measure, run
+      <code>uv run pytest tests/cube/test_cube_schema.py -k validated -q</code>, see the
+      failure name it, revert.</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 3:</strong> Workflow: add <code>src/dbt/kipptaf/models/marts/**/*.sql</code> and
+      <code>scripts/cube_match/**</code> to <code>paths</code>. Lint with
+      <code>/workspaces/teamster/.trunk/tools/trunk check --force --no-fix .github/workflows/cube-model-check.yaml &lt;/dev/null</code>.</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 4:</strong> Run <code>uv run pytest tests/cube/test_cube_schema.py -q</code>.
+      Expected: pass.</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 5:</strong> Commit
+      <code>test(cube): fail on a measure verdict resting on changed SQL</code>.</li>
+</ul>
+<h3 id="task-8-asana_sync-reads-verdicts-from-the-yaml">Task 8: <code>asana_sync</code> reads verdicts from the YAML</h3>
+<p><strong>Files:</strong></p>
+<ul>
+<li>Modify: <code>scripts/asana_sync.py</code></li>
+<li>Test: <code>tests/scripts/test_asana_sync.py</code></li>
+</ul>
+<p><strong>Interfaces:</strong></p>
+<div class="highlight"><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">read_model_verdicts</span><span class="p">(</span><span class="n">files</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]])</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span>
+    <span class="c1"># (path, text) of cube and view YAML on origin/main -&gt;</span>
+    <span class="c1"># "&lt;view&gt;.&lt;exposed&gt;" and bare "&lt;exposed&gt;" -&gt; state</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">want_validated</span><span class="p">(</span><span class="n">names</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span> <span class="n">verdicts</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">bool</span><span class="p">,</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]]</span>
+    <span class="c1"># ok when every name has state pass; failing = names not pass</span>
+</code></pre></div>
+<p><code>read_results</code> and <code>result_files_on_main</code> are removed with their tests;
+<code>model_files_on_main()</code> replaces the latter (<code>git ls-tree</code> on <code>src/cube/model/</code>
+at <code>origin/main</code>). A <code>dimension</code> row never gets <code>validated</code> and loses it when
+present.</p>
+<ul class="task-list">
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 1:</strong> Write failing tests:
+      <code>test_read_model_verdicts_maps_view_members_to_states</code>,
+      <code>test_a_row_is_validated_only_when_every_measure_passes</code>,
+      <code>test_a_dimension_row_loses_the_validated_tag</code>.</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 2:</strong> <code>uv run pytest tests/scripts/test_asana_sync.py -q</code>. Expected:
+      new tests fail.</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 3:</strong> Implement; update the module docstring's step 5.</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 4:</strong> Rerun. Expected: all pass.</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 5:</strong> Commit
+      <code>feat(asana-sync): tag validated rows from Cube YAML verdicts</code>.</li>
+</ul>
+<h3 id="task-9-rules-skills-and-catalog">Task 9: Rules, skills and catalog</h3>
+<p><strong>Files:</strong></p>
+<ul class="task-list">
+<li>
+<p>Modify: <code>.claude/rules/cube-authoring.md</code>,
+  <code>.claude/skills/cube-match/SKILL.md</code>, <code>.claude/skills/cube-builder/SKILL.md</code>,
+  <code>scripts/CLAUDE.md</code></p>
+</li>
+<li class="task-list-item">
+<p><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 1:</strong> Make each edit the spec's <em>Rules and docs</em> names, word for
+      word in intent: <code>validation</code> as the second allowed <code>meta</code> key, written
+      only by cube-match; the 3-group formula sort in cube-match <em>Setup</em> step 3,
+      <em>A run</em> step 2 and cube-builder <em>Build</em> step 5; cube-builder <em>Build</em> step
+      8 and <em>Close-out</em> step 2 on YAML verdicts; the <code>asana_sync.py</code> and
+      <code>cube_match/</code> catalog rows. From the spec's revision: cube-match <em>Setup</em>
+      step 3 says <code>values</code> is an optional starting slice, not the published
+      default; "Cube can't filter by" becomes Missing in Cube, with
+      <code>missing_in_cube: not_needed</code>; <em>A run</em> starts with <code>status</code> and runs
+      <code>check --pending</code> (or <code>--measure</code>) instead of a full check.</p>
+</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 2:</strong> Lint:
+      <code>/workspaces/teamster/.trunk/tools/trunk check --force --no-fix &lt;the 4 files&gt; &lt;/dev/null</code>.
+      Expected: no issues.</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 3:</strong> Commit
+      <code>docs(cube-match): measure verdicts in the rules and skills</code>.</li>
+</ul>
+<h2 id="after-the-plan">After the plan</h2>
+<p>Not in this branch: merge it into #6962's branch, then run
+<code>check src/cube/match/lit_dashboard.yml --sheet &lt;each confirmed sheet&gt;</code> in
+production and commit the result file and YAML verdicts there.</p>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+    <div class="md-copyright__highlight">
+      Copyright &copy; KIPP TEAM & Family Schools
+    </div>
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../../..", "features": ["content.action.edit", "content.code.copy", "navigation.instant", "navigation.indexes", "navigation.sections", "navigation.tabs", "navigation.tabs.sticky", "navigation.top", "search.highlight", "search.suggest", "toc.follow"], "search": "../../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../../../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>

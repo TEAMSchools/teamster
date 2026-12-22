@@ -1,0 +1,2749 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Data engineering platform for KIPP TEAM & Family Schools">
+      
+      
+      
+      
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../../images/truck.svg">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+    
+    
+      
+        <title>Miami FAST Workbook Round Implementation Plan - teamster</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../../assets/stylesheets/main.57a0d79d.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("../../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    <body dir="ltr">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#miami-fast-workbook-round-implementation-plan" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow md-header--lifted" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../../.." title="teamster" class="md-header__button md-logo" aria-label="teamster" data-md-component="logo">
+      
+  <img src="../../../images/truck.svg" alt="logo">
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            teamster
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Miami FAST Workbook Round Implementation Plan
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/TEAMSchools/teamster" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M173.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6m-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3m44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9M252.8 8C114.1 8 8 113.3 8 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C436.2 457.8 504 362.9 504 252 504 113.3 391.5 8 252.8 8M105.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1m-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7m32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1m-11.4-14.7c-1.6 1-1.6 3.6 0 5.9s4.3 3.3 5.6 2.3c1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2"/></svg>
+  </div>
+  <div class="md-source__repository">
+    TEAMSchools/teamster
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+    
+      
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../.." class="md-tabs__link">
+        
+  
+  
+    
+  
+  Home
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../../guides/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Guides
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../../troubleshooting/dagster/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Troubleshooting
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../../reference/architecture/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Reference
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../../models/fresh-dashboard-data-model/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Models
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../../reference/automations/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Automations
+
+      </a>
+    </li>
+  
+
+      
+    </ul>
+  </div>
+</nav>
+    
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../../.." title="teamster" class="md-nav__button md-logo" aria-label="teamster" data-md-component="logo">
+      
+  <img src="../../../images/truck.svg" alt="logo">
+
+    </a>
+    teamster
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/TEAMSchools/teamster" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M173.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6m-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3m44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9M252.8 8C114.1 8 8 113.3 8 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C436.2 457.8 504 362.9 504 252 504 113.3 391.5 8 252.8 8M105.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1m-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7m32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1m-11.4-14.7c-1.6 1-1.6 3.6 0 5.9s4.3 3.3 5.6 2.3c1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2"/></svg>
+  </div>
+  <div class="md-source__repository">
+    TEAMSchools/teamster
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../../guides/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Guides
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_2" id="__nav_2_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Guides
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/codespaces/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Codespaces
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/local-development/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Local Development
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/dagster/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Dagster
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/google-sheets/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Google Sheets & Forms
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/launch-page-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Launch Page
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/adp-location-renames/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADP Location Renames
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/dbt-development/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    dbt Development
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/sftp-integration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    SFTP Integration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/superpowers/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Claude Code & Superpowers
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/cube/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Cube
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/cube-dashboard-build/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Moving a Dashboard to Cube
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/cube-match/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    cube-match
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../cube-match/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Does Cube Match the Dashboard?
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/claude-cube-connector/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Claude + Cube Connector
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/cube-access-individual-exceptions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Cube Access - Individual Exceptions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/tableau-permissions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tableau Permissions (People Data)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Troubleshooting
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Troubleshooting
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../troubleshooting/dagster/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Dagster
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../troubleshooting/dbt/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    dbt
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../troubleshooting/vscode/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    VS Code
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../troubleshooting/vpc-service-controls/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    VPC Service Controls
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reference
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Reference
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/architecture/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Architecture
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/adding-an-integration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Adding an Integration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/io-managers/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    IO Managers
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/fiscal-year-partitioning/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Fiscal Year & Partitioning
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/dbt-conventions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    dbt Conventions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/finalsite-focus-import/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Finalsite to Focus Import
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/marts-data-models/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Marts Data Models
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/automation-conditions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Automation Conditions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Models
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Models
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/fresh-dashboard-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    FRESH Dashboard Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/carat-dashboard-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CARAT Dashboard Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/gradebook-audit-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Gradebook Audit Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/csgf-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CSGF Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/crdc-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CRDC Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/ddi-stack-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    DDI Stack Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/hs-early-warning-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    HS Early Warning Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/dibels-dashboard-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    DIBELS Dashboard Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/stat-dashboard-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    STAT Dashboard Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/njdoe-universal-screener-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    NJDOE Universal Screener Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/athletic-eligibility-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Athletic Eligibility Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/academic-health-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Academic Health Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/grad-plan-tracking-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Grad Plan Tracking Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/ignite-r2i-extract/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    IGNITE R2I Extract
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/miami-fast-dashboard-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    KIPP Miami FAST Dashboard Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/automations/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Automations
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#global-constraints" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Global Constraints
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#review-focus" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Review Focus
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Review Focus">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#task-1-fresh-base-round-2-harness-expected-values" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Task 1: Fresh base, round-2 harness, expected values
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#task-2-year-safety-1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Task 2: Year safety (§1)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#task-3-sublevels-show-option-and-legend-2" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Task 3: Sublevels Show option and legend (§2)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#task-4-proficiency-line-3" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Task 4: Proficiency line (§3)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#task-5-over-time-4" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Task 5: Over time (§4)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#task-6-new-vs-returning-6" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Task 6: New vs returning (§6)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#task-7-sublevel-labels-in-both-rosters-7" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Task 7: Sublevel labels in both rosters (§7)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#task-8-one-roster-action-empty-roster-fixed-roster-columns-5" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Task 8: One roster action, empty roster, FIXED roster columns (§5)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#task-9-my-students-chip-order-8" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Task 9: My students chip order (§8)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#task-10-full-review-and-hand-over" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Task 10: Full review and hand-over
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+    <a href="https://github.com/TEAMSchools/teamster/edit/main/docs/superpowers/plans/2026-12-13-miami-fast-workbook-round.md" title="Edit this page" class="md-content__button md-icon" rel="edit">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M10 20H6V4h7v5h5v3.1l2-2V8l-6-6H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h4zm10.2-7c.1 0 .3.1.4.2l1.3 1.3c.2.2.2.6 0 .8l-1 1-2.1-2.1 1-1c.1-.1.2-.2.4-.2m0 3.9L14.1 23H12v-2.1l6.1-6.1z"/></svg>
+    </a>
+  
+  
+
+
+<h1 id="miami-fast-workbook-round-implementation-plan">Miami FAST Workbook Round Implementation Plan</h1>
+<blockquote>
+<p><strong>For agentic workers:</strong> REQUIRED SUB-SKILL: Use
+superpowers:subagent-driven-development or superpowers:executing-plans to
+implement this plan task-by-task. Steps use checkbox (<code>- [ ]</code>) syntax for
+tracking.</p>
+</blockquote>
+<p><strong>Goal:</strong> One more round on the KIPP Miami FAST review copy: current year only
+(year-safe FIXED calcs), sublevels, a proficiency line, an Over time view, an
+Overview roster that starts empty, new vs returning, sublevel labels in both
+rosters, and the My students chip order.</p>
+<p><strong>Architecture:</strong> Every change is a <code>.twb</code> XML edit made by a script in the
+gitignored build directory, on top of a fresh pull of the owner's refreshed
+review copy. Each task runs the <code>tableau-workbook-xml</code> loop: assertion first and
+watched failing, a mutant the assertion catches, both checkers, repack, publish
+to the review copy, render and look. The year fix goes first because every later
+number depends on it.</p>
+<p><strong>Tech Stack:</strong> Tableau <code>.twb</code> XML (Desktop 2025.1), <code>docs/tableau-xml/scripts/</code>
+(<code>check_twb.py</code>, <code>check_geometry.py</code>, <code>mutate.py</code>, <code>repack.py</code>),
+tableauserverclient through a throwaway pytest harness, BigQuery MCP
+(<code>execute_sql_readonly</code>) for expected values.</p>
+<p><strong>Spec:</strong>
+<code>docs/superpowers/specs/2026-12-13-miami-fast-workbook-round-design.md</code> in this
+branch. Its section numbers (§1 to §8) are cited below.</p>
+<h2 id="global-constraints">Global Constraints</h2>
+<ul>
+<li>Two checkouts:</li>
+<li><code>$nw</code> =
+    <code>/workspaces/teamster/.claude/worktrees/anthonygwalters/feat/claude-miami-fast-workbook-round</code>,
+    branch <code>anthonygwalters/feat/claude-miami-fast-workbook-round</code>. It holds
+    only the spec and this plan.</li>
+<li><code>$wt</code> =
+    <code>/workspaces/teamster/.claude/worktrees/anthonygwalters/feat/claude-miami-fast-lean-rebuild</code>.
+    It holds the build directory <code>$wb</code> = <code>$wt/.claude/scratch/miami-fast-wb</code>
+    (gitignored) and runs the harness and checkers.</li>
+<li>Use <code>git -C</code> and absolute paths on every call. Always <code>uv run</code>; local XML
+    inspection runs <code>python3 -I</code>.</li>
+<li>This round lives in <code>$wb/r2/</code>: <code>base/</code>, <code>out/</code>, <code>render/</code>, <code>mut/</code>, <code>NOTES.md</code>,
+  <code>publish.json</code>, <code>publish_log.json</code>, <code>expected.md</code>. The earlier round's
+  <code>$wb/base/</code> is never overwritten.</li>
+<li>Edit scripts are <code>$wb/edits/r2_NN_&lt;name&gt;.py</code>, reading the previous snapshot
+  and writing <code>$wb/r2/out/NN_&lt;name&gt;.twb</code>. Assertions are
+  <code>$wb/edits/r2_NN_assert.py &lt;twb&gt;</code>, exit 0 on pass. Every task's verify runs
+  all assertions so far, so a later edit that breaks an earlier one fails.</li>
+<li>Every substitution asserts its anchor matched exactly once and asserts the old
+  and new string counts changed as intended. Read and write with
+  <code>encoding="utf-8", newline=""</code>, and <code>ET.fromstring</code> before writing.</li>
+<li>New calc ids are <code>[Calculation_90000000000000000NN]</code> (19 digits), listed in
+  each task's Interfaces. Captions as given there.</li>
+<li>Publish only to the review copy (workbook 9957,
+  <code>fa0f9b22-b01d-4f74-a420-a3368d65ce6a</code>), overwriting it by name in project
+  <code>c74d8e08-b856-4430-a759-ebacb061e376</code>. The harness asserts the project id and
+  the <code>ZZ-REVIEW</code> name prefix before the call and records the revision first.
+  Each publish drops the embedded credentials, so server refreshes fail until
+  the owner re-embeds them.</li>
+<li>Counting (§ Constraints): every student count is a distinct count of
+  <code>student_number</code> where <code>rn_test_fast = 1</code>; every percent of tested students
+  divides by students with a score in the window.</li>
+<li>Colors: levels L1 <code>#e58f0a</code>, L2 <code>#fcd99b</code>, L3 <code>#b9caf0</code>, L4 <code>#2f5fc4</code>, L5
+  <code>#001e62</code>. Sublevels Low L1 <code>#b86e00</code>, Mid L1 <code>#e58f0a</code>, High L1 <code>#f2b765</code>,
+  Low L2 <code>#fcd99b</code>, High L2 <code>#fde9c7</code>, L3 <code>#b9caf0</code>, L4 <code>#2f5fc4</code>, L5 <code>#001e62</code>.
+  Over time: This year <code>#001e62</code>, Last year <code>#9aa3ad</code>.</li>
+<li>Sublevel labels by <code>fast_sublevel_number</code>: 1 Low L1, 2 Mid L1, 3 High L1, 4
+  Low L2, 5 High L2, 6 L3, 7 L4, 8 L5. No score shows <code>—</code>.</li>
+<li>Renders, <code>.twb</code> files, <code>publish.json</code> and expected-value query results stay
+  local. Nothing from them reaches git, GitHub or an artifact. Read renders as
+  cropped regions.</li>
+<li>No production publish in this plan. That is the earlier plan's Task 11 and
+  needs the owner's two confirmations.</li>
+</ul>
+<h2 id="review-focus">Review Focus</h2>
+<ol>
+<li>A FIXED calc left without <code>[academic_year]</code> mixes last year into a
+   current-year number with no visible error. Pinned in Task 2 (assertion over
+   every <code>{ FIXED</code>, nested ones included, plus tile values against SQL).</li>
+<li>Window = Latest resolving to last year's PM3 instead of this year's PM2.
+   Pinned in Task 2 (Latest and PM2 renders must read the same).</li>
+<li>A student whose <code>is_new_to_kipp</code> is null falls out of both New to KIPP and
+   Returning, so the two groups stop adding up to All. Pinned in Task 1 (null
+   count query) and Task 6 (New + Returning tested counts equal All).</li>
+<li>An Over time click passes <code>administration_window</code>, which blanks a row-level
+   PM1 or PM2 roster column for the other window. Pinned in Task 8 (assertion
+   that no roster column calc tests <code>administration_window</code> outside a FIXED).</li>
+<li><code>Proficient rate</code> on Detail changing the mark grain, so the percent-of-total
+   axis reads past 100% or the line misses the L3/L2 edge. Pinned in Task 4
+   (axis-end crop reads 100%, line x matches the edge in two groups).</li>
+</ol>
+<hr />
+<h3 id="task-1-fresh-base-round-2-harness-expected-values">Task 1: Fresh base, round-2 harness, expected values</h3>
+<p><strong>Files:</strong></p>
+<ul>
+<li>Create: <code>$wt/tests/test_zz_miami_fast_wb_r2.py</code> (copy of
+  <code>$wb/test_zz_miami_fast_wb.py.keep</code> with <code>WB</code> pointing at <code>$wb/r2</code> and the
+  production download removed)</li>
+<li>Create: <code>$wb/edits/verify_r2.sh</code> (copy of <code>verify.sh</code> with <code>--ref</code> and
+  <code>--baseline</code> both <code>$wb/r2/base/base.twb</code>; drop the <code>base_renamed.twb</code>
+  fallback)</li>
+<li>Create: <code>$wb/r2/NOTES.md</code>, <code>$wb/r2/expected.md</code></li>
+</ul>
+<p><strong>Interfaces:</strong></p>
+<ul class="task-list">
+<li>
+<p>Produces: <code>$wb/r2/base/base.twb</code> and <code>base.twbx</code> (the donor for every repack),
+  <code>verify_r2.sh &lt;snap&gt; &lt;assert&gt;...</code> printing <code>verify rc=0</code> on pass,
+  <code>expected.md</code> holding the numbers Tasks 2, 4, 5 and 7 compare against.</p>
+</li>
+<li class="task-list-item">
+<p><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 1: Pull.</strong> Copy the harness, run
+      <code>uv run pytest tests/test_zz_miami_fast_wb_r2.py::test_download -s</code> from
+      <code>$wt</code>. Expected: <code>r2/base/base.twbx</code> and <code>base.twb</code> exist and
+      <code>r2/meta.json</code> holds <code>updated_at</code> and the revision. Copy both into
+      <code>r2/NOTES.md</code>.</p>
+</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 2: Stop rule.</strong> Assert <code>&lt;remote-name&gt;is_new_to_kipp&lt;/remote-name&gt;</code>
+      and <code>&lt;remote-name&gt;is_current_academic_year&lt;/remote-name&gt;</code> each occur in
+      <code>base.twb</code>. If either is missing, stop and ask the owner to refresh the
+      data source in Desktop and republish (spec, Constraints).</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 3: Diff against the last build.</strong> Run <code>edits/inventory.py</code> on
+      <code>r2/base/base.twb</code> and <code>out/09_mystudents.twb</code>, and read each
+      <code>&lt;parameter&gt;</code>'s members from the XML (inventory.py skips them). Expected:
+      same worksheets, dashboards, parameters and calcs; datasource columns
+      differ by the two new ones. Write any other difference into <code>NOTES.md</code> and
+      understand it before Task 2. Assert no existing id starts
+      <code>Calculation_900000000000000</code>.</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 4: Checkers on the untouched base.</strong>
+      <code>verify_r2.sh     r2/base/base.twb</code> with no assertions. Expected:
+      <code>verify rc=0</code>; a failure here is a checker bug.</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 5: Expected values</strong> (BigQuery MCP, table
+      <code>teamster-332318.kipptaf_tableau.rpt_tableau__miami_fast</code>), written to
+      <code>r2/expected.md</code>:</li>
+<li>Null check, by <code>academic_year</code>: <code>countif(is_new_to_kipp is null)</code>,
+    <code>countif(is_current_academic_year is null)</code>. Expected 0 and 0; a non-zero
+    count is a stop-and-rule before Task 7.</li>
+<li>Proficient tile at ELA PM2, current year, <code>group by rollup</code> of
+    <code>school_abbreviation</code>: <code>count(distinct student_number)</code> and
+    <code>count(distinct if(is_proficient = 1, student_number, null))</code>, filtered
+    <code>is_current_academic_year and rn_test_fast = 1 and scale_score is not null and discipline = 'ELA' and administration_window = 'PM2'</code>.</li>
+<li>The two gains tiles at ELA PM2, translating the workbook's own
+    <code>Counted in learning gains</code> and tile-key formulas (read them from
+    <code>base.twb</code>, don't restate them from memory). Same rollup.</li>
+<li>One school and grade, and one section, for the Task 2 filtered renders: the
+    same three tiles. Record which school, grade and section by name in
+    <code>NOTES.md</code> only.</li>
+<li>Over time: proficient and tested counts by <code>academic_year</code>,
+    <code>administration_window</code> and <code>school_abbreviation</code>, ELA, no window filter.</li>
+<li>New vs returning: tested counts at ELA PM2 for <code>is_new_to_kipp</code> true, false
+    and all, current year.</li>
+</ul>
+<h3 id="task-2-year-safety-1">Task 2: Year safety (§1)</h3>
+<p><strong>Files:</strong></p>
+<ul>
+<li>Create: <code>$wb/edits/r2_11_year.py</code>, <code>$wb/edits/r2_11_assert.py</code>,
+  <code>$wb/r2/mut/11_*.twb</code></li>
+<li>Output: <code>$wb/r2/out/11_year.twb</code></li>
+</ul>
+<p><strong>Interfaces:</strong></p>
+<ul class="task-list">
+<li>Consumes: <code>r2/base/base.twb</code>.</li>
+<li>
+<p>Produces: every <code>{ FIXED</code> dimension list holds <code>[academic_year]</code>; every
+  worksheet carries the per-sheet filter <code>[none:is_current_academic_year:nk]</code> =
+  <code>true</code> (no <code>filter-group</code>). Tasks 3, 5 and 7 clone this filter onto new
+  sheets; Task 5 leaves it off Over time.</p>
+</li>
+<li class="task-list-item">
+<p><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 1: Write <code>r2_11_assert.py</code>.</strong></p>
+</li>
+<li>Over every <code>&lt;calculation formula&gt;</code> in the FAST datasource, every match of
+    <code>\{\s*FIXED\s+([^:]*):</code> has <code>[academic_year]</code> in its dimension list, and the
+    match count is at least the base's (later tasks add FIXED calcs; none may
+    disappear).</li>
+<li>No <code>{ INCLUDE</code> or <code>{ EXCLUDE</code> in any formula (if the base has one, rule on
+    it before editing).</li>
+<li>Every worksheet except <code>Overview - Over time</code> has exactly one filter on
+    <code>[none:is_current_academic_year:nk]</code> whose groupfilter keeps member <code>true</code>
+    only, and no filter on <code>[none:academic_year:ok]</code>.</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 2: Watch it fail</strong> on <code>r2/base/base.twb</code>. Expected: FAIL naming the
+      first FIXED without the year.</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 3: Write <code>r2_11_year.py</code>.</strong> Insert <code>, [academic_year]</code> at the end
+      of each FIXED dimension list. Replace each sheet's <code>academic_year</code> filter
+      with an <code>is_current_academic_year</code> filter keeping <code>true</code>, adding the
+      column and column-instance to the sheet's datasource dependencies (mirror
+      the <code>is_enrolled_fte</code> boolean filter's markup). Run it to
+      <code>r2/out/11_year.twb</code>.</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 4: Verify.</strong> <code>verify_r2.sh r2/out/11_year.twb r2_11_assert.py</code>.
+      Expected: <code>verify rc=0</code>.</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 5: Mutants</strong>, hand-written into <code>r2/mut/</code>: the year dropped from
+      one nested FIXED inside <code>Student Grouping</code>; one sheet back on the
+      all-members <code>academic_year</code> filter; the new filter keeping <code>false</code>.
+      Expected: the assertion fails on each.</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 6: Repack, publish, render</strong> at ELA: Overview Window = PM2
+      unfiltered; Overview Window = Latest unfiltered; Overview PM2 for the
+      <code>NOTES.md</code> school and grade; My students PM2 for the <code>NOTES.md</code> section.</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 7: Read.</strong> Crop the three tiles in each render. Expected: every
+      tile equals <code>expected.md</code>; the Latest and PM2 tile crops read the same
+      numbers (Review Focus 1 and 2). A mismatch is a defect, not a tolerance.</li>
+</ul>
+<h3 id="task-3-sublevels-show-option-and-legend-2">Task 3: Sublevels Show option and legend (§2)</h3>
+<p><strong>Files:</strong></p>
+<ul>
+<li>Create: <code>$wb/edits/r2_12_sublevels.py</code>, <code>$wb/edits/r2_12_assert.py</code></li>
+<li>Output: <code>$wb/r2/out/12_sublevels.twb</code></li>
+</ul>
+<p><strong>Interfaces:</strong></p>
+<ul class="task-list">
+<li>Consumes: Task 2's year filter markup; Level <code>_11</code>, In selected window <code>_03</code>,
+  Is tested <code>_05</code>, the Levels sheet and zone <code>1007</code>.</li>
+<li>Produces:</li>
+<li><code>[Calculation_9000000000000000001]</code> "Sublevel number" =
+    <code>{ FIXED [student_number], [fsa_subject], [academic_year] : MAX(IF [Calculation_8800000000000000003] AND [Calculation_8800000000000000005] THEN [fast_sublevel_number] END) }</code>.</li>
+<li><code>[Calculation_9000000000000000002]</code> "Sublevel" = <code>CASE</code> on <code>_001</code> to the
+    eight short labels.</li>
+<li><code>[Calculation_9000000000000000003]</code> "Show sublevels" =
+    <code>[Parameters].[Parameter 5] = 'Sublevels'</code>.</li>
+<li><code>[Parameter 5]</code> members, in order: Levels, Sublevels, Learning gains.
+    Default Levels.</li>
+<li>
+<p>Worksheets <code>Overview - Sublevels</code> and <code>Overview - Sublevel legend</code>, zones in
+    container <code>1006</code>.</p>
+</li>
+<li class="task-list-item">
+<p><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 1: Write <code>r2_12_assert.py</code>.</strong></p>
+</li>
+<li>The three calcs exist with those captions and formulas; <code>_002</code> maps all
+    eight numbers.</li>
+<li><code>[Parameter 5]</code>'s first three members are Levels, Sublevels, Learning gains,
+    default <code>"Levels"</code>.</li>
+<li><code>Overview - Sublevels</code> exists with color and text on <code>_002</code>, a filter on
+    <code>_003</code> = true, the year filter, and every <code>filter-group</code> filter
+    <code>Overview - Levels</code> has, with the same group numbers.</li>
+<li>The datasource color map for <code>_002</code> holds the eight sublevel hexes, with a
+    column-instance for <code>_002</code> in the datasource.</li>
+<li><code>Overview - Sublevel legend</code> exists with mark Square, color and label on
+    <code>_002</code>, filters <code>_003</code> = true and the year filter only.</li>
+<li>Zones for both sheets sit in container <code>1006</code>, <code>show-title='false'</code>.</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 2: Watch it fail</strong> on <code>11_year.twb</code>.</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 3: Write <code>r2_12_sublevels.py</code>.</strong></li>
+<li>Clone the Levels worksheet (new <code>&lt;simple-id&gt;</code> uuid), its <code>&lt;window&gt;</code> entry,
+    and zone <code>1007</code>; swap Level for <code>_002</code> on color and text and Show levels for
+    <code>_003</code>.</li>
+<li>Order: read how Levels puts L5 at 0% and mirror it; the labels sort wrong
+    alphabetically, so give <code>_002</code> an explicit order L5, L4, L3, High L2, Low
+    L2, High L1, Mid L1, Low L1.</li>
+<li>The legend sheet: one row, eight square marks left to right Low L1 to L5,
+    labels under each.</li>
+<li>Split container <code>1006</code>'s height among its children so its
+    parent-minus-children gap equals the base's.</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 4: Verify.</strong>
+      <code>verify_r2.sh r2/out/12_sublevels.twb r2_11_assert.py     r2_12_assert.py</code>.
+      Expected: <code>verify rc=0</code>.</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 5: Mutants:</strong> the Sublevels zone moved out of <code>1006</code>
+      (<code>mutate.py reparent</code>); one sublevel hex changed; <code>_003</code> filter missing
+      from the Sublevels sheet. Expected: FAIL on each.</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 6: Repack, publish, render</strong> Overview at ELA PM2 for Show = Levels,
+      Sublevels and Learning gains.</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 7: Read.</strong></li>
+<li>Sublevels: L5 navy at the left of each bar, Low L1 <code>#b86e00</code> at the right
+    (pixel-sample both ends of one bar); labels not clipped to <code>...</code>; legend
+    shows all eight entries.</li>
+<li>Levels and Learning gains: the chart fills the card as it did in Task 2, and
+    no legend strip shows. If the legend sheet does not collapse when Show is
+    not Sublevels, ledger a ruling and fall back to a native color legend zone
+    for <code>Overview - Sublevels</code>.</li>
+</ul>
+<h3 id="task-4-proficiency-line-3">Task 4: Proficiency line (§3)</h3>
+<p><strong>Files:</strong></p>
+<ul>
+<li>Create: <code>$wb/edits/r2_13_refline.py</code>, <code>$wb/edits/r2_13_assert.py</code></li>
+<li>Output: <code>$wb/r2/out/13_refline.twb</code></li>
+</ul>
+<p><strong>Interfaces:</strong></p>
+<ul class="task-list">
+<li>Consumes: <code>Overview - Levels</code>, <code>Overview - Sublevels</code>; the <code>&lt;reference-line&gt;</code>
+  on <code>Region - FAST Prof Roll-Up - Bars</code> in <code>$wb/prod/prod.twb</code>.</li>
+<li>
+<p>Produces: <code>[Calculation_9000000000000000004]</code> "Proficient rate" =
+  <code>COUNTD(IF [is_proficient] = 1 THEN [student_number] END) / COUNTD([student_number])</code>,
+  percent format with no decimals. Task 5 plots it; Task 7's tooltip line shares
+  these panes.</p>
+</li>
+<li class="task-list-item">
+<p><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 1: Write <code>r2_13_assert.py</code>.</strong></p>
+</li>
+<li><code>_004</code> exists with that formula and a percent default format.</li>
+<li>On both sheets: <code>_004</code> is on Detail; exactly one <code>&lt;reference-line&gt;</code> with
+    <code>scope='per-cell'</code>, <code>formula='total'</code>, <code>value-column</code> = the <code>_004</code> instance,
+    <code>axis-column</code> = the sheet's <code>pcto:cnt</code> instance; it sits in the pane after
+    <code>encodings</code> and before <code>customized-tooltip</code>.</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 2: Watch it fail</strong> on <code>12_sublevels.twb</code>.</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 3: Write <code>r2_13_refline.py</code>.</strong> Copy the production reference line,
+      swapping <code>value-column</code> to <code>_004</code> and <code>axis-column</code> to the sheet's own.
+      Label <code>&lt;Value&gt; proficient</code> (<code>label-type='custom'</code>); thin dark grey line in
+      the workbook's label font.</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 4: Verify</strong> with assertions 11 to 13. Expected: <code>verify rc=0</code>.</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 5: Mutants:</strong> the reference line moved after <code>customized-tooltip</code>;
+      <code>value-column</code> left on <code>avg:is_proficient</code>. Expected: FAIL on each.</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 6: Repack, publish, render</strong> Overview at ELA PM2, Show = Levels and
+      Show = Sublevels, Group by School.</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 7: Read.</strong></li>
+<li>The axis end reads 100%, not 200% (Review Focus 5).</li>
+<li>Each line label equals the school's rate in <code>expected.md</code>.</li>
+<li>In two schools, the line's x pixel equals the L3/L2 edge (Levels) and the
+    L3/High L2 edge (Sublevels) within 2 px.</li>
+<li>If the custom label renders blank or literal, ledger a ruling and fall back
+    to <code>label-type='value'</code>.</li>
+</ul>
+<h3 id="task-5-over-time-4">Task 5: Over time (§4)</h3>
+<p><strong>Files:</strong></p>
+<ul>
+<li>Create: <code>$wb/edits/r2_14_overtime.py</code>, <code>$wb/edits/r2_14_assert.py</code>, a probe
+  copy <code>$wb/r2/out/14_probe.twb</code></li>
+<li>Output: <code>$wb/r2/out/14_overtime.twb</code></li>
+</ul>
+<p><strong>Interfaces:</strong></p>
+<ul class="task-list">
+<li>Consumes: <code>_004</code>, the Group calc <code>[Calculation_2611595261418291209]</code>, the
+  Levels sheet's shared filters.</li>
+<li>Produces:</li>
+<li><code>[Calculation_9000000000000000005]</code> "Year" =
+    <code>IF [is_current_academic_year] THEN 'This year' ELSE 'Last year' END</code>.</li>
+<li><code>[Calculation_9000000000000000006]</code> "Show over time" =
+    <code>[Parameters].[Parameter 5] = 'Over time'</code>.</li>
+<li><code>[Calculation_9000000000000000007]</code> "Students tested" =
+    <code>COUNTD([student_number])</code>.</li>
+<li><code>[Parameter 5]</code> member "Over time" appended last.</li>
+<li>
+<p>Worksheet <code>Overview - Over time</code>, zone in container <code>1006</code>. Task 6 names it
+    as an action source.</p>
+</li>
+<li class="task-list-item">
+<p><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 1: Write <code>r2_14_assert.py</code>.</strong></p>
+</li>
+<li>The calcs as above; <code>[Parameter 5]</code> has four members, Over time last.</li>
+<li><code>Overview - Over time</code>: rows Group then <code>_004</code> (continuous), columns
+    <code>administration_window</code>, mark Line, color <code>_005</code>, color map This year
+    <code>#001e62</code> and Last year <code>#9aa3ad</code>; y axis fixed 0 to 1.</li>
+<li>Filters: every <code>filter-group</code> filter of <code>Overview - Levels</code> except the
+    Window one (In selected window <code>_03</code>), plus Is tested <code>_05</code> = true and
+    <code>_006</code> = true. No filter on <code>is_current_academic_year</code> or <code>academic_year</code>.</li>
+<li><code>_007</code> on Tooltip; no <code>&lt;customized-tooltip&gt;</code> (the default tooltip lists
+    year, window, rate and students tested without field tokens).</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 2: Watch it fail</strong> on <code>13_refline.twb</code>.</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 3: Probe the dashed line</strong> on a copy of the sheet in
+      <code>14_probe.twb</code>: one candidate line-pattern encoding for Last year. Publish
+      once, render. Dashes visible means keep it and add it to the assertion;
+      otherwise ledger the fallback (solid grey, and "Marks → Path → Line
+      pattern: Last year dashed" on the Task 10 checklist).</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 4: Write <code>r2_14_overtime.py</code></strong> from the Levels skeleton. Row height
+      lets the default Group by (School) show every school without scrolling;
+      more groups scroll inside the sheet. Label This year points with <code>_004</code>;
+      if the label calc makes labels vanish (skill, "Mark label ... vanishes"),
+      ledger it and ship no labels.</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 5: Verify</strong> with assertions 11 to 14. Expected: <code>verify rc=0</code>.</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 6: Mutants:</strong> a year filter added to Over time; the Window filter
+      left on it. Expected: FAIL on each.</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 7: Repack, publish, render</strong> Overview at ELA for Show = Over time,
+      Group by School, unfiltered and for the <code>NOTES.md</code> grade.</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 8: Read.</strong> Each school's This year PM1 and PM2 points equal
+      <code>expected.md</code>; the navy line stops at PM2; a group with no last-year rows
+      has no grey line; the other three Show options still render as in Task 4.</li>
+</ul>
+<h3 id="task-6-new-vs-returning-6">Task 6: New vs returning (§6)</h3>
+<p><strong>Files:</strong></p>
+<ul>
+<li>Create: <code>$wb/edits/r2_15_newret.py</code>, <code>$wb/edits/r2_15_assert.py</code></li>
+<li>Output: <code>$wb/r2/out/15_newret.twb</code></li>
+</ul>
+<p><strong>Interfaces:</strong></p>
+<ul class="task-list">
+<li>Consumes: <code>[Parameter 1]</code>, <code>[Parameter 4]</code>, the Group calc, Student group
+  filter <code>_08</code>, both roster sheets.</li>
+<li>
+<p>Produces: <code>[Calculation_9000000000000000008]</code> "New" =
+  <code>IF [is_new_to_kipp] THEN 'New' END</code>, a roster column on both rosters right
+  after ESOL.</p>
+</li>
+<li class="task-list-item">
+<p><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 1: Write <code>r2_15_assert.py</code>.</strong></p>
+</li>
+<li><code>[Parameter 4]</code> members: All, ESE, ESOL, Lowest 25%, New to KIPP, Returning.
+    <code>_08</code> has <code>WHEN 'New to KIPP' THEN [is_new_to_kipp]</code> and
+    <code>WHEN 'Returning' THEN NOT [is_new_to_kipp]</code>.</li>
+<li><code>[Parameter 1]</code> ends with "New / Returning"; the Group calc has
+    <code>WHEN 'New / Returning' THEN (IF [is_new_to_kipp] THEN 'New to KIPP' ELSE 'Returning' END)</code>.</li>
+<li>Both rosters have <code>_008</code> on rows right after <code>is_esol</code>, header "New".</li>
+<li>Every bar or roster sheet that already has a <code>&lt;customized-tooltip&gt;</code> gains a
+    run <code>New to KIPP: first year at KIPP Miami</code>, its earlier runs unchanged; no
+    sheet gains a <code>&lt;customized-tooltip&gt;</code> it lacked (§6: add a run, don't
+    rebuild; <code>Overview - Learning gains</code> has none today).</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 2: Watch it fail</strong> on <code>14_overtime.twb</code>.</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 3: Write <code>r2_15_newret.py</code>.</strong> The New column is about 45 px.
+      Tooltip line: a line-break run then the static run, copying the sheet's
+      run attributes.</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 4: Verify</strong> with assertions 11 to 15. Expected: <code>verify rc=0</code>.</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 5: Mutants:</strong> <code>NOT</code> dropped from the Returning branch; a tooltip
+      run removed from Levels. Expected: FAIL on each.</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 6: Repack, publish, render</strong> Overview at ELA PM2 with Student group
+      New to KIPP, Returning and All, and Group by New / Returning; My students
+      for the <code>NOTES.md</code> section.</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 7: Read.</strong> The Proficient tile's tested count for New plus
+      Returning equals All, and each equals <code>expected.md</code> (Review Focus 3); the
+      New / Returning bars show two groups; both rosters show the New column
+      unclipped.</li>
+</ul>
+<h3 id="task-7-sublevel-labels-in-both-rosters-7">Task 7: Sublevel labels in both rosters (§7)</h3>
+<p><strong>Files:</strong></p>
+<ul>
+<li>Create: <code>$wb/edits/r2_16_sublabels.py</code>, <code>$wb/edits/r2_16_assert.py</code></li>
+<li>Output: <code>$wb/r2/out/16_sublabels.twb</code></li>
+</ul>
+<p><strong>Interfaces:</strong></p>
+<ul class="task-list">
+<li>Consumes: the eight-label mapping from Task 3, both rosters' PM1, PM2 and Last
+  spring columns.</li>
+<li>Produces:</li>
+<li><code>[Calculation_9000000000000000009]</code> "PM1 sublevel" and
+    <code>[Calculation_9000000000000000010]</code> "PM2 sublevel":
+    <code>IFNULL(CASE { FIXED [student_number], [fsa_subject], [academic_year] : MAX(IF [administration_window] = '&lt;PM1|PM2&gt;' AND [Calculation_8800000000000000005] THEN [fast_sublevel_number] END) } WHEN 1 THEN 'Low L1' ... WHEN 8 THEN 'L5' END, '—')</code>.</li>
+<li>
+<p><code>[Calculation_9000000000000000011]</code> "Last spring sublevel": the same <code>CASE</code>
+    on row-level <code>[prev_pm3_sublevel_number]</code>, <code>IFNULL</code> to <code>—</code>.</p>
+</li>
+<li class="task-list-item">
+<p><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 1: Write <code>r2_16_assert.py</code>.</strong> The three calcs as above (Task 2's
+      FIXED assertion still covers <code>_009</code> and <code>_010</code>); both rosters show them in
+      place of their PM1, PM2 and Last spring fields, each column about 60 px;
+      <code>Last spring</code> reads <code>prev_pm3_sublevel_number</code>.</p>
+</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 2: Watch it fail</strong> on <code>15_newret.twb</code>.</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 3: Write <code>r2_16_sublabels.py</code>.</strong> Leave PM1 level and PM2 level in
+      the datasource; other calcs read them.</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 4: Verify</strong> with assertions 11 to 16. Expected: <code>verify rc=0</code>.</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 5: Mutant:</strong> one roster still on <code>_30</code>. Expected: FAIL.</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 6: Repack, publish, render</strong> My students for the <code>NOTES.md</code>
+      section, and Overview filtered to the <code>NOTES.md</code> school and grade (the
+      Overview roster still lists students until Task 8).</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 7: Read.</strong> In both rosters "High L1" fits without <code>...</code>, and a
+      student with no PM2 score shows <code>—</code>.</li>
+</ul>
+<h3 id="task-8-one-roster-action-empty-roster-fixed-roster-columns-5">Task 8: One roster action, empty roster, FIXED roster columns (§5)</h3>
+<p><strong>Files:</strong></p>
+<ul>
+<li>Create: <code>$wb/edits/r2_17_action.py</code>, <code>$wb/edits/r2_17_assert.py</code></li>
+<li>Output: <code>$wb/r2/out/17_action.twb</code></li>
+</ul>
+<p><strong>Interfaces:</strong></p>
+<ul class="task-list">
+<li>Consumes: the four Overview actions (<code>FAST bars &gt; Roster</code> and the three tile
+  actions), zones <code>1009</code>, <code>1010</code>, <code>1011</code>; Learning gain status
+  <code>[Calculation_8900000000000000010]</code> and Points to a gain <code>_11</code>; Task 7's
+  <code>_009</code> and <code>_010</code>, already on the roster.</li>
+<li>
+<p>Produces: one action <code>Overview &gt; Roster</code>, the only action targeting the
+  Overview roster. Task 10's checklist clicks it.</p>
+</li>
+<li class="task-list-item">
+<p><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 1: Write <code>r2_17_assert.py</code>.</strong></p>
+</li>
+<li>Exactly one action has target <code>Overview</code> and a <code>special-fields</code> param on the
+    Overview dashboard: caption <code>Overview &gt; Roster</code>,
+    <code>&lt;source dashboard='Overview' type='sheet'&gt;</code> with <code>exclude-sheet</code> for
+    <code>Overview - Title</code>, <code>Overview - Roster</code> and <code>Overview - Sublevel legend</code>
+    only; params in order <code>exclude</code>, <code>on-empty</code> (<code>none</code>), <code>special-fields</code>
+    (<code>all</code>), <code>target</code> (<code>Overview</code>); <code>exclude</code> lists every Overview sheet but the
+    roster; activation <code>on-select</code>, <code>auto-clear='true'</code>.</li>
+<li>No roster column calc on <code>Overview - Roster</code> tests <code>administration_window</code>,
+    directly or through In selected window <code>_03</code>, outside a FIXED (Review Focus
+    4).</li>
+<li>Zone <code>1009</code> is fixed near 450 px; text zone <code>1010</code> reads
+    <code>Students · Click a big number, bar, segment or point to list students</code>;
+    Overview height is under 1300 px.</li>
+<li>The My students actions are unchanged from <code>16_sublabels.twb</code>.</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 2: Watch it fail</strong> on <code>16_sublabels.twb</code>.</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 3: Write <code>r2_17_action.py</code>.</strong> First diff the four actions' params;
+      anything but the source differing is a stop-and-rule. Then keep
+      <code>FAST     bars &gt; Roster</code> renamed, add the <code>on-empty</code> param, rewrite the
+      exclusions, delete the three tile actions. Switch the roster's Learning
+      gain and Points to gain fields to <code>89..10</code> and <code>89..11</code>. Fix zone <code>1009</code>,
+      set the heading, and shrink the dashboard: recompute every zone's <code>y</code>/<code>h</code>
+      for the new height so fixed zones keep their pixel size.</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 4: Verify</strong> with assertions 11 to 17. Expected: <code>verify rc=0</code>. If
+      <code>check_geometry.py</code> flags gaps only because the page height rescaled the
+      units, compare those gaps in pixels by hand and ledger the result.</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 5: Mutants:</strong> an extra tile action restored; <code>on-empty</code> dropped;
+      <code>Overview - Over time</code> added to <code>exclude-sheet</code>. Expected: FAIL on each.</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 6: Repack, publish, render</strong> Overview at ELA PM2 default.</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 7: Read.</strong> The roster card is empty under its heading on first
+      load; nothing clips at the page bottom; the chart card is unchanged.</li>
+</ul>
+<h3 id="task-9-my-students-chip-order-8">Task 9: My students chip order (§8)</h3>
+<p><strong>Files:</strong></p>
+<ul class="task-list">
+<li>Create: <code>$wb/edits/r2_18_chips.py</code>, <code>$wb/edits/r2_18_assert.py</code></li>
+<li>
+<p>Output: <code>$wb/r2/out/18_chips.twb</code></p>
+</li>
+<li class="task-list-item">
+<p><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 1: Write <code>r2_18_assert.py</code>.</strong> On the My students sheet that holds
+      the reporting-category chip columns, the column order puts "No category
+      scores" after every category (an explicit sort on the Category column
+      field with that value last).</p>
+</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 2: Watch it fail</strong> on <code>17_action.twb</code>.</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 3: Write <code>r2_18_chips.py</code>.</strong> Keep the categories' current order.</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 4: Verify</strong> with assertions 11 to 18. Expected: <code>verify rc=0</code>.</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 5: Mutant:</strong> the sort removed. Expected: FAIL.</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 6: Repack, publish, render</strong> My students for the <code>NOTES.md</code>
+      section, ELA and Math.</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 7: Read.</strong> "No category scores" is the last column in both.</li>
+</ul>
+<h3 id="task-10-full-review-and-hand-over">Task 10: Full review and hand-over</h3>
+<p><strong>Files:</strong></p>
+<ul class="task-list">
+<li>Create: <code>$wb/r2/CHECKLIST.md</code></li>
+<li>Modify: <code>$nw</code> (open the docs PR)</li>
+<li>
+<p>Delete: <code>$wt/tests/test_zz_miami_fast_wb_r2.py</code></p>
+</li>
+<li class="task-list-item">
+<p><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 1: Full render pass</strong> on <code>18_chips.twbx</code> as published: every render
+      the spec's Verification section lists. Read each crop for <code>####</code>, <code>...</code>,
+      missing legend entries, overlaps and literal <code>[federated</code> tokens.
+      Expected: none. Any number compared in Tasks 2 to 7 re-read once more.</p>
+</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 2: Write <code>r2/CHECKLIST.md</code></strong> for the owner: the empty roster on
+      first load; a click on each source (each tile, a Levels bar, a Sublevels
+      segment, a Learning gains bar, a This year Over time point) fills the
+      roster; a Last year point leaves it empty; a second click replaces the
+      first; the tooltip line on a bar and a roster cell; the dashed line if
+      Task 5 fell back; the Desktop open of the <code>.twbx</code>; re-embed the
+      credentials.</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 3: Delete the throwaway harness</strong> and confirm
+      <code>git -C $wt status     --short tests/</code> is clean.</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 4: Docs PR.</strong> Push <code>$nw</code> and open a PR from
+      <code>.github/pull_request_template.md</code> with the spec and this plan,
+      <code>Refs #6570</code>. Expected: the PR shows two files changed.</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 5: Hand over</strong> in chat: the <code>.twbx</code> path, the review copy, what was
+      verified by render and by number, what was inferred, the revision before
+      the first publish of this round, the extract's <code>updated_at</code>, the
+      checklist, and the rulings from the ledger. Production stays the earlier
+      plan's Task 11, with both confirmations.</li>
+</ul>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+    <div class="md-copyright__highlight">
+      Copyright &copy; KIPP TEAM & Family Schools
+    </div>
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../../..", "features": ["content.action.edit", "content.code.copy", "navigation.instant", "navigation.indexes", "navigation.sections", "navigation.tabs", "navigation.tabs.sticky", "navigation.top", "search.highlight", "search.suggest", "toc.follow"], "search": "../../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../../../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>
