@@ -50,10 +50,16 @@ async function main() {
     const [sql, params] = payload.sql.sql;
     return inlineParams(sql, params);
   };
-  // `queries` compiles many in 1 model load: {"sqls": [...]}, in order.
-  const out = input.queries
-    ? { sqls: await Promise.all(input.queries.map(compileOne)) }
-    : { sql: await compileOne(input.query) };
+  // `queries` compiles many in 1 model load: {"sqls": [...]}, in order. One at
+  // a time: about 15 concurrent compiles get the process killed by SIGTERM.
+  let out;
+  if (input.queries) {
+    const sqls = [];
+    for (const query of input.queries) sqls.push(await compileOne(query));
+    out = { sqls };
+  } else {
+    out = { sql: await compileOne(input.query) };
+  }
   // The server core keeps timers alive; exit once the SQL is flushed.
   process.stdout.write(JSON.stringify(out), () => process.exit(0));
 }

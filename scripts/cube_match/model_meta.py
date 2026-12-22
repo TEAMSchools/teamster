@@ -338,7 +338,9 @@ def sql_fingerprints(view_members: list[str], cube_dir: Path) -> dict[str, str]:
         check=False,
     )
     if proc.returncode != 0:
-        raise RuntimeError(f"compile-sql.js failed: {proc.stderr.strip()}")
+        raise RuntimeError(
+            f"compile-sql.js failed (exit {proc.returncode}): {proc.stderr.strip()}"
+        )
     # Cube can print a warning on stdout first; the JSON is the last line.
     sqls = json.loads(proc.stdout.strip().splitlines()[-1])["sqls"]
     return {
