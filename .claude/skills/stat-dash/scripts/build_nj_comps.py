@@ -119,9 +119,12 @@ SUBGROUPS = {
         "Subgroup",
         "Students With Disabilities",
     ),
-    # ML is current MLs only, as the sheet has always carried it
-    ("Subgroup", "Current - Ml"): ("Subgroup", "ML"),
-    ("Subgroup", "Current - Njml"): ("Subgroup", "ML"),
+    # ML is NJDOE's all-learner group, current plus former MLs. KTAF's own ML
+    # group follows NJDOE's definition, so both sides of a comparison count the
+    # same students. NJDOE's wording for it changed over the years.
+    ("Subgroup", "English Language Learners"): ("Subgroup", "ML"),
+    ("Subgroup", "English Learners"): ("Subgroup", "ML"),
+    ("Subgroup", "Multilingual Learners"): ("Subgroup", "ML"),
     ("Subgroup", "Economically Disadvantaged"): (
         "Subgroup",
         "Economically Disadvantaged",
@@ -138,7 +141,13 @@ SUBGROUPS = {
 IGNORED_SUBGROUPS = {
     ("Gender", "Non-Binary/Undesignated"),
     ("Race/Ethnicity", "Declined-To-Report"),
-    ("Subgroup", "Multilingual Learners"),  # current + former
+    # current and former MLs on their own; ML loads the group of both
+    ("Subgroup", "Current - ELL"),
+    ("Subgroup", "Current - Ell"),
+    ("Subgroup", "Current - Ml"),
+    ("Subgroup", "Current - Njml"),
+    ("Subgroup", "Former - ELL"),
+    ("Subgroup", "Former - Ell"),
     ("Subgroup", "Former - Ml"),
     ("Subgroup", "Former - Njml"),
     ("Subgroup", "Multilingual Learner (Ml)- Yes"),
@@ -190,11 +199,13 @@ TELLTALE = {
 
 # family -> (the value loaded, a second NJDOE value that counts nearly the same
 # testers). Where the loaded count falls well short of the second one, the
-# loaded field went unrecorded for that district. The 2024-25 files carry no
-# second value, so the check runs from 2025-26 on.
+# loaded field went unrecorded for that district. ML-Yes counts about the
+# current MLs alone, so the ML group, which adds former MLs, should not fall
+# below it. Files before 2025-26 carry no second value, so the check runs from
+# 2025-26 on.
 SECOND_FIELD = {
     "ML": (
-        ("Subgroup", "Current - Njml"),
+        ("Subgroup", "Multilingual Learners"),
         ("Subgroup", "Multilingual Learner (Ml)- Yes"),
     ),
     "disability": (

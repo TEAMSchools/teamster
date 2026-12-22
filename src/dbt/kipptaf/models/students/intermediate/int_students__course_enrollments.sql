@@ -1033,6 +1033,26 @@ select
     ) as rn_core_subject_year,
 
     if(
+        discipline is not null,
+        row_number() over (
+            partition by
+                _dbt_source_project,
+                students_student_number,
+                cc_academic_year,
+                discipline
+            order by
+                is_dropped_section asc,
+                is_term_started desc,
+                is_core_section_candidate desc,
+                cc_dateenrolled desc,
+                last_enrolled_date desc,
+                section_enrolled_count desc,
+                cc_dcid asc
+        ),
+        null
+    ) as rn_discipline_year,
+
+    if(
         is_ccr_schedule_candidate,
         row_number() over (
             partition by

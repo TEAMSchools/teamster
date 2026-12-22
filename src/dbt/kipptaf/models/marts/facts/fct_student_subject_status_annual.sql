@@ -11,6 +11,7 @@ with
 select
     sy.academic_year,
     sy.discipline,
+    sy.is_magoosh,
 
     {{
         dbt_utils.generate_surrogate_key(
@@ -31,6 +32,9 @@ select
 
     -- 2025 is the first year of the 4-bucket model; no assignment means Bucket 4
     if(sy.academic_year >= 2025, coalesce(ba.bucket, 'Bucket 4'), null) as bucket,
+
+    -- Magoosh exempts its subject, and the SIPPS course exempts both
+    sy.is_magoosh or sy.is_sipps as is_iready_exempt,
 
     -- Low 25: below the 25.5th percentile on last spring's FAST PM3
     if(sy.fast_dynamic_percentile_rank < .255, true, false) as is_prior_year_low_25,

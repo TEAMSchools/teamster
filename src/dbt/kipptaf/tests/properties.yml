@@ -1541,6 +1541,21 @@ data_tests:
       any date.
     config:
       severity: error
+  - name: int_assessments__state_scores__test_band_differs_from_school
+    description: >-
+      Lists New Jersey state scores whose test band (ES, MS or HS) differs from
+      the level of the school the student was enrolled in that year, in a grade
+      the school did not serve. A school, year and grade with 10 or more
+      enrolled students counts as served, so a cohort in a grade the school used
+      to serve is not listed. The band comes from the test, so a listed row
+      changes no reported number. Fix it in the SIS: the student's enrollment
+      that year is at the wrong school or grade.
+    config:
+      severity: warn
+      meta:
+        dagster:
+          ref:
+            name: int_assessments__state_scores
   - name: fct_survey_responses__unique_response_key
     description: >-
       Fails when 2 rows of fct_survey_responses share a survey_response_key. A
