@@ -4568,3 +4568,35 @@ rules:
     task: https://app.asana.com/1/913513768672/task/1221672379256481
     sheets:
       - LP - Report Card Audit
+  - id: past-year-current-round
+    text: >-
+      For a past academic year the dashboard still shows a current Progress
+      Monitoring round; Cube shows no current round outside the current year.
+      The analyst decided a past year has no current round, so the dashboard
+      should drop those rows.
+    higher: dashboard
+    students: |-
+      SELECT DISTINCT CAST(s AS STRING) AS student
+      FROM kipptaf_tableau.rpt_tableau__dibels_dashboard,
+        UNNEST([student_number, schedule_student_number]) AS s
+      WHERE expected_round_selection = 'Current' AND s IS NOT NULL
+        AND academic_year < (
+          SELECT MAX(academic_year)
+          FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
+        )
+    expected: [3500, 5500]
+    kind: dashboard_fix
+    task: https://app.asana.com/1/913513768672/project/1213735218595734/task/1221769164285520
+    sheets:
+      - Region Overview PM - Student Count
+      - Region Overview PM Aim - BAN 1
+      - Region Overview PM Aim - BAN 2
+      - Region Overview PM Aim - BAN 3
+      - Region Overview PM Aim - BAN 4
+      - Region Overview PM Aim - BAN 5
+      - Region Overview PM Aim - BAN 7
+      - Region Overview PM Aim - Bars
+      - Region Overview PM Aim - Repeat Misses
+      - Region Overview PM Aim - Trend
+      - LP - Participation Rates by Region (current PM round)
+      - LP - Participation Rates by School (current PM round)
