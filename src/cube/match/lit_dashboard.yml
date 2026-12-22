@@ -1461,7 +1461,8 @@ sheets:
           student_assessment_expectations_view.pct_tested: 9e010c10ddbab72e
         workbook_fingerprint: 4a5866bc3f490739
     rows_sql: |-
-      SELECT expected_test, schedule_student_number{dims}
+      SELECT expected_test, schedule_student_number{dims},
+        IF(round_test_status = 'Fully Tested', 'Tested', round_test_status) AS value_1
       FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
       WHERE model_type = 'BM' AND enroll_status = 0 AND {where} AND schedule_student_number IS NOT NULL
     student_column: schedule_student_number
@@ -1469,6 +1470,7 @@ sheets:
       dimensions:
         - student_assessment_expectations_view.administration_period
         - student_assessment_expectations_view.lea_student_identifier
+        - student_assessment_expectations_view.round_status
       filters:
         - member: student_assessment_expectations_view.enrollment_status
           operator: equals
@@ -1725,7 +1727,8 @@ sheets:
           student_assessment_expectations_view.pct_tested: 9e010c10ddbab72e
         workbook_fingerprint: b71b1019104895b6
     rows_sql: |-
-      SELECT region, schedule_student_number{dims}
+      SELECT region, schedule_student_number{dims},
+        IF(round_test_status = 'Fully Tested', 'Tested', round_test_status) AS value_1
       FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
       WHERE enroll_status = 0 AND participation_group = 'Combo'
         AND expected_round_selection = 'BOY' AND {where} AND schedule_student_number IS NOT NULL
@@ -1734,6 +1737,7 @@ sheets:
       dimensions:
         - student_assessment_expectations_view.region_name
         - student_assessment_expectations_view.lea_student_identifier
+        - student_assessment_expectations_view.round_status
       filters:
         - member: student_assessment_expectations_view.enrollment_status
           operator: equals
@@ -1823,7 +1827,8 @@ sheets:
           student_assessment_expectations_view.pct_tested: 9e010c10ddbab72e
         workbook_fingerprint: 22206fdea6c96923
     rows_sql: |-
-      SELECT school, grade_level, schedule_student_number{dims}
+      SELECT school, grade_level, schedule_student_number{dims},
+        IF(round_test_status = 'Fully Tested', 'Tested', round_test_status) AS value_1
       FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
       WHERE enroll_status = 0 AND participation_group = 'Combo'
         AND expected_round_selection = 'BOY' AND {where} AND schedule_student_number IS NOT NULL
@@ -1833,6 +1838,7 @@ sheets:
         - student_assessment_expectations_view.abbreviation
         - student_assessment_expectations_view.grade_level
         - student_assessment_expectations_view.lea_student_identifier
+        - student_assessment_expectations_view.round_status
       filters:
         - member: student_assessment_expectations_view.enrollment_status
           operator: equals
@@ -4684,3 +4690,36 @@ rules:
       - LP - Participation Rates by Region (Benchmark windows)
       - LP - Participation Rates by School (Benchmark windows)
       - School Overview BM - Participation for School
+  - id: no-tier-before-ay2025
+    text: >-
+      Cube's NJ student tier starts in academic year 2025, so an earlier year
+      has no tier in Cube, on purpose. The dashboard labels every student
+      without a tier Bucket 4, so its Bucket 4 rows for earlier years have no
+      match in Cube.
+    higher: dashboard
+    students: |-
+      SELECT DISTINCT CAST(s AS STRING) AS student
+      FROM kipptaf_tableau.rpt_tableau__dibels_dashboard,
+        UNNEST([student_number, schedule_student_number]) AS s
+      WHERE academic_year < 2025 AND nj_student_tier = 'Bucket 4'
+        AND s IS NOT NULL
+    expected: [1000, 9000]
+    kind: deliberate
+    task: null
+    sheets:
+      - Region Overview PM Aim - BAN 1
+      - Region Overview PM Aim - BAN 2
+      - Region Overview PM Aim - BAN 3
+      - Region Overview PM Aim - BAN 4
+      - Region Overview PM Aim - BAN 5
+      - Region Overview PM Aim - BAN 7
+      - Region Overview PM Aim - Bars
+      - Region Overview PM Aim - Repeat Misses
+      - Region Overview PM Aim - Trend
+      - Region Overview BM - Composite Performance by School
+      - Region Overview PM - Student Count
+      - School Overview BM - Participation for School
+      - Region Overview BM - Composite Performance Growth by School (BOY to MOY)
+      - School Overview BM - Composite Performance Growth by Teacher (BOY to
+        MOY)
+      - School Overview BM - Performance
