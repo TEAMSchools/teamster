@@ -210,6 +210,18 @@ def _key(node: yaml.MappingNode, name: str):
     return next(((k, v) for k, v in node.value if k.value == name), None)
 
 
+def _items(node, name: str) -> list:
+    """The child nodes of a mapping key's sequence; [] when it is absent."""
+    found = _key(node, name) if isinstance(node, yaml.MappingNode) else None
+    return list(found[1].value) if found and isinstance(found[1].value, list) else []
+
+
+def _scalar(node, name: str) -> str:
+    """A mapping key's scalar value; "" when it is absent."""
+    found = _key(node, name) if isinstance(node, yaml.MappingNode) else None
+    return str(found[1].value) if found and isinstance(found[1].value, str) else ""
+
+
 def _set_text(text: str, find, block: dict | None) -> str:
     """Return `text` with `meta.validation` set (or removed) on the mapping
     `find(root)` returns."""
@@ -217,8 +229,8 @@ def _set_text(text: str, find, block: dict | None) -> str:
     item = find(yaml.compose(text))
     column = item.value[0][0].start_mark.column
     meta = _key(item, "meta")
+    meta_line = meta[0].start_mark.line if meta is not None else -1
     if meta is not None:
-        meta_line = meta[0].start_mark.line
         old = (
             _key(meta[1], "validation")
             if isinstance(meta[1], yaml.MappingNode)
@@ -254,10 +266,10 @@ def _set_text(text: str, find, block: dict | None) -> str:
 
 def _measure_item(cube: str, measure: str):
     def find(root):
-        for doc in _key(root, "cubes")[1].value:
-            if _key(doc, "name")[1].value == cube:
-                for m in _key(doc, "measures")[1].value:
-                    if _key(m, "name")[1].value == measure:
+        for doc in _items(root, "cubes"):
+            if _scalar(doc, "name") == cube:
+                for m in _items(doc, "measures"):
+                    if _scalar(m, "name") == measure:
                         return m
         raise ValueError(f"no measure {cube}.{measure}")
 
@@ -268,16 +280,16 @@ def _override_item(view_member: str, cube: str, measure: str):
     view_name = view_member.split(".", 1)[0]
 
     def find(root):
-        for view in _key(root, "views")[1].value:
-            if _key(view, "name")[1].value != view_name:
+        for view in _items(root, "views"):
+            if _scalar(view, "name") != view_name:
                 continue
-            for ref in _key(view, "cubes")[1].value:
-                if _key(ref, "join_path")[1].value.split(".")[-1] != cube:
+            for ref in _items(view, "cubes"):
+                if _scalar(ref, "join_path").split(".")[-1] != cube:
                     continue
-                for inc in _key(ref, "includes")[1].value:
+                for inc in _items(ref, "includes"):
                     if (
                         isinstance(inc, yaml.MappingNode)
-                        and _key(inc, "name")[1].value == measure
+                        and _scalar(inc, "name") == measure
                     ):
                         return inc
         raise ValueError(f"{view_member} has no override in {view_name}")
@@ -315,6 +327,7 @@ def sql_fingerprints(view_members: list[str], cube_dir: Path) -> dict[str, str]:
     if not view_members:
         return {}
     queries = [{"measures": [m]} for m in view_members]
+    # trunk-ignore(bandit/B603,bandit/B607): hardcoded node command, no shell
     proc = subprocess.run(
         ["node", "compile-sql.js", "model"],
         cwd=cube_dir,
@@ -336,6 +349,7 @@ def sql_fingerprints(view_members: list[str], cube_dir: Path) -> dict[str, str]:
 
 def mart_fingerprint(path: Path) -> str:
     """Return the git blob hash of a mart's `.sql` file as it is on disk."""
+    # trunk-ignore(bandit/B603,bandit/B607): hardcoded git command, no shell
     return subprocess.run(
         ["git", "hash-object", path.name],
         cwd=path.parent,
@@ -438,6 +452,7 @@ def _without_verdicts(text: str):
 
 
 def _git(repo: Path, *args: str) -> subprocess.CompletedProcess:
+    # trunk-ignore(bandit/B603,bandit/B607): hardcoded git command, no shell
     return subprocess.run(
         ["git", "-C", str(repo), *args], capture_output=True, text=True, check=False
     )
