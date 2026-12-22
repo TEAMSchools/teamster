@@ -412,3 +412,25 @@ Tracked, not built here:
   schools end on different dates.
 - Tableau layout within the mockup's structure, and how the as-of presets
   resolve to school days.
+
+## Revision 2026-12-22: any school day as the as-of date
+
+Section 6 listed only the mockup's 4 as-of presets. The data model design's
+goal, which finance reviewed, is that any school day can be the as-of date, with
+Today, Oct 15, Mar 15 and All year as presets, and the mockup's Overview
+promises its figures "on any day". This spec dropped that by omission, not by
+decision. Restored:
+
+- The As of control gains a fifth choice, "Pick a date", which reads a new Date
+  control. Each school counts as of its latest school day on or before the date,
+  as with the presets.
+- The School year control stays in charge. A date before the selected year's
+  first school day moves to that day; a date after the year's latest data date
+  moves to that date. Page titles show the date used.
+- The rule covers the Overview, Schools & grades and its roster (capped at
+  today, as the presets are), and Attrition detail, whose expected attrition
+  uses each region's latest attrition day on or before the date. Trends has no
+  as-of date.
+- Not in this revision, and listed for finance: the mockup's Survey 2 and Survey
+  3 weeks as Miami presets, and "anyone enrolled this year" as the meaning of
+  All year. The mockup's 1st of each month is covered by any date.
