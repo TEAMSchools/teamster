@@ -752,11 +752,11 @@ PM branch or the resolver.
 
 ## Cube against the dashboard: roster, growth, Internal verdict and ⏳, a baseline
 
-Measured on 2026-12-21 on a local Cube over PR #6974's model and the production
-marts, against prod `rpt_tableau__dibels_dashboard` computed with each sheet's
-own formula. Rerun it after any change to these members, to `is_expected`, or to
-the bridge or the scores fact under them. Distinct students unless a line says
-otherwise.
+Measured on 2026-12-21 on a local Cube over the branch's model and the
+production marts, against prod `rpt_tableau__dibels_dashboard` computed with
+each sheet's own formula. Rerun it after any change to these members, to
+`is_expected`, or to the bridge or the scores fact under them. Distinct students
+unless a line says otherwise.
 
 - Roster (`count_students` with `is_expected` true, `response_type` overall):
   AY2026 BOY 8,656 on both sides (8,738 without the filter); AY2025 BOY, MOY and

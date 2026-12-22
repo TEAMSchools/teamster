@@ -288,12 +288,12 @@ cubes:
       # default Met Benchmark Goal setting (#6817).
       - name: padded_benchmark_status
         description: >-
-          The Internal progress monitoring method's verdict for an expected
-          DIBELS Progress Monitoring row the method expects: Met or Not Met
-          against the padded benchmark standard, on a round row (null
-          response_type_code) for the whole round and on a measure-standard row
-          for that standard. No Data when the student has no score at that
-          level, or a score with no verdict. Null on every other row.
+          The Internal progress monitoring method's verdict for a DIBELS
+          Progress Monitoring row the method expects: Met or Not Met against the
+          padded benchmark standard, on a round row (null response_type_code)
+          for the whole round and on a measure-standard row for that standard.
+          No Data when the student has no score at that level, or a score with
+          no verdict. Null on every other row.
         sql: >-
           CASE
             WHEN NOT COALESCE({CUBE}.is_internal_expected, FALSE) THEN NULL

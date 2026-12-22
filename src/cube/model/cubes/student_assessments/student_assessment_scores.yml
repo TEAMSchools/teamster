@@ -856,19 +856,44 @@ cubes:
       # the student's rostered composites in every window and school of the
       # year, so it is the same on every row of the student's year. The ELSE
       # branch is the dashboard's: anything not 2+, 1 or 0 is negative.
+      # The level number behind the _boy/_moy/_eoy_composite_level averages.
+      # The same mapping is on first_period_proficiency_level and
+      # second_period_proficiency_level above and in dbt's
+      # int_amplify__mclass__benchmark_student_summary_unpivot; a label change
+      # goes in all of them.
+      - name: _dibels_composite_level_number
+        description: >-
+          The DIBELS Benchmark composite level as a number, from 1 (Well Below
+          Benchmark) to 4 (Above Benchmark). Null for any other level label.
+        sql: >-
+          CASE {CUBE}.proficiency_level
+            WHEN 'Well Below Benchmark' THEN 1
+            WHEN 'Below Benchmark' THEN 2
+            WHEN 'At Benchmark' THEN 3
+            WHEN 'Above Benchmark' THEN 4
+          END
+        type: number
+        public: false
+        meta:
+          contains_pii: true
+
       - name: dibels_composite_growth_boy_to_moy
         description: >-
           The student's DIBELS Benchmark composite growth from BOY to MOY in the
           school year: 2+ Level Growth, 1 Level Growth, No Change or 1+ Negative
           Growth, or Missing Assessment when the student has no rostered
-          composite in 1 or both windows. The same on every DIBELS Benchmark row
-          of the student's year; null for every other source and DIBELS Progress
-          Monitoring.
+          composite in 1 or both windows. As in the workbook, any change other
+          than 2 or more, 1 or 0 levels reads 1+ Negative Growth. The same on
+          every DIBELS Benchmark row of the student's year; null for every other
+          source and DIBELS Progress Monitoring.
         sql: >-
           CASE
-            WHEN {student_assessments.assessment_type} IS DISTINCT FROM 'dibels'
-              OR {student_assessment_administrations.test_type}
-                IS DISTINCT FROM 'Benchmark'
+            WHEN NOT COALESCE(
+                {student_assessments.assessment_type} = 'dibels'
+                AND {student_assessment_administrations.test_type} =
+          'Benchmark',
+                FALSE
+              )
               THEN NULL
             WHEN
               {student_subjects_annual._dibels_composite_change_boy_to_moy}
@@ -907,14 +932,18 @@ cubes:
           The student's DIBELS Benchmark composite growth from BOY to EOY in the
           school year: 2+ Level Growth, 1 Level Growth, No Change or 1+ Negative
           Growth, or Missing Assessment when the student has no rostered
-          composite in 1 or both windows. The same on every DIBELS Benchmark row
-          of the student's year; null for every other source and DIBELS Progress
-          Monitoring.
+          composite in 1 or both windows. As in the workbook, any change other
+          than 2 or more, 1 or 0 levels reads 1+ Negative Growth. The same on
+          every DIBELS Benchmark row of the student's year; null for every other
+          source and DIBELS Progress Monitoring.
         sql: >-
           CASE
-            WHEN {student_assessments.assessment_type} IS DISTINCT FROM 'dibels'
-              OR {student_assessment_administrations.test_type}
-                IS DISTINCT FROM 'Benchmark'
+            WHEN NOT COALESCE(
+                {student_assessments.assessment_type} = 'dibels'
+                AND {student_assessment_administrations.test_type} =
+          'Benchmark',
+                FALSE
+              )
               THEN NULL
             WHEN
               {student_subjects_annual._dibels_composite_change_boy_to_eoy}
@@ -945,14 +974,18 @@ cubes:
           The student's DIBELS Benchmark composite growth from MOY to EOY in the
           school year: 2+ Level Growth, 1 Level Growth, No Change or 1+ Negative
           Growth, or Missing Assessment when the student has no rostered
-          composite in 1 or both windows. The same on every DIBELS Benchmark row
-          of the student's year; null for every other source and DIBELS Progress
-          Monitoring.
+          composite in 1 or both windows. As in the workbook, any change other
+          than 2 or more, 1 or 0 levels reads 1+ Negative Growth. The same on
+          every DIBELS Benchmark row of the student's year; null for every other
+          source and DIBELS Progress Monitoring.
         sql: >-
           CASE
-            WHEN {student_assessments.assessment_type} IS DISTINCT FROM 'dibels'
-              OR {student_assessment_administrations.test_type}
-                IS DISTINCT FROM 'Benchmark'
+            WHEN NOT COALESCE(
+                {student_assessments.assessment_type} = 'dibels'
+                AND {student_assessment_administrations.test_type} =
+          'Benchmark',
+                FALSE
+              )
               THEN NULL
             WHEN
               {student_subjects_annual._dibels_composite_change_moy_to_eoy}
@@ -1280,13 +1313,7 @@ cubes:
         description: >-
           The average DIBELS Benchmark composite level, from 1 (Well Below
           Benchmark) to 4 (Above Benchmark), over the rostered BOY composites.
-        sql: >-
-          CASE {CUBE}.proficiency_level
-            WHEN 'Well Below Benchmark' THEN 1
-            WHEN 'Below Benchmark' THEN 2
-            WHEN 'At Benchmark' THEN 3
-            WHEN 'Above Benchmark' THEN 4
-          END
+        sql: "{_dibels_composite_level_number}"
         type: avg
         public: false
         filters:
@@ -1304,13 +1331,7 @@ cubes:
         description: >-
           The average DIBELS Benchmark composite level, from 1 (Well Below
           Benchmark) to 4 (Above Benchmark), over the rostered MOY composites.
-        sql: >-
-          CASE {CUBE}.proficiency_level
-            WHEN 'Well Below Benchmark' THEN 1
-            WHEN 'Below Benchmark' THEN 2
-            WHEN 'At Benchmark' THEN 3
-            WHEN 'Above Benchmark' THEN 4
-          END
+        sql: "{_dibels_composite_level_number}"
         type: avg
         public: false
         filters:
@@ -1328,13 +1349,7 @@ cubes:
         description: >-
           The average DIBELS Benchmark composite level, from 1 (Well Below
           Benchmark) to 4 (Above Benchmark), over the rostered EOY composites.
-        sql: >-
-          CASE {CUBE}.proficiency_level
-            WHEN 'Well Below Benchmark' THEN 1
-            WHEN 'Below Benchmark' THEN 2
-            WHEN 'At Benchmark' THEN 3
-            WHEN 'Above Benchmark' THEN 4
-          END
+        sql: "{_dibels_composite_level_number}"
         type: avg
         public: false
         filters:
