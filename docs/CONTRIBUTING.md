@@ -54,10 +54,11 @@ Skipped on draft PRs.
 
 **Claude Code Review** — posts an automated code review comment when the PR is
 opened or marked ready for review. Review the comment and address valid
-feedback; dismiss false positives with a brief reply explaining why. Claude is
-advisory — use your judgement, but don't ignore it. You can also tag **Claude**
-in a PR comment to ask it to investigate a CI failure or answer questions about
-the change.
+feedback; dismiss false positives with a brief reply explaining why. A finding
+that cites a rule in a `.claude/rules/` file is fixed or left open for the
+rule's owner, never dismissed; use your judgement on the rest. You can also tag
+**Claude** in a PR comment to ask it to investigate a CI failure or answer
+questions about the change.
 
 ### Merge conflicts
 

@@ -413,11 +413,13 @@ In Cube the tiles are the `count_aimline_` and `pct_aimline_` measures on
 marts and Cube call the aimline method the progress goal method
 (`is_progress_goal_met`, `progress_goal_score` and so on, renamed from
 `aimline_*` on 2026-12-14); the intermediates and the extract keep `aimline_*`.
-Its `count_aimline_round_incomplete` reads round rows only, so the ⏳ tile's
-measure-standard overlap has no Cube twin; expect that difference in validation.
-Name the level on every Cube query (`response_type_code` null for the round, a
-measure standard otherwise); a query mixing the two counts a student once per
-level.
+Its `count_aimline_round_incomplete` follows the ⏳ tile at both levels: round
+rows read Round Incomplete, and a measure-standard row counts a student who sat
+that standard in an unfinished round, overlap included. It reads the round's
+`overall` score through `student_assessment_overall_scores`; do not rebuild it
+from the measure row's own scores, which never reach the round. Name the level
+on every Cube query (`response_type_code` null for the round, a measure standard
+otherwise); a query mixing the two counts a student once per level.
 
 **The Category Status Over Time line has its own window.** It needs every round
 in a season, so it cannot use the Admin Window filter. A Trend Window control

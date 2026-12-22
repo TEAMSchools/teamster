@@ -636,6 +636,10 @@ TWINS.update(
         ]
     }
 )
+TWINS[("student_assessment_overall_scores", "assessment_score_key")] = (
+    "fct_assessment_scores_enrollment_scoped",
+    "assessment_score_key",
+)
 TWINS[("student_assessment_comparisons", "sum_students_tested")] = (
     _COMPARISONS_FACT,
     "total_students",

@@ -167,7 +167,9 @@ acceptable; both forms are `config.meta.contains_pii: true`.
   the Cube MCP call log. Reference keys (location, region, term, course,
   section, assessment, goal) and the rest of tiers 4 through 6 are `false`. The
   "do not tag" above applies to other models. An untagged column fails the Cube
-  sync check.
+  sync check. A key this list does not name (a `_date_key`) is undecided: tag it
+  `true` until Compliance answers, list it in the PR for Compliance, and do not
+  settle it by matching sibling marts.
 - **A PII-heavy new model** gets a one-line confirmation of scope with the user
   before tagging: direct-only, or direct plus student-level content. The default
   when no one answers is tiers 1 through 3.

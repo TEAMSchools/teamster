@@ -37,6 +37,18 @@ cubes:
           {student_assessment_scores}.response_type_code)
         relationship: one_to_many
 
+      # The round's overall score row, for a measure-standard expectation,
+      # which the join above never reaches. Read only by
+      # _overall_progress_goal_category.
+      - name: student_assessment_overall_scores
+        sql: >
+          {student_assessment_overall_scores}.student_section_enrollment_key =
+          {CUBE}.student_section_enrollment_key AND
+          {student_assessment_overall_scores}.assessment_administration_key =
+          {CUBE}.assessment_administration_key AND
+          {student_assessment_overall_scores}.response_type = 'overall'
+        relationship: one_to_many
+
       # The goal matched in dbt for this expectation. Scores reach goals only
       # through this join.
       - name: student_assessment_goals
@@ -238,6 +250,66 @@ cubes:
         public: true
         meta:
           contains_pii: true
+
+      - name: _overall_progress_goal_category
+        description: >-
+          T&L's progress goal round bucket from the round's overall score, on
+          every row of the round, measure-standard rows included.
+        sql: "{student_assessment_overall_scores._progress_goal_category}"
+        type: string
+        sub_query: true
+        public: false
+        meta:
+          contains_pii: true
+
+      - name: _round_padded_benchmark_status
+        description: >-
+          Met or Not Met against the padded benchmark standard, from the round's
+          overall score.
+        sql: "{student_assessment_scores._round_padded_benchmark_status}"
+        type: string
+        sub_query: true
+        public: false
+        meta:
+          contains_pii: true
+
+      - name: _standard_padded_benchmark_status
+        description: >-
+          Met or Not Met against the padded benchmark standard, from the measure
+          standard's score.
+        sql: "{student_assessment_scores._standard_padded_benchmark_status}"
+        type: string
+        sub_query: true
+        public: false
+        meta:
+          contains_pii: true
+
+      # The Literacy Dashboard's Region Overview PM - Met Goal sheet, on its
+      # default Met Benchmark Goal setting (#6817).
+      - name: padded_benchmark_status
+        description: >-
+          The Internal progress monitoring method's verdict for a DIBELS
+          Progress Monitoring row the method expects: Met or Not Met against the
+          padded benchmark standard, on a round row (null response_type_code)
+          for the whole round and on a measure-standard row for that standard.
+          No Data when the student has no score at that level, or a score with
+          no verdict. Null on every other row.
+        sql: >-
+          CASE
+            WHEN NOT COALESCE({CUBE}.is_internal_expected, FALSE) THEN NULL
+            WHEN {CUBE}.response_type_code IS NULL
+              THEN COALESCE({_round_padded_benchmark_status}, 'No Data')
+            ELSE COALESCE({_standard_padded_benchmark_status}, 'No Data')
+          END
+        type: string
+        public: true
+        meta:
+          contains_pii: true
+          ai_context: >-
+            Filter response_type_code to null for round results or to a measure
+            standard for that standard's results; a query mixing the two counts
+            a student once per level. Count with count_internal_students, or
+            read pct_students_by_padded_benchmark_status grouped by it.
 
     # The bridge is 1 row per student section enrollment and administration,
     # and also holds internal, state and DIBELS PM expectations. Every count
@@ -449,11 +521,15 @@ cubes:
             standard; a query without that filter counts a student once per
             level, so the shares can add past 100%.
 
+      # The Literacy Dashboard's Round Incomplete BAN (#6817) follows its
+      # Granularity filter: at round level every student whose round is
+      # incomplete, at a measure standard only those who sat that standard.
       - name: count_aimline_round_incomplete
         description: >-
-          Grain: DIBELS Progress Monitoring, aimline method, round rows only.
-          Distinct students whose round progress_goal_category reads Round
-          Incomplete: they sat part of the round.
+          Grain: DIBELS Progress Monitoring, aimline method only. Distinct
+          students who sat part of the round, so the round reads Round
+          Incomplete: on a round row every such student, and on a
+          measure-standard row only those who sat that measure standard.
         sql: "{students.student_key}"
         type: count_distinct
         filters:
@@ -462,11 +538,20 @@ cubes:
               {student_assessment_administrations.test_type} = 'Progress
               Monitoring'
           - sql: "{CUBE}.is_progress_goal_expected"
-          - sql: "{CUBE}.response_type_code IS NULL"
-          - sql: "{progress_goal_category} = 'Round Incomplete'"
+          - sql: >-
+              CASE
+                WHEN {CUBE}.response_type_code IS NULL
+                  THEN {progress_goal_category} = 'Round Incomplete'
+                ELSE {round_status} = 'Tested'
+                  AND {_overall_progress_goal_category} = 'Round Incomplete'
+              END
         public: true
         meta:
           contains_pii: false
+          ai_context: >-
+            Filter response_type_code to null for round results or to 1 measure
+            standard; a query without that filter counts a student once per
+            level, so the shares can add past 100%.
 
       - name: count_aimline_not_tested
         description: >-
@@ -583,8 +668,9 @@ cubes:
         meta:
           contains_pii: false
           ai_context: >-
-            Its numerator counts round rows only; filter response_type_code to
-            null so the denominator counts the same rows.
+            Filter response_type_code to null for round results or to 1 measure
+            standard; a query without that filter counts a student once per
+            level, so the shares can add past 100%.
 
       - name: pct_aimline_not_tested
         description: >-
@@ -658,3 +744,63 @@ cubes:
             Its numerator counts measure-standard rows only; filter
             response_type_code to 1 measure standard so the denominator counts
             the same rows.
+
+      - name: count_internal_students
+        description: >-
+          Grain: DIBELS Progress Monitoring, Internal method only. Distinct
+          students the Internal method expects to test; the denominator of
+          pct_students_by_padded_benchmark_status.
+        sql: "{students.student_key}"
+        type: count_distinct
+        filters:
+          - sql: "{student_assessments.assessment_type} = 'dibels'"
+          - sql: >-
+              {student_assessment_administrations.test_type} = 'Progress
+              Monitoring'
+          - sql: "{CUBE}.is_internal_expected"
+        public: true
+        meta:
+          contains_pii: false
+          ai_context: >-
+            Filter response_type_code to null for round results or to 1 measure
+            standard; a query without that filter counts a student once per
+            level, so the shares can add past 100%.
+
+      # Internal verdict shares (#6817), built like
+      # pct_students_by_aimline_category.
+      - name: _count_internal_students_all_statuses
+        description: >-
+          count_internal_students over every padded_benchmark_status of the
+          query's other dimensions. Denominator of
+          pct_students_by_padded_benchmark_status.
+        multi_stage: true
+        sql: "{count_internal_students}"
+        type: sum
+        grain:
+          exclude:
+            - padded_benchmark_status
+        public: false
+        meta:
+          contains_pii: false
+
+      - name: pct_students_by_padded_benchmark_status
+        description: >-
+          Grain: DIBELS Progress Monitoring, Internal method only. Of the
+          students the Internal method expects, the percent in each
+          padded_benchmark_status: Met, Not Met or No Data. Read it grouped by
+          padded_benchmark_status.
+        multi_stage: true
+        sql:
+          "1.0 * {count_internal_students} /
+          NULLIF({_count_internal_students_all_statuses}, 0)"
+        type: number
+        format: percent
+        public: true
+        meta:
+          contains_pii: false
+          ai_context: >-
+            Group by padded_benchmark_status and filter response_type_code to
+            null for round results or to 1 measure standard: a query without
+            that filter counts a student once per level, so the shares can add
+            past 100%. Group by the status rather than filtering on it: a filter
+            can reach the denominator and read 100%.
