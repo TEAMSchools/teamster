@@ -1,25 +1,5 @@
 # CLAUDE.md — `teamster/code_locations/kippmiami/`
 
-## Identity
-
-```python
-CODE_LOCATION = "kippmiami"
-LOCAL_TIMEZONE = ZoneInfo("America/New_York")
-```
-
-## Active Integrations
-
-| Module      | Type          | Trigger                                                                |
-| ----------- | ------------- | ---------------------------------------------------------------------- |
-| `dbt`       | dbt assets    | `AutomationConditionSensor`                                            |
-| `finalsite` | API + SFTP    | schedule (contacts 00:15 + 12:00 ET) + couchdrop sensor                |
-| `fldoe`     | SFTP assets   | `AutomationConditionSensor`                                            |
-| `iready`    | SFTP assets   | sensor (`build_iready_sftp_sensor`)                                    |
-| `renlearn`  | SFTP assets   | sensor (`build_renlearn_sftp_sensor`)                                  |
-| `extracts`  | BigQuery→SFTP | schedule (Focus delivery 13:15 ET staffed + 03:45 ET overnight)        |
-| `couchdrop` | sensor only   | sensor (Google Drive watcher)                                          |
-| `dlt/focus` | dlt assets    | schedule (04:00 ET, count-only tables only) + intraday sensor (15 min) |
-
 ## Midday Focus import cycle
 
 This exists to keep a promise to stakeholders: a student entered in Finalsite by

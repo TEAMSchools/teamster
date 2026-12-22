@@ -1,12 +1,5 @@
 # CLAUDE.md — `teamster/code_locations/kipptaf/`
 
-## Identity
-
-```python
-CODE_LOCATION = "kipptaf"
-LOCAL_TIMEZONE = ZoneInfo("America/New_York")
-```
-
 ## Active Integrations
 
 | Module                   | Assets                                                         | Schedules        | Sensors                 |

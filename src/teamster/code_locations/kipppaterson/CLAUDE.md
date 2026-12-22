@@ -1,27 +1,6 @@
 # CLAUDE.md — `teamster/code_locations/kipppaterson/`
 
-## Identity
-
-```python
-CODE_LOCATION = "kipppaterson"
-LOCAL_TIMEZONE = ZoneInfo("America/New_York")
-```
-
-## Active Integrations
-
-| Module                  | Type                         | Trigger                                                               |
-| ----------------------- | ---------------------------- | --------------------------------------------------------------------- |
-| `dbt`                   | dbt assets                   | `AutomationConditionSensor`                                           |
-| `powerschool` (sis/dlt) | dlt assets (Oracle→BigQuery) | sensor (intraday probe, 15-min) + schedule (nightly 2am full-refresh) |
-| `amplify` (mclass sftp) | SFTP assets                  | sensor (`build_amplify_mclass_sftp_sensor`)                           |
-| `cambium`               | SFTP assets                  | sensor (`couchdrop_sftp_sensor`)                                      |
-| `deanslist`             | API assets                   | schedule (nightly)                                                    |
-| `edplan`                | SFTP assets                  | sensor (`build_edplan_sftp_sensor`)                                   |
-| `finalsite`             | API + SFTP assets            | schedule (`contacts`, 00:15 + 12:00 ET) + sensor (`status_report`)    |
-| `pearson`               | SFTP assets                  | manual only (retired; Cambium replaced it)                            |
-| `extracts`              | BigQuery→SFTP                | schedule (3am)                                                        |
-| `titan`                 | SFTP assets                  | sensor (`build_titan_sftp_sensor`)                                    |
-| `couchdrop`             | sensor only                  | sensor (Google Drive watcher: cambium, finalsite)                     |
+Pearson assets are manual only: retired, Cambium replaced it.
 
 ## PowerSchool via dlt
 
