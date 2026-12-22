@@ -97,3 +97,43 @@ cubes:
         public: false
         meta:
           contains_pii: true
+
+      # The student's DIBELS Benchmark composite level change between 2
+      # windows of the year, across every school of the year, for the Literacy
+      # Dashboard's growth groups (#6817). Read by the
+      # dibels_composite_growth_ dimensions on student_assessment_scores.
+      - name: _dibels_composite_change_boy_to_moy
+        description: >-
+          Levels the student's rostered DIBELS Benchmark composite moved from
+          BOY to MOY in the year. Null when either window has no composite, and
+          on Math rows.
+        sql: "{student_assessment_scores._composite_change_boy_to_moy}"
+        type: number
+        sub_query: true
+        public: false
+        meta:
+          contains_pii: true
+
+      - name: _dibels_composite_change_boy_to_eoy
+        description: >-
+          Levels the student's rostered DIBELS Benchmark composite moved from
+          BOY to EOY in the year. Null when either window has no composite, and
+          on Math rows.
+        sql: "{student_assessment_scores._composite_change_boy_to_eoy}"
+        type: number
+        sub_query: true
+        public: false
+        meta:
+          contains_pii: true
+
+      - name: _dibels_composite_change_moy_to_eoy
+        description: >-
+          Levels the student's rostered DIBELS Benchmark composite moved from
+          MOY to EOY in the year. Null when either window has no composite, and
+          on Math rows.
+        sql: "{student_assessment_scores._composite_change_moy_to_eoy}"
+        type: number
+        sub_query: true
+        public: false
+        meta:
+          contains_pii: true

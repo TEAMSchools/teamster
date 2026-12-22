@@ -44,6 +44,9 @@ views:
           - pct_aimline_not_tested
           - pct_aimline_two_rounds_below
           - pct_students_by_aimline_category
+          - padded_benchmark_status
+          - count_internal_students
+          - pct_students_by_padded_benchmark_status
 
       - join_path: student_assessment_expectations.student_assessment_administrations
         includes:
@@ -180,6 +183,7 @@ views:
             - progress_goal_cohort_level
             - progress_goal_category
             - is_two_rounds_below_progress_goal
+            - padded_benchmark_status
         - name: Location
           members:
             - location_name

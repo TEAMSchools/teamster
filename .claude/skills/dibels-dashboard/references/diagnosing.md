@@ -25,6 +25,8 @@ anyone trusts it.
 - The expectation bridges against the dashboard: a QA baseline
 - PM rows on the expectation bridge: a baseline
 - PM scores in the fact against the dashboard: a baseline
+- Cube against the dashboard: roster, growth, Internal verdict and ⏳, a
+  baseline
 - A view built with its upstream unselected reads prod
 
 ## Explain a gap before reporting it
@@ -747,6 +749,39 @@ PM branch or the resolver.
 - Non-PM rows: no value changed on any shared key against prod. Dev-only keys
   were all in administrations prod already holds, from upstream data newer than
   prod's last fact build.
+
+## Cube against the dashboard: roster, growth, Internal verdict and ⏳, a baseline
+
+Measured on 2026-12-21 on a local Cube over the branch's model and the
+production marts, against prod `rpt_tableau__dibels_dashboard` computed with
+each sheet's own formula. Rerun it after any change to these members, to
+`is_expected`, or to the bridge or the scores fact under them. Distinct students
+unless a line says otherwise.
+
+- Roster (`count_students` with `is_expected` true, `response_type` overall):
+  AY2026 BOY 8,656 on both sides (8,738 without the filter); AY2025 BOY, MOY and
+  EOY 8,197, 8,271 and 8,137 on both. AY2026 BOY level shares match to 0.1
+  point. The dashboard side is students with a non-null
+  `schedule_student_number`.
+- Growth (`count_students_with_dibels_composite` by `dibels_composite_growth_*`,
+  AY2025, every window): 8,736 students on both sides. Missing Assessment equal
+  in all 3 comparisons: 901 (BOY to MOY), 1,094 (BOY to EOY), 792 (MOY to EOY).
+  MOY to EOY equal in every group. BOY to MOY and BOY to EOY each have 1 student
+  in a different group (No Change against 1+ Negative, 1 Level against 1+
+  Negative); not traced. Grouped by school, the sums are 8,752 on both sides, a
+  student counted at each school with a composite.
+- Internal verdict (`count_internal_students` by `padded_benchmark_status`,
+  AY2026 current round, by measure standard): all 15 cells equal the dashboard's
+  `met_admin_benchmark_goal` counts, null as No Data. Filter the dashboard to
+  `academic_year`: its `expected_round_selection = 'Current'` also marks last
+  year's final rounds.
+- ⏳ (`count_aimline_round_incomplete` over `count_aimline_students`, AY2026
+  current round): 45 of 4,836 at round level, and 29, 29, 15, 15 and <10 for
+  NWF-WRC, NWF-CLS, ORF-Accu, ORF and PSF, on both sides.
+- Wrong check: the growth dashboard does not filter `expected_test`, so its
+  total is the year's students, not one window's roster. A comparison that
+  filters `administration_period` drops the students who reached the year only
+  in another window.
 
 ## A view built with its upstream unselected reads prod
 
