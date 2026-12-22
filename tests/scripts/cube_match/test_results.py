@@ -253,3 +253,50 @@ def test_a_partial_run_keeps_the_last_full_runs_summary():
     new = results.merge(old, {"B": {"state": "pass"}}, run_json, partial=True)
     assert (new["validated"], new["checked_at"]) == (True, "full")
     assert sorted(new["entries"]) == ["A", "B"]
+
+
+def _rule(sheet="BAN 1", text="Self-contained students."):
+    return dashfile.Rule(
+        id="sc",
+        text=text,
+        higher="dashboard",
+        students="SELECT 1 AS student",
+        expected=(1, 10),
+        kind="deliberate",
+        task=None,
+        sheets=[sheet],
+    )
+
+
+def test_a_new_rule_makes_its_sheets_entry_pending():
+    d = _dashboard()
+    result = {"entries": _entries(d, _run())}
+    assert results.pending(d, result, {M: "a1"}, {M: "m1"}) == []
+    d.rules = [_rule()]
+    assert results.pending(d, result, {M: "a1"}, {M: "m1"}) == ["BAN 1"]
+
+
+def test_a_changed_rule_makes_its_sheets_entry_pending():
+    d = _dashboard()
+    d.rules = [_rule()]
+    result = {"entries": _entries(d, _run())}
+    assert results.pending(d, result, {M: "a1"}, {M: "m1"}) == []
+    d.rules = [_rule(text="Self-contained students, reworded.")]
+    assert results.pending(d, result, {M: "a1"}, {M: "m1"}) == ["BAN 1"]
+
+
+def test_a_rule_on_another_sheet_leaves_the_entry_current():
+    d = _dashboard()
+    result = {"entries": _entries(d, _run())}
+    d.rules = [_rule(sheet="Other")]
+    assert results.pending(d, result, {M: "a1"}, {M: "m1"}) == []
+
+
+def test_pending_leaves_out_sheets_with_a_draft_formula():
+    draft = dataclasses.replace(
+        _sheet("BAN 2"), formulas=[dashfile.Formula("n", "a", "b", "draft", "", {})]
+    )
+    d = _dashboard(sheets=[_sheet("BAN 1"), draft])
+    assert results.pending(d, None, {M: "a1"}, {M: "m1"}) == ["BAN 1"]
+    text = results.status_text(d, None, {M: "a1"}, {M: "m1"})
+    assert "waiting on formula confirmation: BAN 2" in text

@@ -3,19 +3,53 @@
 Each production run, whole or `--sheet`, writes 1 entry per sheet it checked
 into `src/cube/match/results/<dashboard>.json`, keeping the entries of sheets it
 did not check. An entry is current while the fingerprints it was checked under
-still hold, so verdicts add up across runs and a sheet is rerun only when what
-it rests on changed. Entries hold counts-free facts only: states, reason codes,
+still hold (its measures' SQL, their marts, and the rules that apply to the
+sheet), so verdicts add up across runs and a sheet is rerun only when what it
+rests on changed. Entries hold counts-free facts only: states, reason codes,
 member names, filter captions and fingerprints.
 """
 
 from __future__ import annotations
 
+import hashlib
+import json
 from pathlib import Path
 
 from . import model_meta
 from .dashfile import Dashboard
 from .run import RunResult
 from .verdicts import STATES, SheetVerdict, combine, measure_states, measures_of
+
+
+def rules_fingerprint(d: Dashboard, sheet: str) -> str:
+    """Fingerprint the rules that apply to a sheet; "" when none do.
+
+    A new, removed or reworded rule changes what the sheet's verdict should be,
+    so it makes the sheet's entry pending.
+    """
+    applied = sorted(
+        (
+            {
+                "id": r.id,
+                "text": r.text,
+                "higher": r.higher,
+                "students": r.students,
+                "expected": list(r.expected),
+                "kind": r.kind,
+            }
+            for r in d.rules
+            if sheet in r.sheets
+        ),
+        key=lambda r: r["id"],
+    )
+    if not applied:
+        return ""
+    return hashlib.sha256(json.dumps(applied, sort_keys=True).encode()).hexdigest()[:16]
+
+
+def rules_fingerprints(d: Dashboard) -> dict[str, str]:
+    """Each unskipped sheet's rules fingerprint."""
+    return {s.name: rules_fingerprint(d, s.name) for s in d.sheets if not s.skip}
 
 
 def entries(
@@ -50,6 +84,7 @@ def entries(
             "sliced_by": list(sheet.cube_query.get("dimensions") or [])
             + [f.caption for f in sheet.filters if f.member],
             "missing_in_cube": list(r.missing_in_cube.get(sheet.name, [])),
+            "rules_fingerprint": rules_fingerprint(d, sheet.name),
             # A measure the model lacks has no fingerprint; it never holds
             # the entry back from being current.
             "fingerprints": {m: fingerprints[m] for m in measures if m in fingerprints},
@@ -77,11 +112,23 @@ def merge(
 
 
 def current_states(
-    result: dict, fingerprints: dict[str, str], mart_fps: dict[str, str]
+    result: dict,
+    fingerprints: dict[str, str],
+    mart_fps: dict[str, str],
+    rules_fps: dict[str, str] | None = None,
 ) -> dict[str, str]:
-    """Return each sheet's state, for entries whose fingerprints all still hold."""
+    """Return each sheet's state, for entries whose fingerprints all still hold.
+
+    With `rules_fps` (from `rules_fingerprints`), an entry also needs the rules
+    fingerprint it was checked under; an entry from before rules were
+    fingerprinted reads "", which holds only where no rule applies.
+    """
     out = {}
     for name, e in (result.get("entries") or {}).items():
+        if rules_fps is not None and e.get("rules_fingerprint", "") != rules_fps.get(
+            name, ""
+        ):
+            continue
         if all(
             fingerprints.get(m) == fp for m, fp in (e.get("fingerprints") or {}).items()
         ) and all(
@@ -174,9 +221,23 @@ def pending(
     fingerprints: dict[str, str],
     mart_fps: dict[str, str],
 ) -> list[str]:
-    """Return the unskipped sheets with no current entry, in file order."""
-    current = current_states(result or {}, fingerprints, mart_fps)
-    return [s.name for s in d.sheets if not s.skip and s.name not in current]
+    """Return the unskipped sheets with no current entry, in file order.
+
+    A sheet with a formula still `draft` is left out: until it is confirmed, a
+    check can only read it `blocked`, so running it spends BigQuery for nothing.
+    """
+    current = current_states(
+        result or {}, fingerprints, mart_fps, rules_fingerprints(d)
+    )
+    return [
+        s.name
+        for s in d.sheets
+        if not s.skip and s.name not in current and not _draft(s)
+    ]
+
+
+def _draft(sheet) -> bool:
+    return any(f.confirmed_on == "draft" for f in sheet.formulas)
 
 
 def status_text(
@@ -188,8 +249,11 @@ def status_text(
     """Return the to-do list: each measure's state, worst first, then each
     Missing in Cube filter once with the sheets that need it."""
     entries = (result or {}).get("entries") or {}
-    current = current_states(result or {}, fingerprints, mart_fps)
+    current = current_states(
+        result or {}, fingerprints, mart_fps, rules_fingerprints(d)
+    )
     live = [s for s in d.sheets if not s.skip]
+    drafts = {s.name for s in live if _draft(s) and s.name not in current}
     states = measure_states(d, current)
     order = {s: i for i, s in enumerate(STATES)}
     lines = [f"{d.key}: {len(current)}/{len(live)} sheets current", ""]
@@ -203,9 +267,12 @@ def status_text(
             f"{m}  {states[m]}  {len(done)}/{len(showing)} sheets"
             + (f"  {', '.join(reasons)}" if reasons else "")
         )
-        left = [n for n in showing if n not in current]
+        left = [n for n in showing if n not in current and n not in drafts]
+        waiting = [n for n in showing if n in drafts]
         if left:
             lines.append(f"    to run: {', '.join(left)}")
+        if waiting:
+            lines.append(f"    waiting on formula confirmation: {', '.join(waiting)}")
     missing: dict[str, list[str]] = {}
     for s in live:
         captions = [
