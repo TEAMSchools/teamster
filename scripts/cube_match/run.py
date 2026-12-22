@@ -59,12 +59,18 @@ class RunResult:
     combos_small: int = 0
     combos_redrawn: int = 0
     combos_differing: int = 0
+    # Per sheet: unexplained differing combinations.
+    combos_differing_by_sheet: dict[str, int] = field(default_factory=dict)
     exhaustive: bool = False
     rules: list[rules.RuleResult] = field(default_factory=list)
     unexplained: dict[str, int] = field(default_factory=dict)
     clusters: list[dict] = field(default_factory=list)
     matching_checked: int = 0
     matching_hidden: int = 0
+    # Per sheet: matching cells that hide differing students (step 6).
+    matching_hidden_by_sheet: dict[str, int] = field(default_factory=dict)
+    # Per sheet: rules that covered a differing student in any step.
+    rule_hits: dict[str, set[str]] = field(default_factory=dict)
     not_checked: list[tuple[str, str]] = field(default_factory=list)
     skipped: list[tuple[str, str]] = field(default_factory=list)
     no_formulas: list[str] = field(default_factory=list)
@@ -191,6 +197,10 @@ class _Ctx:
         left, results = rules.explain(
             sheet, off, diffs, self.d.rules, self.applicable_students(sheet)
         )
+        hit = {res.rule for res in results if res.students > 0}
+        if hit:
+            with self.lock:
+                self.r.rule_hits.setdefault(sheet.name, set()).update(hit)
         if not sized:
             return left, results
         with self.lock:
@@ -558,6 +568,9 @@ def _combos(ctx: _Ctx, rng: random.Random, seed: int | None) -> None:
             with ctx.lock:
                 r.combos_checked += 1
                 r.combos_differing += int(differs)
+                if differs:
+                    by = r.combos_differing_by_sheet
+                    by[sheet.name] = by.get(sheet.name, 0) + 1
 
         _safely(ctx, sheet, one)
 
@@ -630,3 +643,5 @@ def _drill_matching(ctx: _Ctx, rng: random.Random, seed: int | None) -> None:
         ctx.r.matching_checked += 1
         if hidden:
             ctx.r.matching_hidden += 1
+            by = ctx.r.matching_hidden_by_sheet
+            by[name] = by.get(name, 0) + 1
