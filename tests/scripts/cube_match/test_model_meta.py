@@ -1,0 +1,158 @@
+import shutil
+from pathlib import Path
+
+import pytest
+
+# trunk-ignore(pyright/reportMissingImports): registered by conftest.py
+from cube_match import model_meta
+
+REPO = Path(__file__).resolve().parents[3]
+FIXTURE = Path(__file__).parent / "fixtures" / "model_meta"
+CUBE_DIR = REPO / "src" / "cube"
+BLOCK = {
+    "state": "pass",
+    "checked_on": "2026-12-22",
+    "dashboards": {"lit_dashboard": "pass"},
+    "sql_fingerprints": {"demo_view": "0123456789abcdef"},
+    "mart_fingerprint": "deadbeef",
+}
+
+
+@pytest.fixture
+def model(tmp_path):
+    shutil.copytree(FIXTURE, tmp_path / "m")
+    return tmp_path / "m" / "model", tmp_path / "m" / "marts"
+
+
+def test_locate_resolves_a_prefixed_join_member(model):
+    loc = model_meta.locate("demo_view.demo_bounded_count_rows", *model)
+    assert (loc.cube, loc.measure) == ("demo_bounded", "count_rows")
+    assert loc.has_override is False
+
+
+def test_locate_finds_the_mart_behind_a_bounded_sql_cube(model):
+    loc = model_meta.locate("demo_view.demo_bounded_count_rows", *model)
+    assert loc.mart_file is not None and loc.mart_file.name == "dim_demo.sql"
+
+
+def test_locate_finds_the_mart_behind_sql_table(model):
+    loc = model_meta.locate("demo_view.count_students", *model)
+    assert loc.mart_file is not None and loc.mart_file.name == "fct_demo_scores.sql"
+
+
+def test_locate_rejects_an_unknown_member(model):
+    with pytest.raises(ValueError, match="demo_view.nope"):
+        model_meta.locate("demo_view.nope", *model)
+
+
+def test_write_then_read_round_trips_the_block(model):
+    loc = model_meta.locate("demo_view.count_students", *model)
+    model_meta.write_validation(loc, BLOCK)
+    assert model_meta.read_validation(loc) == BLOCK
+
+
+def test_write_touches_nothing_outside_the_block(model):
+    loc = model_meta.locate("demo_view.count_students", *model)
+    before = loc.cube_file.read_text().splitlines()
+    model_meta.write_validation(loc, BLOCK)
+    after = loc.cube_file.read_text().splitlines()
+    removed = [line for line in before if line not in after]
+    added = [line for line in after if line not in before]
+    assert removed == []
+    assert all(line.startswith("          ") or "validation:" in line for line in added)
+
+
+def _real_measures():
+    import yaml
+
+    out = []
+    for path in sorted(
+        (REPO / "src/cube/model/cubes/student_assessments").glob("*.yml")
+    ):
+        for cube in yaml.safe_load(path.read_text())["cubes"]:
+            names = [m["name"] for m in cube.get("measures") or []]
+            out += [(path, cube["name"], n) for n in names[:1] + names[-1:]]
+    return out
+
+
+@pytest.mark.parametrize(
+    "path,cube,measure", _real_measures(), ids=lambda x: getattr(x, "name", x)
+)
+def test_write_and_remove_leave_real_model_files_unchanged(
+    path, cube, measure, tmp_path
+):
+    copy = tmp_path / path.name
+    copy.write_bytes(path.read_bytes())
+    loc = model_meta.Located("v.m", cube, measure, copy, copy, False, None)
+    model_meta.write_validation(loc, BLOCK)
+    assert model_meta.read_validation(loc) == BLOCK
+    written = copy.read_text()
+    assert [
+        line
+        for line in path.read_text().splitlines()
+        if line not in written.splitlines()
+    ] == []
+    model_meta.write_validation(loc, None)
+    assert copy.read_bytes() == path.read_bytes()
+
+
+def test_write_copies_the_block_into_a_view_override(model):
+    loc = model_meta.locate("demo_view.pct_proficient", *model)
+    assert loc.has_override is True
+    model_meta.write_validation(loc, BLOCK)
+    assert "validation:" in loc.view_file.read_text()
+    assert model_meta.override_validation(loc) == BLOCK
+
+
+def test_write_none_removes_the_block(model):
+    loc = model_meta.locate("demo_view.count_students", *model)
+    original = loc.cube_file.read_text()
+    model_meta.write_validation(loc, BLOCK)
+    model_meta.write_validation(loc, None)
+    assert model_meta.read_validation(loc) is None
+    assert loc.cube_file.read_text() == original
+
+
+def test_stale_names_a_changed_mart(model):
+    loc = model_meta.locate("demo_view.count_students", *model)
+    model_meta.write_validation(loc, BLOCK)
+    found = model_meta.stale(
+        *model,
+        CUBE_DIR,
+        sql_fps=lambda members: dict.fromkeys(members, "0123456789abcdef"),
+    )
+    assert [(f.view_member, why) for f, why in found] == [
+        ("demo_view.count_students", "mart")
+    ]
+
+
+def test_stale_names_changed_sql(model):
+    loc = model_meta.locate("demo_view.count_students", *model)
+    block = dict(BLOCK, mart_fingerprint=model_meta.mart_fingerprint(loc.mart_file))
+    model_meta.write_validation(loc, block)
+    found = model_meta.stale(
+        *model, CUBE_DIR, sql_fps=lambda members: dict.fromkeys(members, "ffff")
+    )
+    assert [why for _, why in found] == ["sql"]
+
+
+def test_an_in_progress_measure_is_never_stale(model):
+    loc = model_meta.locate("demo_view.count_students", *model)
+    model_meta.write_validation(loc, dict(BLOCK, state="in_progress"))
+    assert model_meta.stale(*model, CUBE_DIR, sql_fps=lambda m: {}) == []
+
+
+@pytest.mark.skipif(
+    not (CUBE_DIR / "node_modules" / "@cubejs-backend").is_dir(),
+    reason="Cube packages missing: run `npm ci --prefix src/cube`",
+)
+def test_sql_fingerprints_compile_offline():
+    members = [
+        "student_assessment_expectations_view.count_aimline_students",
+        "student_assessment_expectations_view.pct_aimline_meeting",
+    ]
+    first = model_meta.sql_fingerprints(members, CUBE_DIR)
+    assert sorted(first) == sorted(members)
+    assert len(set(first.values())) == 2
+    assert all(len(v) == 16 for v in first.values())
+    assert model_meta.sql_fingerprints(members, CUBE_DIR) == first

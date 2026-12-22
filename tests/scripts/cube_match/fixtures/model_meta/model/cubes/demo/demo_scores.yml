@@ -1,0 +1,39 @@
+cubes:
+  - name: demo_scores
+    public: false
+    sql_table: kipptaf_marts.fct_demo_scores
+
+    joins:
+      - name: demo_bounded
+        relationship: many_to_one
+        sql: "{CUBE}.demo_key = {demo_bounded.demo_key}"
+
+    dimensions:
+      - name: score_key
+        sql: score_key
+        type: string
+        primary_key: true
+        public: true
+        meta:
+          contains_pii: true
+
+    measures:
+      # Every scored student, once.
+      - name: count_students
+        type: count_distinct
+        sql: student_key
+        public: true
+        description: >-
+          Students with a score, counted once each, however many scores they
+          have.
+        meta:
+          contains_pii: false
+
+      - name: pct_proficient
+        type: number
+        sql: "1.0 * {count_students} / NULLIF({count_students}, 0)"
+        public: true
+        meta:
+          contains_pii: false
+          ai_context: >-
+            A share of scored students.
