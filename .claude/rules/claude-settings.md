@@ -132,6 +132,11 @@ name (`mcp__<server>__<tool>`), or `agent` for the `Agent` and `Workflow` tools.
 Add or change guidance for a server by editing that file — no hook or settings
 change needed. A new non-MCP tool needs a new `case` arm in the script.
 
+A claude.ai connector is `claude_ai_<name>` in a codespace and plain `<name>` in
+a cloud session. `<name>.md` is a symlink to `claude_ai_<name>.md`, so edit the
+target and add both when you add a connector. Permission rules match the literal
+tool name, so they also need both forms.
+
 - It fails **open** (unparseable payload → exit 0, call proceeds) because it
   only adds context. The two guard hooks fail closed on a bad payload — do not
   copy this pattern into them.

@@ -104,11 +104,9 @@ Read tool before giving a verdict.
 
 Decide these two things before every `Agent` call, including the first:
 
-- Dispatch or stay inline. Dispatch when the task writes a lot, would flood your
-  context with reading (builds, test runs, wide searches: `Explore`), can run in
-  parallel, or needs a fresh reviewer, even on the same tier. Otherwise do it
-  inline: a small edit with the files already loaded is cheaper on the main
-  model than a cold subagent on a cheaper one.
+- Dispatch or stay inline. Send builds, test runs, and wide searches (`Explore`)
+  to a subagent, even on the same tier. Make a small edit inline when its files
+  are already loaded.
 - Which `model`. Pass the cheapest one you expect to finish on the first try;
   pick the capable model for judgment calls and reviews you will act on.
 
@@ -169,10 +167,8 @@ accept a subagent's self-report without the checks there.
   later turn.
 - Never pipe `Bash(run_in_background=true)` output through `head`/`tail`/`grep`.
   The pipe truncates the output file. Filter afterward.
-- Never poll a `Bash(run_in_background=true)` job: its exit notifies you, and
-  the output file holds the result. For any other process wait, never `pgrep -f`
-  a string that also appears in your own command; the waiting shell matches
-  itself and the loop never exits.
+- When waiting on a process, never `pgrep -f` a string that also appears in your
+  own command; the waiting shell matches itself and the loop never exits.
 - IDE selection arrives only in `<ide_selection>` tags. If the user says "this"
   with no selection, ask for the snippet.
 - One-off deps: `uv run --with <pkg> python script.py`, not `uv add --dev`.
@@ -294,8 +290,7 @@ exploration that led nowhere (keep only the conclusion).
 
 ## MCP servers
 
-- Outages: if an MCP tool returns "server disconnected" or an expected tool is
-  missing from ToolSearch, surface it to the user before falling back to `gh` or
+- Outages: tell the user a server is down before falling back to `gh` or
   BigQuery.
 - Subprocess logs:
   `~/.cache/claude-cli-nodejs/-workspaces-teamster/mcp-logs-<name>/<ts>.jsonl`.
@@ -327,8 +322,7 @@ exploration that led nowhere (keep only the conclusion).
   `dagster-plus` owns that job. `launch_multiple_runs` and `set_sensor_cursor`
   are off entirely. Details: `.claude/context/dagster-plus.md`.
 - GitHub: read and write issues, PRs, comments, and statuses with
-  `mcp__github__*`. The tools are deferred; load the ones you need in one
-  ToolSearch `select:` call. An issue body or its comments: `issue_read` (`get`,
+  `mcp__github__*`. An issue body or its comments: `issue_read` (`get`,
   `get_comments`). A PR's state, body, status, or files: `pull_request_read`.
   `gh` via Bash is limited to the list below, by endpoint. Anything else,
   including a `gh api` GET of an issue, PR, comment, or branch, is forbidden.

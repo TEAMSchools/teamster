@@ -30,8 +30,8 @@ Injected on the first `Agent` or `Workflow` call in a session.
 
 The decision rules are in the root CLAUDE.md _Subagents_ section. Behind them:
 
-- Per token, Fable costs 5x Sonnet and Opus 2.5x. On Opus the gap is smaller, so
-  inline wins more often.
+- The price gap to a cheaper subagent is smaller from Opus than from Fable, so
+  on Opus inline wins more often.
 - A cached context token costs a fraction of a cold one, which is why a small
   inline edit beats a cold subagent.
 - The orchestrator pays for its own context on every later turn; a subagent's
