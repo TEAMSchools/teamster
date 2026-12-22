@@ -434,3 +434,8 @@ decision. Restored:
 - Not in this revision, and listed for finance: the mockup's Survey 2 and Survey
   3 weeks as Miami presets, and "anyone enrolled this year" as the meaning of
   All year. The mockup's 1st of each month is covered by any date.
+- Changed by the build's final review (same day): the roster has no school
+  calendar, so for it a date outside the year moves to each school's own first
+  or last enrollment date, as All year already does for past years. The
+  network's first and last dates belong to one region and emptied the other
+  regions' lists.
