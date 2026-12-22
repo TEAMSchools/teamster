@@ -16,6 +16,9 @@ models:
             warn_unsupported: false
         data_tests:
           - unique
+        config:
+          meta:
+            contains_pii: true
 
       - name: student_key
         data_type: string
@@ -25,32 +28,34 @@ models:
           Sheet (PSAT scores arrive keyed by cb_id via sat_id_crosswalk; AP
           scores arrive keyed by ap_number_ap_id via ap_id_crosswalk). Unmatched
           rows carry NULL student_number.
-
         config:
           meta:
+            contains_pii: true
             foreign_key:
               to: ref('dim_students')
               to_columns: [student_key]
+
       - name: assessment_administration_key
         data_type: string
         description: >-
           FK to dim_assessment_administrations. Identifies the scheduled
           administration (assessment definition + occurrence context: academic
           year, test date, administration round) that this score belongs to.
-
         config:
           meta:
+            contains_pii: false
             foreign_key:
               to: ref('dim_assessment_administrations')
               to_columns: [assessment_administration_key]
+
       - name: test_date_key
         data_type: date
         description: >-
           FK to dim_dates. The date the assessment was taken. Null for AP exams
           where only the academic year is recorded.
-
         config:
           meta:
+            contains_pii: true
             foreign_key:
               to: ref('dim_dates')
               to_columns: [date_key]
@@ -60,6 +65,9 @@ models:
         description: >-
           Scale score achieved on this test section. For AP exams, the exam
           grade (1-5).
+        config:
+          meta:
+            contains_pii: true
 
       - name: rank
         quote: true
@@ -67,29 +75,44 @@ models:
         description: >-
           Rank by highest score within student x type (college) or student x AP
           course (AP). 1 = best score.
+        config:
+          meta:
+            contains_pii: true
 
       - name: max_scale_score
         data_type: numeric
         description: >-
           Highest scale score for this student x type across all
           administrations. Null for AP.
+        config:
+          meta:
+            contains_pii: true
 
       - name: superscore
         data_type: numeric
         description: >-
           Best combined score across test sections and administrations. Null for
           AP.
+        config:
+          meta:
+            contains_pii: true
 
       - name: running_max_scale_score
         data_type: numeric
         description: >-
           Running maximum scale score up to this test date. Null for AP.
+        config:
+          meta:
+            contains_pii: true
 
       - name: proficiency_level
         data_type: string
         description: >-
           Proficiency classification. For AP: Qualified (score >= 3) or Not
           Qualified. Null for college-entrance assessments.
+        config:
+          meta:
+            contains_pii: true
 
       - name: is_mastery
         data_type: boolean
@@ -100,3 +123,114 @@ models:
           (mock) SAT uses the official SAT cutoffs. AP: exam_score >= 3. NULL
           for ACT, sub-section scores (Math Test / Reading Test), and practice
           ACT or SAT Reading / Writing rows that have no defined benchmark.
+        config:
+          meta:
+            contains_pii: true
+
+      - name: benchmark_tier
+        data_type: string
+        description: >-
+          The highest KIPP Forward readiness benchmark this score meets:
+          College-Ready, HS Grad-Ready, or No Benchmark Met. Every sitting is
+          held to the current benchmarks for its test, section and test type:
+          the latest year's at or before the current academic year. An official
+          and a practice score are never compared to each other's thresholds.
+          Null for AP and for any section with no College-Ready benchmark, such
+          as ACT Science or the SAT subscores.
+        config:
+          meta:
+            contains_pii: true
+
+unit_tests:
+  - name: unit_fct_assessment_scores_student_scoped_benchmark_tier
+    description: >-
+      A score at the College-Ready or HS Grad-Ready minimum meets that tier, a
+      score between the two is HS Grad-Ready, and a score below both is No
+      Benchmark Met. A section with no benchmark row has no tier. A practice
+      score is held to the practice benchmarks, never the official ones.
+    model: fct_assessment_scores_student_scoped
+    given:
+      - input: ref("int_assessments__college_assessment")
+        rows:
+          - {
+              student_number: 1,
+              test_date: 2026-03-01,
+              scope: SAT,
+              subject_area: Combined,
+              score_type: sat_total_score,
+              scale_score: 1010,
+              rn_highest: 1,
+              test_type: Official,
+            }
+          - {
+              student_number: 2,
+              test_date: 2026-03-01,
+              scope: SAT,
+              subject_area: Combined,
+              score_type: sat_total_score,
+              scale_score: 880,
+              rn_highest: 1,
+              test_type: Official,
+            }
+          - {
+              student_number: 3,
+              test_date: 2026-03-01,
+              scope: SAT,
+              subject_area: Combined,
+              score_type: sat_total_score,
+              scale_score: 950,
+              rn_highest: 1,
+              test_type: Official,
+            }
+          - {
+              student_number: 4,
+              test_date: 2026-03-01,
+              scope: SAT,
+              subject_area: Combined,
+              score_type: sat_total_score,
+              scale_score: 700,
+              rn_highest: 1,
+              test_type: Official,
+            }
+          - {
+              student_number: 5,
+              test_date: 2026-03-01,
+              scope: SAT,
+              subject_area: Reading Test,
+              score_type: sat_reading_test_score,
+              scale_score: 30,
+              rn_highest: 1,
+              test_type: Official,
+            }
+      - input: ref("int_assessments__college_assessment_practice")
+        rows:
+          - {
+              powerschool_student_number: 6,
+              test_date: 2026-03-01,
+              scope: SAT,
+              subject_area: Combined,
+              scale_score: 1020,
+              test_type: Practice,
+            }
+      - input: ref("int_assessments__ap_assessments")
+        rows: []
+      - input: ref("int_assessments__college_benchmarks")
+        format: sql
+        rows: |
+          select
+            2026 as academic_year,
+            'Official' as test_type,
+            'SAT' as scope,
+            'Combined' as subject_area,
+            880 as hs_grad_ready_min_score,
+            1010 as college_ready_min_score
+          union all
+          select 2026, 'Practice', 'SAT', 'Combined', 900, 1050
+    expect:
+      rows:
+        - { scale_score: 1010, benchmark_tier: College-Ready }
+        - { scale_score: 880, benchmark_tier: HS Grad-Ready }
+        - { scale_score: 950, benchmark_tier: HS Grad-Ready }
+        - { scale_score: 700, benchmark_tier: No Benchmark Met }
+        - { scale_score: 30, benchmark_tier: null }
+        - { scale_score: 1020, benchmark_tier: HS Grad-Ready }

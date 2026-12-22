@@ -55,7 +55,8 @@ cubes:
 
       - name: organization_goal
         description: >-
-          Organization-wide target percent proficient.
+          Organization-wide target percent proficient. On college-entrance
+          goals, the network's target share of students meeting goal_metric.
         sql: organization_goal
         type: number
         format: percent
@@ -182,7 +183,9 @@ cubes:
       - name: benchmark_goal
         description: >-
           Amplify's grade-level standard for the measure at the next Benchmark
-          window. DIBELS Progress Monitoring goals only.
+          window on DIBELS Progress Monitoring goals. On college-entrance goals,
+          the lowest scale score that meets a College-Ready or HS Grad-Ready
+          goal_metric; null for an attempts metric. Null on every other goal.
         sql: benchmark_goal
         type: number
         public: true

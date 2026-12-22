@@ -113,6 +113,30 @@ models:
         description: >-
           The student's KIPP Alumni Database (Salesforce) contact id, matched on
           student number. Null for students with no alumni contact.
+      - name: ktc_cohort
+        description: >-
+          The student's KIPP Through College cohort: the high school class year
+          on their KIPP Alumni Database contact. Null for students with no
+          alumni contact or no class year on it.
+        config:
+          meta:
+            contains_pii: true
+      - name: college_match_gpa
+        description: >-
+          The GPA KIPP Forward uses for college matching, from the student's
+          KIPP Alumni Database contact. One current value per student; it is
+          overwritten as the GPA changes. Null for students with no alumni
+          contact.
+        config:
+          meta:
+            contains_pii: true
+      - name: student_email
+        description: >-
+          The student's Google Workspace address at the teamstudents.org domain.
+          Null for students with no login.
+        config:
+          meta:
+            contains_pii: true
       - name: _dbt_source_project
         description:
           District code location, passed through from the source union view.
@@ -176,6 +200,8 @@ unit_tests:
       - input: ref('int_focus__student_enrollment_roster')
         rows: []
       - input: ref('stg_kippadb__contact')
+        rows: []
+      - input: ref('stg_people__student_logins')
         rows: []
       - input: ref('int_finalsite__contact_id_attributes')
         format: sql

@@ -79,6 +79,59 @@ models:
             source_model: int_students__students
             source_column: salesforce_contact_id
             contains_pii: true
+      - name: high_school_class_year
+        data_type: int64
+        description: >-
+          The high school class the student belongs to, as KIPP Forward tracks
+          it: the class year on their alumni contact. It can differ from the
+          graduation year of their enrollment. Null for students with no alumni
+          contact or no class year on it.
+        config:
+          meta:
+            contains_pii: true
+            source_system: Salesforce (KIPPADB)
+            source_model: int_students__students
+            source_column: kipp_hs_class
+
+      - name: college_match_gpa
+        data_type: numeric
+        description: >-
+          The GPA KIPP Forward uses for college matching. One current value per
+          student, overwritten as the GPA changes, so it is the latest value,
+          not the GPA as of any past date. Null for students with no alumni
+          contact.
+        config:
+          meta:
+            contains_pii: true
+            source_system: Salesforce (KIPPADB)
+            source_model: int_students__students
+            source_column: college_match_display_gpa
+
+      - name: email
+        data_type: string
+        description: >-
+          The student's Google Workspace address at the teamstudents.org domain.
+          Null for students with no login.
+        config:
+          meta:
+            contains_pii: true
+
+      - name: first_name
+        data_type: string
+        description: >-
+          Student's first name.
+        config:
+          meta:
+            contains_pii: true
+
+      - name: last_name
+        data_type: string
+        description: >-
+          Student's last name.
+        config:
+          meta:
+            contains_pii: true
+
       - name: full_name
         data_type: string
         description: >-

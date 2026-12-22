@@ -1,0 +1,37 @@
+models:
+  - name: int_assessments__college_benchmarks
+    description: >-
+      The readiness benchmarks every college-entrance sitting is held to, as
+      CARAT reports them: the current year's benchmarks for each test type, test
+      and section, whatever year the sitting was in. One row per test type
+      (Official or Practice), test and section. A section with no College-Ready
+      benchmark (ACT English and Science, the SAT and PSAT subscores) has no
+      row.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns:
+              - test_type
+              - scope
+              - subject_area
+          config:
+            severity: error
+    columns:
+      - name: academic_year
+        description: >-
+          The academic year whose benchmarks apply: the latest year at or before
+          the current one that the CARAT Scaffold sets them for.
+      - name: test_type
+        description: >-
+          Official or Practice. The two share section names, so every join on
+          this model includes it.
+      - name: scope
+        description: The test, such as SAT, PSAT10, PSAT 8/9 or ACT.
+      - name: subject_area
+        description: >-
+          The section, such as Combined, EBRW or Math. Combined is the SAT or
+          PSAT total; Composite is the ACT total.
+      - name: hs_grad_ready_min_score
+        description: The lowest scale score that counts as HS Grad-Ready.
+      - name: college_ready_min_score
+        description: The lowest scale score that counts as College-Ready.

@@ -18,6 +18,11 @@ select
     ) as state_student_identifier,
 
     s.salesforce_contact_id,
+    s.ktc_cohort as high_school_class_year,
+    s.college_match_gpa,
+    s.student_email as email,
+    s.first_name,
+    s.last_name,
 
     concat(s.last_name, ', ', s.first_name) as full_name,
     s.middle_name,

@@ -186,6 +186,10 @@ select
     cast(null as string) as florida_education_identifier,
     p.state_studentnumber as state_test_student_id,
     adb.id as salesforce_contact_id,
+    adb.kipp_hs_class as ktc_cohort,
+    adb.college_match_display_gpa as college_match_gpa,
+
+    sl.google_email as student_email,
 
     -- branch on the match, not on nulls, so all four come from one source
     if(fa.student_number is not null, fa.street, p.street) as street,
@@ -200,6 +204,9 @@ left join
 left join
     {{ ref("stg_kippadb__contact") }} as adb
     on p.student_number = adb.school_specific_id
+left join
+    {{ ref("stg_people__student_logins") }} as sl
+    on p.student_number = sl.student_number
 
 union all
 
@@ -363,6 +370,10 @@ select
     -- Florida state scores are keyed on the Florida Education Identifier
     s.florida_education_identifier as state_test_student_id,
     adb.id as salesforce_contact_id,
+    adb.kipp_hs_class as ktc_cohort,
+    adb.college_match_display_gpa as college_match_gpa,
+
+    sl.google_email as student_email,
     cast(null as string) as street,
     cast(null as string) as city,
     cast(null as string) as state,
@@ -376,3 +387,6 @@ left join current_stint as e on s.student_id = e.student_number
 left join
     {{ ref("stg_kippadb__contact") }} as adb
     on s.student_number = adb.school_specific_id
+left join
+    {{ ref("stg_people__student_logins") }} as sl
+    on s.student_number = sl.student_number
