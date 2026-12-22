@@ -44,15 +44,15 @@ after a production run and adds `reset`; a schema test fails on stale verdicts;
 
 - A measure on a view override (`- name: <member>` with `meta:`) must carry the
   same `validation` block there, or `/v1/meta` serves the view without it. Test
-  in Task 3.
-- A `--sheet` run must not erase earlier sheet entries in the result file. Test
   in Task 4.
+- A `--sheet` run must not erase earlier sheet entries in the result file. Test
+  in Task 5.
 - A cube whose `sql:` is `SELECT * FROM kipptaf_marts.<t> WHERE ...` (the
-  bounded-range exception) must still resolve its mart file. Test in Task 3.
+  bounded-range exception) must still resolve its mart file. Test in Task 4.
 - A measure exposed through a `prefix: true` join resolves to the right cube
-  measure (`<prefix>_<member>`). Test in Task 3.
+  measure (`<prefix>_<member>`). Test in Task 4.
 - A run whose checkout differs from `origin/main` in the model or mart files
-  writes no verdict and says why. Test in Task 4.
+  writes no verdict and says why. Test in Task 5.
 
 ---
 
@@ -94,9 +94,56 @@ after a production run and adds `reset`; a schema test fails on stale verdicts;
       `matching_hidden`.
 - [ ] **Step 4:** Rerun the file. Expected: all pass.
 - [ ] **Step 5:** Commit
-      `feat(cube-match): record per-sheet combinations, rule     hits and hidden cells`.
+      `feat(cube-match): record per-sheet combinations, rule hits and hidden cells`.
 
-### Task 2: Sheet and measure verdicts
+### Task 2: No default tracking, and Missing in Cube
+
+**Files:**
+
+- Modify: `scripts/cube_match/run.py` (drop the `filter_drift` call and the
+  `published_filters` parameter; rename `cube_gaps` to `missing_in_cube`),
+  `scripts/cube_match/freshness.py` (delete `filter_drift`),
+  `scripts/cube_match/compare.py` (`effective_values`),
+  `scripts/cube_match/dashfile.py` (`FilterMap`),
+  `scripts/cube_match/report.py`, `scripts/cube_match/cli.py` (stop reading
+  published filters for `check`)
+- Test: `tests/scripts/cube_match/test_run.py`, `test_freshness.py`,
+  `test_compare.py`, `test_dashfile.py`
+
+**Interfaces:**
+
+- Produces:
+  - `FilterMap.missing_in_cube: str | None = None`: `"not_needed"` or None;
+    `FilterMap.reason: str = ""`. `dashfile` refuses `not_needed` with no reason
+    and `not_needed` on a filter that has a `member`.
+  - `RunResult.missing_in_cube: dict[str, list[str]]`: per sheet, captions with
+    no Cube member and not `not_needed`.
+  - `compare.effective_values(sheet, overrides=None, testing=None, year_filter="Academic Year", today: date | None = None)`:
+    when the `year_filter` filter has a member and no `values`, it starts at the
+    current academic year: `today.year if today.month >= 7 else today.year - 1`.
+  - `compare.current_academic_year(today: date) -> int`.
+
+- [ ] **Step 1: Write failing tests:**
+  - `test_year_filter_with_no_values_starts_at_the_current_year`: on 2026-12-22
+    the year is 2026; on 2027-06-30 it is 2026; on 2027-07-01 it is 2027.
+  - `test_a_filter_with_no_values_starts_at_every_value`: no key for it in
+    `effective_values`.
+  - `test_missing_in_cube_lists_filters_with_no_member`; a `not_needed` filter
+    is left out.
+  - `test_not_needed_needs_a_reason` (dashfile raises).
+  - `test_report_says_missing_in_cube`: the rendered report holds
+    `Missing in Cube: Has IEP` and not `Cube can't filter by`.
+  - Delete the `filter_drift` tests in `test_freshness.py` and any `test_run.py`
+    test that expects a drift `not_checked` entry.
+- [ ] **Step 2:** Run the 4 test files. Expected: new tests fail.
+- [ ] **Step 3:** Implement. `result_json` writes `missing_in_cube` in place of
+      `cube_gaps`; the Asana and docs text in `publish.py` follows the rename.
+- [ ] **Step 4:** `uv run pytest tests/scripts/cube_match -q`. Expected: all
+      pass.
+- [ ] **Step 5:** Commit
+      `feat(cube-match): drop default tracking; name Missing in Cube filters`.
+
+### Task 3: Sheet and measure verdicts
 
 **Files:**
 
@@ -168,7 +215,7 @@ gives `owner_question`, and one with `in_range` false in `r.rules` gives
 - [ ] **Step 4:** Rerun. Expected: all pass.
 - [ ] **Step 5:** Commit `feat(cube-match): sheet and measure verdicts`.
 
-### Task 3: Fingerprints and the `validation` block
+### Task 4: Fingerprints and the `validation` block
 
 **Files:**
 
@@ -231,17 +278,17 @@ ruamel round trip using `scripts/sync_cube_descriptions.py`'s settings
     `src/cube/node_modules/@cubejs-backend` exists; 2 real Literacy members give
     2 distinct 16-character values, stable across 2 calls.
 - [ ] **Step 2:**
-      `uv run pytest tests/scripts/cube_match/test_model_meta.py     -q`.
-      Expected: fail, module missing.
+      `uv run pytest tests/scripts/cube_match/test_model_meta.py -q`. Expected:
+      fail, module missing.
 - [ ] **Step 3:** Implement `compile-sql.js` batch mode, then the module.
 - [ ] **Step 4:** Rerun with `npm ci --prefix src/cube` done once. Expected: all
       pass, none skipped. Also run
       `uv run pytest tests/cube/test_cube_dry_run.py -k compile_sql_reaches_rows`
       to show the single-query form still works.
 - [ ] **Step 5:** Commit
-      `feat(cube-match): fingerprint measures and write     their validation block`.
+      `feat(cube-match): fingerprint measures and write their validation block`.
 
-### Task 4: Results merge, verdict writing and `reset`
+### Task 5: Results merge, verdict writing and `reset`
 
 **Files:**
 
@@ -258,7 +305,7 @@ def entries(d: Dashboard, r: RunResult, verdicts: dict[str, SheetVerdict],
             fingerprints: dict[str, str], mart_fps: dict[str, str],
             today: str) -> dict[str, dict]
     # per checked sheet: {"checked_on", "state", "reasons", "measures",
-    #  "sliced_by", "not_sliced", "fingerprints": {member: fp},
+    #  "sliced_by", "missing_in_cube", "fingerprints": {member: fp},
     #  "mart_fingerprints": {member: fp}}
 def merge(old: dict | None, new_entries: dict[str, dict], run_json: dict) -> dict
     # old["entries"] kept for sheets this run did not check
@@ -273,13 +320,13 @@ def apply_to_model(d: Dashboard, states: dict[str, str], dashboard_key: str,
 ```
 
 `sliced_by` is the sheet's cube query dimensions plus every filter with a Cube
-member; `not_sliced` is `cube_gaps`. `_check` with `target == "production"`:
-refuse to write verdicts (print the paths) when `differs_from_main` returns any
-model or mart path; else write the merged result file (partial runs too; the
-file's `validated` stays false after a partial run) and the YAML verdicts, and
-print each measure whose state changed. `reset`: for each `stale()` measure set
-`state: in_progress`, keep `dashboards` and `checked_on`, print the list;
-exit 0.
+member; `missing_in_cube` is the run's list for the sheet. `_check` with
+`target == "production"`: refuse to write verdicts (print the paths) when
+`differs_from_main` returns any model or mart path; else write the merged result
+file (partial runs too; the file's `validated` stays false after a partial run)
+and the YAML verdicts, and print each measure whose state changed. `reset`: for
+each `stale()` measure set `state: in_progress`, keep `dashboards` and
+`checked_on`, print the list; exit 0.
 
 - [ ] **Step 1: Write failing tests:**
   - `test_merge_keeps_entries_for_sheets_not_checked`.
@@ -296,9 +343,54 @@ exit 0.
 - [ ] **Step 4:** Run `uv run pytest tests/scripts/cube_match -q`. Expected: all
       pass.
 - [ ] **Step 5:** Commit
-      `feat(cube-match): write measure verdicts after a     production check, and reset`.
+      `feat(cube-match): write measure verdicts after a production check, and reset`.
 
-### Task 5: CI fails on a stale verdict
+### Task 6: Check by measure, `--pending`, and `status`
+
+**Files:**
+
+- Modify: `scripts/cube_match/cli.py`, `scripts/cube_match/results.py`
+- Test: `tests/scripts/cube_match/test_results.py`,
+  `tests/scripts/cube_match/test_publish_cli.py`
+
+**Interfaces:**
+
+```python
+def sheets_for(d: Dashboard, measures: list[str]) -> list[str]
+    # unskipped sheets whose cube_query measures include any of them;
+    # an unknown measure raises ValueError naming it
+def pending(d: Dashboard, result: dict | None, fingerprints: dict[str, str],
+            mart_fps: dict[str, str]) -> list[str]
+    # unskipped sheets with no current entry
+def status_text(d: Dashboard, result: dict | None, fingerprints: dict[str, str],
+                mart_fps: dict[str, str]) -> str
+```
+
+`check` gains `--measure` (repeatable) and `--pending`; with both, the run takes
+the intersection; either one alone, or `--sheet`, makes a partial run.
+`status <file>` reads the result file and fingerprints offline and prints, per
+measure, worst first:
+`<view.member>  <state>  <done>/<total> sheets  <reason codes>`, then the sheets
+still to run; then a `Missing in Cube` section with each caption once and the
+sheets that need it. It runs no BigQuery query and needs no credentials beyond
+the local Cube packages.
+
+- [ ] **Step 1: Write failing tests:**
+  - `test_sheets_for_picks_every_sheet_showing_the_measure`.
+  - `test_sheets_for_rejects_an_unknown_measure`.
+  - `test_pending_skips_sheets_with_a_current_entry`.
+  - `test_pending_returns_a_sheet_checked_under_an_old_fingerprint`.
+  - `test_status_lists_missing_in_cube_once_per_caption`.
+  - `test_check_measure_runs_only_its_sheets` (fake run; assert the sheet names
+    handed to `run.run`).
+- [ ] **Step 2:** Run both test files. Expected: new tests fail.
+- [ ] **Step 3:** Implement.
+- [ ] **Step 4:** `uv run pytest tests/scripts/cube_match -q`. Expected: all
+      pass.
+- [ ] **Step 5:** Commit
+      `feat(cube-match): check by measure, run only pending sheets, and status`.
+
+### Task 7: CI fails on a stale verdict
 
 **Files:**
 
@@ -311,21 +403,21 @@ exit 0.
 
 - [ ] **Step 1:** Add `test_validated_measures_rest_on_current_sql` (fails
       listing each stale measure and the command
-      `uv run python -m     scripts.cube_match reset`) and
+      `uv run python -m scripts.cube_match reset`) and
       `test_validation_blocks_agree_with_their_view_override`.
 - [ ] **Step 2:** Prove it fails: temporarily store a wrong `mart_fingerprint`
       on 1 fixture measure, run
-      `uv run pytest tests/cube/test_cube_schema.py     -k validated -q`, see
-      the failure name it, revert.
+      `uv run pytest tests/cube/test_cube_schema.py -k validated -q`, see the
+      failure name it, revert.
 - [ ] **Step 3:** Workflow: add `src/dbt/kipptaf/models/marts/**/*.sql` and
       `scripts/cube_match/**` to `paths`. Lint with
-      `/workspaces/teamster/.trunk/tools/trunk check --force --no-fix     .github/workflows/cube-model-check.yaml </dev/null`.
+      `/workspaces/teamster/.trunk/tools/trunk check --force --no-fix .github/workflows/cube-model-check.yaml </dev/null`.
 - [ ] **Step 4:** Run `uv run pytest tests/cube/test_cube_schema.py -q`.
       Expected: pass.
 - [ ] **Step 5:** Commit
-      `test(cube): fail on a measure verdict resting on     changed SQL`.
+      `test(cube): fail on a measure verdict resting on changed SQL`.
 
-### Task 6: `asana_sync` reads verdicts from the YAML
+### Task 8: `asana_sync` reads verdicts from the YAML
 
 **Files:**
 
@@ -356,9 +448,9 @@ present.
 - [ ] **Step 3:** Implement; update the module docstring's step 5.
 - [ ] **Step 4:** Rerun. Expected: all pass.
 - [ ] **Step 5:** Commit
-      `feat(asana-sync): tag validated rows from Cube YAML     verdicts`.
+      `feat(asana-sync): tag validated rows from Cube YAML verdicts`.
 
-### Task 7: Rules, skills and catalog
+### Task 9: Rules, skills and catalog
 
 **Files:**
 
@@ -371,12 +463,16 @@ present.
       only by cube-match; the 3-group formula sort in cube-match _Setup_ step 3,
       _A run_ step 2 and cube-builder _Build_ step 5; cube-builder _Build_ step
       8 and _Close-out_ step 2 on YAML verdicts; the `asana_sync.py` and
-      `cube_match/` catalog rows.
+      `cube_match/` catalog rows. From the spec's revision: cube-match _Setup_
+      step 3 says `values` is an optional starting slice, not the published
+      default; "Cube can't filter by" becomes Missing in Cube, with
+      `missing_in_cube: not_needed`; _A run_ starts with `status` and runs
+      `check --pending` (or `--measure`) instead of a full check.
 - [ ] **Step 2:** Lint:
       `/workspaces/teamster/.trunk/tools/trunk check --force --no-fix <the 4 files> </dev/null`.
       Expected: no issues.
 - [ ] **Step 3:** Commit
-      `docs(cube-match): measure verdicts in the rules and     skills`.
+      `docs(cube-match): measure verdicts in the rules and skills`.
 
 ## After the plan
 

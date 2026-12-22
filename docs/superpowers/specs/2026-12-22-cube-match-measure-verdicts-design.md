@@ -224,3 +224,31 @@ removes `validated` from dimension rows. Result files stop deciding the tag.
 - How `reset` finds stale measures without duplicating the test's code.
 - The fixed security context for fingerprints (any group that sees the views).
 - Reason codes for `blocked` and `fail`.
+
+## Revision 2026-12-22: no default tracking, Missing in Cube, check by measure
+
+The first Literacy pass showed every sheet blocked by filters with no recorded
+default: on each sheet, the "not checked" count equaled its unrecorded filters
+(BAN 1: 14 of 14). Rechecking everything after each such change is the main pain
+of validation. 3 changes, approved by the user:
+
+1. **No default tracking.** Cube never opens on a dashboard default, so a
+   default proves nothing about a measure or the dashboard.
+   `freshness.filter_drift` and its `not_checked` entries go away. A filter's
+   `values` in the dashboard file become an optional starting slice the analyst
+   chooses. A filter with no `values` starts at every value, except the
+   `year_filter`, which starts at the current academic year (July 1 starts a
+   year) to keep year pruning. A published filter the file does not list blocks
+   nothing; it is listed as Missing in Cube.
+2. **Missing in Cube.** A filter the dashboard offers with no Cube member is
+   named "Missing in Cube" everywhere: the report line, the result key
+   `missing_in_cube` (replacing `cube_gaps` and "not sliced"), and `status`. It
+   never blocks a measure. A filter Cube deliberately will not have carries
+   `missing_in_cube: not_needed` and a `reason` in the dashboard file and drops
+   off the list.
+3. **Check by measure, skip what is done.** `check --measure <view.member>` runs
+   exactly the unskipped sheets that show it. `check --pending` runs only sheets
+   with no current entry, and combines with `--measure`. `status <file>`
+   (offline, no BigQuery) prints per measure its state, sheets done out of
+   total, reason codes and the sheets still to run, then each Missing in Cube
+   filter once per dashboard with the sheets that need it.
