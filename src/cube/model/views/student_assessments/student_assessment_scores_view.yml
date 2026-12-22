@@ -90,6 +90,8 @@ views:
           - proficiency_level_change_since_second_period
           - proficiency_level_growth_since_first_period
           - proficiency_level_growth_since_second_period
+          - vendor_growth_rating_since_prior_period
+          - vendor_growth_rating_since_first_period
           - first_period_proficiency_level
           - second_period_proficiency_level
           - dibels_benchmark_expectation
@@ -462,6 +464,8 @@ views:
             - proficiency_level_change_since_second_period
             - proficiency_level_growth_since_first_period
             - proficiency_level_growth_since_second_period
+            - vendor_growth_rating_since_prior_period
+            - vendor_growth_rating_since_first_period
             - first_period_proficiency_level
             - second_period_proficiency_level
             - dibels_benchmark_expectation

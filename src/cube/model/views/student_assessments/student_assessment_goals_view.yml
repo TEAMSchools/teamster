@@ -4,7 +4,8 @@ views:
       DIBELS Benchmark goals, as the number of students needed At or Above
       Benchmark. One row per Benchmark window, school and grade level, carrying
       the school's goal and its region's goal for All Students, students with an
-      IEP and multilingual learners.
+      IEP and multilingual learners, and the counts and gaps the goal was set
+      from.
 
     cubes:
       - join_path: student_assessment_goal_counts
@@ -15,6 +16,10 @@ views:
           - sum_region_students_needed
           - sum_region_students_needed_iep
           - sum_region_students_needed_mll
+          - sum_school_students
+          - sum_school_students_at_above
+          - sum_school_students_at_above_gap
+          - sum_region_students_at_above_gap
           - grade_level
 
       - join_path: student_assessment_goal_counts.student_assessment_administrations
@@ -56,7 +61,13 @@ views:
         sum_region_students_needed by region_name. Results cover only the
         schools the viewer can access, so a viewer who cannot see every school
         in a region cannot get that region's gap; say so rather than computing
-        it from their own schools.
+        it from their own schools. sum_school_students,
+        sum_school_students_at_above and the 2 gap members are the counts
+        Teaching and Learning froze on the goals sheet when the goal was set
+        (the Literacy Dashboard's Mobility sheets), not today's results. A
+        region's frozen counts are the school members grouped by region_name;
+        its frozen gap is sum_region_students_at_above_gap, never a sum of
+        school gaps.
       folders:
         - name: Goal
           members:

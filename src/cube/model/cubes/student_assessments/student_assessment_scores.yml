@@ -764,6 +764,46 @@ cubes:
             (a null group, or no row); the dashboard's Missing Assessment group
             comes from student_assessment_expectations_view.
 
+      # Literacy Dashboard growth level (#6817): Amplify's own ratings, passed
+      # through by dbt unchanged.
+      - name: vendor_growth_rating_since_prior_period
+        description: >-
+          The vendor's own growth rating for this measure since the student's
+          previous administration period, as the vendor labels it. DIBELS
+          Benchmark rows only, with Amplify's labels Well Below Average, Below
+          Average, Average, Above Average, Well Above Average, Tested Out and
+          Discontinued. Null on BOY rows, which have no prior period, and for
+          every other source.
+        sql: vendor_growth_rating_since_prior_period
+        type: string
+        public: true
+        meta:
+          contains_pii: true
+          ai_context: >-
+            Amplify rates growth on percentile movement, not level steps, so
+            this can disagree with proficiency_level_growth_since_first_period.
+            On MOY rows it is BOY to MOY growth; on EOY rows, MOY to EOY. The
+            Literacy Dashboard's LP - Report Card Audit shows it for Q2 and Q3.
+            Filter administration_period to 1 window and count with
+            count_students.
+
+      - name: vendor_growth_rating_since_first_period
+        description: >-
+          The vendor's own growth rating for this measure since the student's
+          first administration period of the year, on the same labels as
+          vendor_growth_rating_since_prior_period. DIBELS Benchmark EOY rows
+          only; null on every other row and source.
+        sql: vendor_growth_rating_since_first_period
+        type: string
+        public: true
+        meta:
+          contains_pii: true
+          ai_context: >-
+            Amplify's BOY to EOY growth rating, on percentile movement rather
+            than level steps. The Literacy Dashboard's LP - Report Card Audit
+            shows it for Q4. Filter administration_period to EOY and count with
+            count_students.
+
       # The Literacy Dashboard's PM Student filter (#6817): the start window's
       # level on every row of the student's year. Each change column is the
       # row's level number minus the start window's (Well Below 1 to Above 4,
