@@ -282,3 +282,59 @@ def test_zero_is_blank_sheet_reads_zero_against_blank_as_a_match():
         zero_is_blank=True,
     )
     assert [c.status for c in cells] == ["match", "differ"]
+
+
+def test_current_academic_year_starts_on_july_1():
+    from datetime import date
+
+    assert compare.current_academic_year(date(2026, 12, 22)) == 2026
+    assert compare.current_academic_year(date(2027, 6, 30)) == 2026
+    assert compare.current_academic_year(date(2027, 7, 1)) == 2027
+
+
+def test_year_filter_with_no_values_starts_at_the_current_year():
+    from datetime import date
+
+    sheet = _sheet(
+        filters=[
+            dashfile.FilterMap("Academic Year", "academic_year", f"{V}.academic_year")
+        ]
+    )
+    values = compare.effective_values(
+        sheet, year_filter="Academic Year", today=date(2026, 12, 22)
+    )
+    assert values == {"Academic Year": ["2026"]}
+
+
+def test_a_filter_with_no_values_starts_at_every_value():
+    from datetime import date
+
+    sheet = _sheet(
+        filters=[dashfile.FilterMap("Grade Level", "grade_level", f"{V}.grade_level")]
+    )
+    values = compare.effective_values(
+        sheet, year_filter="Academic Year", today=date(2026, 12, 22)
+    )
+    assert values == {}
+
+
+def test_with_no_date_the_year_is_dbts_current_academic_year(monkeypatch):
+    monkeypatch.setattr(compare, "dbt_academic_year", lambda: 1999)
+    sheet = _sheet(
+        filters=[
+            dashfile.FilterMap("Academic Year", "academic_year", f"{V}.academic_year")
+        ]
+    )
+    assert compare.effective_values(sheet, year_filter="Academic Year") == {
+        "Academic Year": ["1999"]
+    }
+
+
+def test_dbt_academic_year_reads_the_project_var():
+    from pathlib import Path
+
+    import yaml
+
+    project = Path(__file__).resolve().parents[3] / "src/dbt/kipptaf/dbt_project.yml"
+    want = int(yaml.safe_load(project.read_text())["vars"]["current_academic_year"])
+    assert compare.dbt_academic_year() == want

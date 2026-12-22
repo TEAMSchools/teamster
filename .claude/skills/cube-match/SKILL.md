@@ -27,6 +27,23 @@ run. Design: `docs/superpowers/specs/2026-12-17-cube-match-design.md`. Code:
 One unexplained difference anywhere means not validated until it is fixed or a
 rule explains it.
 
+## A verdict per measure
+
+Each Cube measure gets its own verdict, written into its Cube YAML as
+`meta.validation` by every production `check`, whole or `--sheet`
+(`scripts/cube_match/verdicts.py` has the rules):
+
+- A sheet is `fail` when a number differs unexplained, or differs only where a
+  `cube_fix` or `source_fix` rule explains it (Cube is still wrong); `blocked`
+  when setup is not done (a draft or stale formula, an open owner question);
+  else `pass`.
+- A measure takes the worst verdict of the unskipped sheets that show it, on
+  every dashboard, and stays `in_progress` until each of those sheets has a
+  current entry in the result file.
+- An entry stays current until the measure's compiled SQL or its mart's `.sql`
+  changes, so a measure is never rechecked for nothing. That change fails CI
+  until `reset` sets the verdict back to `in_progress`.
+
 ## Rules for you
 
 - Bring judgment calls to the analyst as plain questions, one at a time: "every
@@ -94,20 +111,25 @@ with a local Cube started from the branch (the `cube-ops` skill shows how).
    - `sql`: the dashboard side at the sheet's grain over its `rpt_tableau__*`
      source, returning `keys` plus `value`, with the `{where}` and `{dims}`
      slots (see `compare.py`'s docstring). It holds only the sheet's fixed
-     logic; a filter's default selection goes on the filter, never in `sql` or
+     logic; a filter's starting slice goes on the filter, never in `sql` or
      `cube_query`, so a run can reach every other value;
    - `cube_query`, `keys` (one per Cube dimension, same order), `decimals`,
      `percent`, and `export_names` (each key's and the value's export header);
    - `filters`: every sheet filter, its dashboard column, its Cube member (or
-     none), and `values`, its published default selection;
+     none), and optional `values`: the slice every check starts from, chosen by
+     the analyst, not a copy of Tableau's default. With none, a filter starts at
+     every value, except the `year_filter`, which starts at the current academic
+     year. A filter Cube deliberately lacks gets `missing_in_cube: not_needed`
+     and a `reason`;
    - `rows_sql`, `student_column`, `cube_rows_query` and `student_member`: the
      students behind each cell (`rules.py`'s docstring has the column names);
    - `formulas`: each number's two definitions in plain words, confirmed by the
-     analyst, with the workbook's last-published time and each Cube member it
-     uses under `member_fingerprints`, first with an empty value, and an empty
-     `workbook_fingerprint`: the first `check` lists the formula to reconfirm
-     and prints both fingerprints to copy in. Once recorded, a republish asks
-     again only for sheets whose own calculations changed.
+     analyst (bring them sorted, below), with the workbook's last-published time
+     and each Cube member it uses under `member_fingerprints`, first with an
+     empty value, and an empty `workbook_fingerprint`: the first `check` lists
+     the formula to reconfirm and prints both fingerprints to copy in. Once
+     recorded, a republish asks again only for sheets whose own calculations
+     changed.
    - Parameters: a workbook parameter that changes the number (a start or end
      window) gets one sheet entry per value that matters, named for it ("Growth
      by School (BOY to MOY)"), each with its own `sql` and `cube_query`,
@@ -128,16 +150,31 @@ with a local Cube started from the branch (the `cube-ops` skill shows how).
 5. Run `setup`. A sheet whose SQL does not reproduce an export needs its SQL
    fixed; that is a mapping problem, not a Cube finding.
 
+**Bring formula pairs sorted, never one by one cold.** Check each pair against
+the Cube measure's YAML, the workbook calculation and the dashboard's decisions
+task, then bring 3 groups: same rule with nothing open (the analyst confirms the
+group at once and `confirmed_on` gets the date); different, with a recorded
+decision covering it (it waits for that fix to ship, or becomes a rule); unsure
+or uncovered (1 question at a time, or an owner question). Confirming is part of
+every setup and build, never a separate pass.
+
 ## A run
 
-1. Run `check`. Read the report top to bottom with the analyst.
-2. **Formulas to reconfirm:** re-read each pair with the analyst and update its
+1. Run `status <file>` (offline, no BigQuery): each measure's verdict, sheets
+   done out of total, reason codes, the sheets still to run, and each Missing in
+   Cube filter once. Then run `check --pending` (only sheets with no current
+   verdict), or `check --measure <view.member>` for 1 measure's sheets. A full
+   `check` is for the dashboard-level `validated` flag only. Read the report
+   with the analyst.
+2. **Formulas to reconfirm:** bring them sorted (_Setup_), and update each
    `confirmed_on`, `workbook_published`, `member_fingerprints` and
    `workbook_fingerprint` from the fingerprints the report prints. A known
    dashboard bug does not make a pair stale; only a change to the sheet's own
    calculations or the Cube member's SQL does.
-3. **Default cells and filters:** "Cube can't filter by X" lines are Cube gaps:
-   a builder task, or the analyst's call that nobody uses the filter.
+3. **Default cells and filters:** "Missing in Cube: X" lines are a filter the
+   dashboard offers with no Cube member: a builder task (a "needs cube" row), or
+   `missing_in_cube: not_needed` with a reason when the analyst decides Cube
+   will not have it. They never block a measure.
 4. **Unexplained clusters:** one cluster at a time, with the drill counts and
    sample. Find the cause in the dbt SQL on both sides, then draft a rule.
 5. **Served numbers:** a gap the rollup's refresh lag explains is noted; any
@@ -167,8 +204,10 @@ it. When the answer comes back, update the rule's kind in the next session.
 ## End of a session
 
 1. One pull request with the dashboard file and, for a production run, its
-   result file (`src/cube/match/results/<dashboard>.json`), `Refs` the
-   dashboard's validate issue. The analyst merges it.
+   result file (`src/cube/match/results/<dashboard>.json`) and the Cube YAML
+   files whose `meta.validation` it wrote, `Refs` the dashboard's validate
+   issue. The analyst merges it; the verdicts reach `/v1/meta` and Asana from
+   `main`.
 2. After it merges, run `publish`: it writes `docs/cube-match/<dashboard>.md`
    (add it to `docs/cube-match/index.md`), prints `ai_context` drafts for the
    deliberate rules, and prints the Asana update. The `ai_context` text ships in

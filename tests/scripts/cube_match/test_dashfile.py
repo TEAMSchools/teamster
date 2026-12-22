@@ -135,3 +135,27 @@ def test_zero_is_blank_is_refused_on_a_percent_sheet():
     d = _dashboard()
     d.sheets[0] = dataclasses.replace(d.sheets[0], zero_is_blank=True, percent=True)
     assert any("zero_is_blank" in p for p in dashfile.validate(d))
+
+
+def test_not_needed_needs_a_reason():
+    sheet = _sheet(
+        filters=[
+            dashfile.FilterMap("Granularity", None, None, missing_in_cube="not_needed")
+        ]
+    )
+    assert any("reason" in p for p in dashfile.validate(_dashboard(sheets=[sheet])))
+
+
+def test_not_needed_on_a_filter_with_a_member_is_refused():
+    sheet = _sheet(
+        filters=[
+            dashfile.FilterMap(
+                "Region",
+                "region",
+                "v.region_name",
+                missing_in_cube="not_needed",
+                reason="Tableau only",
+            )
+        ]
+    )
+    assert any("member" in p for p in dashfile.validate(_dashboard(sheets=[sheet])))

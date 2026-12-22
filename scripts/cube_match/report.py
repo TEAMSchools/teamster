@@ -113,8 +113,8 @@ def render(r: RunResult) -> str:
             lines.append(
                 f"- {sheet}, every {caption}: {differing} cells differ unexplained"
             )
-        for caption in r.cube_gaps.get(sheet, []):
-            lines.append(f"- {sheet}: Cube can't filter by {caption}")
+        for caption in r.missing_in_cube.get(sheet, []):
+            lines.append(f"- {sheet}: Missing in Cube: {caption}")
     if r.pruned:
         lines += ["", "## One-year pruning"]
         for sheet, used in sorted(r.pruned.items()):
@@ -208,7 +208,7 @@ def result_json(r: RunResult) -> dict:
                     for k, v in summary.items()
                 },
                 "filters": {k: mask(v) for k, v in r.filters.get(name, {}).items()},
-                "cube_gaps": r.cube_gaps.get(name, []),
+                "missing_in_cube": r.missing_in_cube.get(name, []),
                 "unexplained": mask(r.unexplained.get(name, 0)),
                 "clusters": sum(c["sheet"] == name for c in r.clusters),
             }

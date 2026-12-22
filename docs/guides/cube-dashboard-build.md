@@ -65,13 +65,13 @@ under 10 reads `<10`.
 Each piece of work gets 2 checks. They answer different questions, so do not
 read a build check as validation.
 
-|                       | Build check                                                    | Validation                                                            |
-| --------------------- | -------------------------------------------------------------- | --------------------------------------------------------------------- |
-| When                  | Before the PR merges, and once more after it merges            | Once for the whole dashboard, after the last build PR                 |
-| The question          | Is this change right?                                          | Does production match the dashboard?                                  |
-| What runs             | `check --sheet` for the piece's sheet, against a local Cube    | A full cube-match `check` against production Cube                     |
-| Where the result goes | The PR description, as the sheet's line from the report        | The committed result file, which becomes the `validated` tag in Asana |
-| Result file           | Never: a partial run never validates and writes no result file | Yes, for a production run                                             |
+|                       | Build check                                                 | Validation                                                            |
+| --------------------- | ----------------------------------------------------------- | --------------------------------------------------------------------- |
+| When                  | Before the PR merges, and once more after it merges         | Once for the whole dashboard, after the last build PR                 |
+| The question          | Is this change right?                                       | Does production match the dashboard?                                  |
+| What runs             | `check --sheet` for the piece's sheet, against a local Cube | A full cube-match `check` against production Cube                     |
+| Where the result goes | The PR description; after merge, the measure's verdict      | The committed result file and each measure's verdict in its Cube YAML |
+| Result file           | After merge: the production run adds its sheets' entries    | Yes, for a production run                                             |
 
 When the build check passes and validation fails, production differs from what
 Claude tested. That is real news: tell Claude, and find out why.
@@ -243,9 +243,11 @@ For each PR, Claude:
    sheet's line from the report.
 
 Those steps are the build check. After the PR merges and production has built
-it, Claude runs `check --sheet` for the same sheet against production Cube and
-updates the PR description with the result. A single-sheet run never validates
-the dashboard and writes no result file; validation checks the whole dashboard.
+it, Claude runs `check --measure` for the piece's measure against production
+Cube and updates the PR description with the result. That run writes the
+measure's verdict into its Cube YAML (`meta.validation`), so a measure turns
+validated as soon as every sheet showing it matches; it never validates the
+whole dashboard.
 
 What you approve: each PR before Claude opens it. The reviewer in the table
 merges it.

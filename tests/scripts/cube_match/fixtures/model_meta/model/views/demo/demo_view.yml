@@ -1,0 +1,19 @@
+views:
+  - name: demo_view
+    description: >-
+      A demo view.
+
+    cubes:
+      - join_path: demo_scores
+        includes:
+          - count_students
+          - name: pct_proficient
+            meta:
+              contains_pii: false
+              ai_context: >-
+                A share of scored students.
+
+      - join_path: demo_scores.demo_bounded
+        prefix: true
+        includes:
+          - count_rows

@@ -1,5 +1,5 @@
 # /// script
-# dependencies = ["requests"]
+# dependencies = ["requests", "pyyaml"]
 # ///
 """Keep "Data Marts + Semantic Layer" in sync with its dependencies and with what ships in Cube.
 
@@ -50,18 +50,12 @@ Each run:
        otherwise a `Needs: data` / `Needs: cube` line in the notes, the triage for a row nobody has made a task for
        otherwise                              -> none (nobody has worked out what it needs yet)
   4. Tags every row `measure` or `dimension` (drops the duplicate workspace `measure` tag).
-  5. Tags a row `validated` when cube-match validated every dashboard it serves, and removes the tag otherwise.
-     It reads each `<RESULTS_PATH>/*.json` that cube-match's production `check` writes, from origin/main in every
-     mode, `--members` included: for the dashboard task its file names (`asana_dashboard`), each Cube member the
-     dashboard's sheets check (`<view>.<member>`) counts as `pass` when the file's `validated` is true and `fail`
-     otherwise. `validated` already requires every published sheet checked. A row's dashboards are the dashboard it
-     sits under (none for a table-task row) and each one its `Used by:` line links; its members are the Cube members
-     its notes name, as for step 2. A member named by its view takes that view's verdict; a bare one, or one named
-     by its cube, takes every view's. It is validated when one of its dashboards has a verdict for every member and
-     none has a `fail` for any. A row naming no member is left alone. With no result file that names a dashboard,
-     the step is skipped and every tag stays; otherwise a row whose dashboards have no verdicts loses the tag. A
-     file with no `asana_dashboard`, one naming a task not tagged `dashboard`, and one that cannot be read
-     (including one whose `target` is not production), is reported.
+  5. Tags a measure row `validated` when every Cube measure its notes name has `meta.validation.state: pass` in
+     the Cube YAML on origin/main (cube-match writes it after a production check; a dashboard's sheets decide it),
+     and removes the tag otherwise; the report names the measures that are not `pass`. A name `<view>.<member>`
+     reads that view's measure; a bare name or `<cube>.<member>` reads the measure on its cube. A dimension row
+     never carries the tag: dimensions are present or not, which step 2 ticks. A row naming no member is left
+     alone. With no `validation` block anywhere, the step is skipped and every tag stays.
   6. Strips the tags in OLD_TAGS from every row.
 The report also lists each untagged task under a PR task that is not a work item: without a kind tag it drops
 off the status page.
@@ -74,6 +68,8 @@ import subprocess
 import sys
 import time
 from pathlib import Path
+
+import yaml
 
 API = "https://app.asana.com/api/1.0"
 PROJECT = "1213735218595734"
@@ -99,9 +95,6 @@ OLD_TAGS = [
 # The host of production Cube Cloud's REST URL. `--members` reads only a members file cube-match's `members`
 # command wrote against it: any other Cube would tick rows that are not live.
 PRODUCTION_CUBE_HOST = "safe-hollsopple.gcp-us-central1.cubecloudapp.dev"
-# Where cube-match's production `check` writes each dashboard's result, `<dashboard key>.json`
-# (scripts/cube_match/report.py `result_json`), read on origin/main.
-RESULTS_PATH = "src/cube/match/results"
 VALIDATED = "validated"
 TABLE = re.compile(r"^(dim|fct|bridge)_[a-z0-9_]+$")
 FIELDS = "name,completed,notes,tags.name,tags.gid,dependencies.gid,parent.name"
@@ -371,96 +364,75 @@ def member(x):
     return x.split(".")[-1]
 
 
-def used_by_gids(notes):
-    """The dashboard gids a `Used by:` line links: each Asana task link carries its gid."""
-    m = USED_BY.search(notes or "")
-    return set(TASK_GID.findall(m.group(1))) if m else set()
+_WORST = ("fail", "in_progress", "blocked", "pass")
 
 
-def read_results(files):
-    """(per dashboard gid {member part: {view: verdict}}, keys of files naming no dashboard, unreadable files,
-    [(key, dashboard gid)] of files naming one).
+def _worse(a, b):
+    """The worse of 2 verdict states; None is no verdict."""
+    if a is None or b is None:
+        return a or b
+    return a if _WORST.index(a) <= _WORST.index(b) else b
 
-    `files` is `(path, text)` of each cube-match result file. Each `<view>.<member>` it lists is filed under its
-    part (`member`) and view with the verdict `pass` when the file's `validated` is true, else `fail`; across
-    files on one dashboard a `fail` wins. `validated` already requires every published sheet checked, so there is
-    no separate coverage test. A file whose `target` is not `production`, whose `cube_host` is not
-    PRODUCTION_CUBE_HOST, or that lacks `members` or `validated`, is unreadable.
+
+def read_model_verdicts(files):
+    """{name: state} from the `meta.validation` blocks in Cube model YAML.
+
+    `files` is `(path, text)` of the cube and view files. Each measure with a block is filed under
+    `<cube>.<measure>`, its bare name, and `<view>.<exposed>` for each view that includes it (`prefix: true` exposes
+    `<cube>_<measure>`). A measure with no block reads `in_progress`, and a bare name shared by 2 cubes takes
+    the worse state. With no block anywhere, it returns {} and step 5 is skipped.
     """
-    by_dash, unlinked, malformed, named = {}, [], [], []
-    for path, text in files:
-        try:
-            data = json.loads(text)
-            if data["target"] != "production":
-                raise ValueError(f"target must be production, not {data['target']!r}")
-            if data.get("cube_host") != PRODUCTION_CUBE_HOST:
-                raise ValueError(
-                    f"cube_host must be production's, not {data.get('cube_host')!r}"
-                )
-            ok = data["validated"]
-            if not isinstance(ok, bool):
-                raise ValueError(f"validated must be true or false, not {ok!r}")
-            names = data["members"]
-            if not isinstance(names, list) or not all(
-                isinstance(n, str) and "." in n for n in names
-            ):
-                raise ValueError(
-                    f"members must list <view>.<member> names, not {names!r}"
-                )
-            dash = data.get("asana_dashboard")
-            if dash is not None and not isinstance(dash, str):
-                raise ValueError(f"asana_dashboard must be a string, not {dash!r}")
-        except (ValueError, KeyError, TypeError, AttributeError) as e:
-            malformed.append(f"{path} ({e})")
-            continue
-        key = os.path.basename(path).removesuffix(".json")
-        if not dash:
-            unlinked.append(key)
-            continue
-        named.append((key, dash))
-        got = by_dash.setdefault(dash, {})
-        for n in names:
-            views = got.setdefault(member(n), {})
-            view = n.rpartition(".")[0]
-            if views.get(view) != "fail":
-                views[view] = "pass" if ok else "fail"
-    return by_dash, unlinked, malformed, named
+    docs = {"cubes": [], "views": []}
+    for _, text in files:
+        data = yaml.safe_load(text) or {}
+        for kind in docs:
+            docs[kind] += data.get(kind) or []
+    on_cube, out, any_block = {}, {}, False
+    for cube in docs["cubes"]:
+        for m in cube.get("measures") or []:
+            state = ((m.get("meta") or {}).get("validation") or {}).get("state")
+            any_block = any_block or bool(state)
+            # A cube that defines the measure with no verdict holds its bare name back.
+            state = state or "in_progress"
+            on_cube[(cube["name"], m["name"])] = state
+            out[f"{cube['name']}.{m['name']}"] = state
+            out[m["name"]] = _worse(out.get(m["name"]), state)
+    members = {
+        c["name"]: [
+            m["name"] for m in (c.get("measures") or []) + (c.get("dimensions") or [])
+        ]
+        for c in docs["cubes"]
+    }
+    for view in docs["views"]:
+        for ref in view.get("cubes") or []:
+            cube = str(ref.get("join_path", "")).split(".")[-1]
+            raw = ref.get("includes") or []
+            if raw == "*":  # every member of the cube but `excludes`
+                raw = [
+                    m
+                    for m in members.get(cube, [])
+                    if m not in set(ref.get("excludes") or [])
+                ]
+            for inc in raw:
+                name = inc.get("name") if isinstance(inc, dict) else inc
+                alias = (inc.get("alias") if isinstance(inc, dict) else None) or name
+                state = on_cube.get((cube, name))
+                if state:
+                    exposed = f"{cube}_{alias}" if ref.get("prefix") else alias
+                    out[f"{view['name']}.{exposed}"] = state
+    return out if any_block else {}
 
 
-def result_files_on_main():
-    """(path, text) of each `.json` file committed directly in RESULTS_PATH on origin/main."""
-    paths = git("ls-tree", "-r", "--name-only", "origin/main", RESULTS_PATH).split()
-    return [
-        (p, git("show", f"origin/main:{p}"))
-        for p in paths
-        if os.path.dirname(p) == RESULTS_PATH and p.endswith(".json")
-    ]
+def model_files_on_main():
+    """(path, text) of each Cube cube and view YAML file on origin/main."""
+    paths = git("ls-tree", "-r", "--name-only", "origin/main", "src/cube/model").split()
+    return [(p, git("show", f"origin/main:{p}")) for p in paths if p.endswith(".yml")]
 
 
-def want_validated(names, dashboards, by_dash):
-    """(whether the row is validated, [(dashboard gid, its failing members)]).
-
-    A member named `<view>.<member>`, where the view is one the verdicts name, takes that view's verdict only; a
-    bare name, or one naming a cube, takes every view's verdict on its member part, and fails if any fails.
-    Validated when one dashboard has a verdict for every member and no dashboard has a `fail` for any.
-    """
-    views = {v for parts in by_dash.values() for got in parts.values() for v in got}
-
-    def verdict(dashboard, name):
-        prefix, _, part = name.rpartition(".")
-        got = by_dash.get(dashboard, {}).get(part, {})
-        if prefix in views:
-            return got.get(prefix)
-        if not got:
-            return None
-        return "fail" if "fail" in got.values() else "pass"
-
-    fails = []
-    for d in sorted(dashboards):
-        if bad := sorted(n for n in names if verdict(d, n) == "fail"):
-            fails.append((d, bad))
-    covered = any(all(verdict(d, n) for n in names) for d in dashboards)
-    return covered and not fails, fails
+def want_validated(names, verdicts):
+    """(whether every named measure passes, [the names that do not])."""
+    failing = sorted(n for n in names if verdicts.get(n) != "pass")
+    return not failing, failing
 
 
 # ---------------------------------------------------------------- Asana and git
@@ -646,10 +618,11 @@ def sync_row(r, kind, parent=None, parent_blockers=(), dashboard=None):
             f"/tasks/{rid}/addTag",
             {"tag": status_gid[want]},
         )
-    # 5. validated: cube-match validated every dashboard the row serves
+    # 5. validated: every measure the row names passes in the Cube YAML
     if verdicts is not None and cube_named:
-        dashboards = used_by_gids(notes) | ({dashboard} if dashboard else set())
-        ok, fails = want_validated(cube_named, dashboards, verdicts)
+        ok, failing = (
+            (False, []) if kind == "dimension" else want_validated(cube_named, verdicts)
+        )
         if ok and validated_gid not in have:
             write(
                 f"{name}: add '{VALIDATED}'",
@@ -664,11 +637,8 @@ def sync_row(r, kind, parent=None, parent_blockers=(), dashboard=None):
                 f"/tasks/{rid}/removeTag",
                 {"tag": validated_gid},
             )
-        if fails:
-            report_not_validated.append(
-                f"{name} ({rid}): "
-                + "; ".join(f"{d}: {', '.join(ms)}" for d, ms in fails)
-            )
+        if failing:
+            report_not_validated.append(f"{name} ({rid}): {', '.join(failing)}")
         if ok and not live:
             report_validated_open.append(f"{name} ({rid})")
     # 6. tags no rule sets
@@ -704,8 +674,8 @@ def main(argv):
     )
     if "--verdicts" in argv:
         sys.exit(
-            f"--verdicts is gone: step 5 reads cube-match's result files from {RESULTS_PATH} on origin/main, "
-            "where they count once merged."
+            "--verdicts is gone: step 5 reads each measure's meta.validation in the Cube YAML on origin/main, "
+            "where it counts once merged."
         )
 
     token = (os.environ.get("ASANA_PAT") or "").strip()
@@ -774,17 +744,17 @@ def main(argv):
     # every workspace tag with an old name, duplicates included; never created
     old_gid.update({gid: name for name in OLD_TAGS for gid in tags.get(name, [])})
 
-    # ------------------------------------------------------------ 5. cube-match's results
-    by_dash, results_unlinked, results_malformed, results_named = read_results(
-        result_files_on_main()
-    )
-    if by_dash:
-        verdicts = by_dash
+    # ------------------------------------------------------------ 5. measure verdicts
+    found = read_model_verdicts(model_files_on_main())
+    if found:
+        verdicts = found
         validated_gid = (tags.get(VALIDATED) or [None])[0] or ensure_tag(VALIDATED)
-        print(f"Results ({RESULTS_PATH} on origin/main): {len(by_dash)} dashboard(s)")
+        print(
+            f"Verdicts (Cube YAML on origin/main): {len({k for k in found if '.' in k})} measure name(s)"
+        )
     else:
         print(
-            f"Results: no result file names a dashboard in {RESULTS_PATH} on origin/main; "
+            f"Verdicts: no measure has meta.validation in the Cube YAML on origin/main; "
             f"'{VALIDATED}' tags are left as they are."
         )
 
@@ -903,9 +873,6 @@ def main(argv):
     for r in only_dim_rows:
         # a table-task row keeps its own kind tag; an untagged one is a dimension
         sync_row(r, row_kind(r) or "dimension")
-    report_unknown_results = sorted(
-        f"{key}: {gid}" for key, gid in results_named if gid not in dashboards
-    )
     report_unknown_used_by = sorted(
         f"{r['name'][:60]} ({r['gid']}): {g}"
         for r in dim_rows
@@ -945,7 +912,7 @@ def main(argv):
         print("\n".join("  " + x for x in report_untagged))
     if report_not_validated:
         print(
-            f"\nNot validated: a dashboard the row serves is not validated (dashboard: failing members) ({len(report_not_validated)}):"
+            f"\nNot validated: measures the row names that do not pass ({len(report_not_validated)}):"
         )
         print("\n".join("  " + x for x in report_not_validated))
     if report_validated_open:
@@ -953,19 +920,6 @@ def main(argv):
             f"\nValidated but not done: check the members are live {WHERE} ({len(report_validated_open)}):"
         )
         print("\n".join("  " + x for x in report_validated_open))
-    if results_unlinked:
-        print(
-            "\nResult files with no asana_dashboard (set asana_task in the dashboard file to count them):"
-        )
-        print("\n".join("  " + x for x in results_unlinked))
-    if report_unknown_results:
-        print(
-            f"\nResult files whose asana_dashboard is not a task tagged '{DASHBOARD_TAG}' (fix asana_task in the dashboard file):"
-        )
-        print("\n".join("  " + x for x in report_unknown_results))
-    if results_malformed:
-        print("\nUnreadable result files (skipped):")
-        print("\n".join("  " + x for x in results_malformed))
     if not APPLY:
         print("\nPreview only. Re-run with --apply to make these changes.")
     return 0
