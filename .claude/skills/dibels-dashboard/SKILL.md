@@ -21,6 +21,16 @@ description: >-
 
 # DIBELS Dashboard
 
+## Owner
+
+Anthony Walters (`anthonygwalters`, awalters) is the interim owner of the
+Literacy Dashboard and this model family since 2026-10-02. "The owner" and "the
+dashboard owner" in these pages name whoever holds the role at the time an entry
+was written; owner decisions recorded before that date stand. Route new owner
+decisions, the _Ask before every push_ check, and workbook publishes to Anthony.
+The Tableau workbook itself may still sit under the previous owner's account:
+check the owner on the Tableau server before a publish and transfer it first.
+
 ## Why this skill exists
 
 T&L's source doc gives goals as **ranges** ("62 - 66%") and, starting AY2025, as
