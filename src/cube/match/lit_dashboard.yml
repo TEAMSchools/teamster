@@ -117,9 +117,10 @@ sheets:
           whose progress_goal_category reads either Meeting Aimline category,
           over count_aimline_students.
         confirmed_on: 2026-12-22
-        workbook_published: "2026-12-17T10:13:53+00:00"
+        workbook_published: "2026-12-22T10:11:51+00:00"
         member_fingerprints:
-          student_assessment_expectations_view.pct_aimline_meeting: ""
+          student_assessment_expectations_view.pct_aimline_meeting: 4ceec942002ffe8e
+        workbook_fingerprint: e5febebf25a7e9bd
     rows_sql: |-
       SELECT student_number{dims}, aimline_category AS value_1
       FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
@@ -239,9 +240,10 @@ sheets:
         cube: >-
           pct_aimline_below: count_aimline_below over count_aimline_students.
         confirmed_on: 2026-12-22
-        workbook_published: "2026-12-17T10:13:53+00:00"
+        workbook_published: "2026-12-22T10:11:51+00:00"
         member_fingerprints:
-          student_assessment_expectations_view.pct_aimline_below: ""
+          student_assessment_expectations_view.pct_aimline_below: 034da371eda4c99e
+        workbook_fingerprint: dc11cd08118b2d8a
     rows_sql: |-
       SELECT student_number{dims}, aimline_category AS value_1
       FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
@@ -364,9 +366,10 @@ sheets:
           pct_aimline_two_rounds_below: count_aimline_two_rounds_below
           (measure-standard rows) over count_aimline_students.
         confirmed_on: 2026-12-22
-        workbook_published: "2026-12-17T10:13:53+00:00"
+        workbook_published: "2026-12-22T10:11:51+00:00"
         member_fingerprints:
-          student_assessment_expectations_view.pct_aimline_two_rounds_below: ""
+          student_assessment_expectations_view.pct_aimline_two_rounds_below: 0b07f67f1400774f
+        workbook_fingerprint: abd2c73b9fbaddf6
     rows_sql: |-
       SELECT student_number{dims}, CAST(missed_aimline_consecutive = 1 AS STRING) AS value_1
       FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
@@ -490,9 +493,10 @@ sheets:
           pct_aimline_meeting_not_yet_benchmark:
           count_aimline_meeting_not_yet_benchmark over count_aimline_students.
         confirmed_on: 2026-12-22
-        workbook_published: "2026-12-17T10:13:53+00:00"
+        workbook_published: "2026-12-22T10:11:51+00:00"
         member_fingerprints:
-          student_assessment_expectations_view.pct_aimline_meeting_not_yet_benchmark: ""
+          student_assessment_expectations_view.pct_aimline_meeting_not_yet_benchmark: 23cb1d711febae32
+        workbook_fingerprint: b7133784dfe65d45
     rows_sql: |-
       SELECT student_number{dims}, aimline_category AS value_1
       FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
@@ -736,9 +740,10 @@ sheets:
           pct_aimline_not_tested: count_aimline_not_tested over
           count_aimline_students.
         confirmed_on: 2026-12-22
-        workbook_published: "2026-12-17T10:13:53+00:00"
+        workbook_published: "2026-12-22T10:11:51+00:00"
         member_fingerprints:
-          student_assessment_expectations_view.pct_aimline_not_tested: ""
+          student_assessment_expectations_view.pct_aimline_not_tested: a8f626d070701219
+        workbook_fingerprint: aa86e6a73215765d
     rows_sql: |-
       SELECT student_number{dims}, aimline_category AS value_1
       FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
@@ -861,9 +866,10 @@ sheets:
           count_aimline_students grouped by progress_goal_category and
           abbreviation.
         confirmed_on: 2026-12-22
-        workbook_published: "2026-12-17T10:13:53+00:00"
+        workbook_published: "2026-12-22T10:11:51+00:00"
         member_fingerprints:
-          student_assessment_expectations_view.count_aimline_students: ""
+          student_assessment_expectations_view.count_aimline_students: b99319b1fbd5b79f
+        workbook_fingerprint: 349d415eba0b9ac1
     rows_sql: |-
       SELECT aimline_category, school, student_number{dims}
       FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
@@ -987,9 +993,10 @@ sheets:
           pct_aimline_two_rounds_below per response_type_code, standards at 1%
           or more.
         confirmed_on: 2026-12-22
-        workbook_published: "2026-12-17T10:13:53+00:00"
+        workbook_published: "2026-12-22T10:11:51+00:00"
         member_fingerprints:
-          student_assessment_expectations_view.pct_aimline_two_rounds_below: ""
+          student_assessment_expectations_view.pct_aimline_two_rounds_below: 0b07f67f1400774f
+        workbook_fingerprint: 2bc8b7c669fe2dfd
     rows_sql: |-
       SELECT expected_measure_standard, student_number{dims}, CAST(missed_aimline_consecutive = 1 AS STRING) AS value_1
       FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
@@ -1110,9 +1117,10 @@ sheets:
           count_aimline_students grouped by progress_goal_category and
           pm_round_number.
         confirmed_on: 2026-12-22
-        workbook_published: "2026-12-17T10:13:53+00:00"
+        workbook_published: "2026-12-22T10:11:51+00:00"
         member_fingerprints:
-          student_assessment_expectations_view.count_aimline_students: ""
+          student_assessment_expectations_view.count_aimline_students: b99319b1fbd5b79f
+        workbook_fingerprint: 2d2f5cb7d91705bd
     rows_sql: |-
       SELECT aimline_category, expected_round_number, student_number{dims}
       FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
@@ -1342,9 +1350,10 @@ sheets:
           count_pm_expected on Internal-method expectations in the current
           administration.
         confirmed_on: 2026-12-22
-        workbook_published: "2026-12-17T10:13:53+00:00"
+        workbook_published: "2026-12-22T10:11:51+00:00"
         member_fingerprints:
-          student_assessment_expectations_view.count_pm_expected: ""
+          student_assessment_expectations_view.count_pm_expected: 2060f5277eba4ef1
+        workbook_fingerprint: 5a651c584572d657
     rows_sql: |-
       SELECT student_number{dims}
       FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
@@ -1447,9 +1456,10 @@ sheets:
           pct_tested: count_tested over count_expected per
           administration_period, DIBELS Benchmark only.
         confirmed_on: 2026-12-22
-        workbook_published: "2026-12-17T10:13:53+00:00"
+        workbook_published: "2026-12-22T10:11:51+00:00"
         member_fingerprints:
-          student_assessment_expectations_view.pct_tested: ""
+          student_assessment_expectations_view.pct_tested: 9e010c10ddbab72e
+        workbook_fingerprint: 4a5866bc3f490739
     rows_sql: |-
       SELECT expected_test, schedule_student_number{dims}
       FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
@@ -1710,9 +1720,10 @@ sheets:
         cube: >-
           pct_tested: count_tested over count_expected, DIBELS Benchmark only.
         confirmed_on: 2026-12-22
-        workbook_published: "2026-12-17T10:13:53+00:00"
+        workbook_published: "2026-12-22T10:11:51+00:00"
         member_fingerprints:
-          student_assessment_expectations_view.pct_tested: ""
+          student_assessment_expectations_view.pct_tested: 9e010c10ddbab72e
+        workbook_fingerprint: b71b1019104895b6
     rows_sql: |-
       SELECT region, schedule_student_number{dims}
       FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
@@ -1807,9 +1818,10 @@ sheets:
         cube: >-
           pct_tested: count_tested over count_expected, DIBELS Benchmark only.
         confirmed_on: 2026-12-22
-        workbook_published: "2026-12-17T10:13:53+00:00"
+        workbook_published: "2026-12-22T10:11:51+00:00"
         member_fingerprints:
-          student_assessment_expectations_view.pct_tested: ""
+          student_assessment_expectations_view.pct_tested: 9e010c10ddbab72e
+        workbook_fingerprint: 22206fdea6c96923
     rows_sql: |-
       SELECT school, grade_level, schedule_student_number{dims}
       FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
@@ -1911,9 +1923,10 @@ sheets:
           pct_pm_tested: count_pm_tested over count_pm_expected, DIBELS Progress
           Monitoring round rows only (response_type_code null).
         confirmed_on: 2026-12-22
-        workbook_published: "2026-12-17T10:13:53+00:00"
+        workbook_published: "2026-12-22T10:11:51+00:00"
         member_fingerprints:
-          student_assessment_expectations_view.pct_pm_tested: ""
+          student_assessment_expectations_view.pct_pm_tested: 7339bb2cf4b536b3
+        workbook_fingerprint: b71b1019104895b6
     rows_sql: |-
       SELECT region, schedule_student_number{dims}
       FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
@@ -2015,9 +2028,10 @@ sheets:
           pct_pm_tested: count_pm_tested over count_pm_expected, DIBELS Progress
           Monitoring round rows only (response_type_code null).
         confirmed_on: 2026-12-22
-        workbook_published: "2026-12-17T10:13:53+00:00"
+        workbook_published: "2026-12-22T10:11:51+00:00"
         member_fingerprints:
-          student_assessment_expectations_view.pct_pm_tested: ""
+          student_assessment_expectations_view.pct_pm_tested: 7339bb2cf4b536b3
+        workbook_fingerprint: 22206fdea6c96923
     rows_sql: |-
       SELECT school, grade_level, schedule_student_number{dims}
       FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
@@ -2096,9 +2110,10 @@ sheets:
           sum_region_students_needed: the region's goal count of students needed
           at or above benchmark, per grade and window.
         confirmed_on: 2026-12-22
-        workbook_published: "2026-12-17T10:13:53+00:00"
+        workbook_published: "2026-12-22T10:11:51+00:00"
         member_fingerprints:
-          student_assessment_goals_view.sum_region_students_needed: ""
+          student_assessment_goals_view.sum_region_students_needed: 0d0101451c8a99d7
+        workbook_fingerprint: 0cc5d76ae3427e3c
 
   - name:
       School Overview BM - Composite Performance Growth by Teacher (BOY to MOY)
@@ -2558,9 +2573,10 @@ sheets:
           "sum_school_students_needed: the school's goal count of students
           needed at or above benchmark, per grade and window."
         confirmed_on: 2026-12-22
-        workbook_published: "2026-12-17T10:13:53+00:00"
+        workbook_published: "2026-12-22T10:11:51+00:00"
         member_fingerprints:
-          student_assessment_goals_view.sum_school_students_needed: ""
+          student_assessment_goals_view.sum_school_students_needed: 569509c623155ab4
+        workbook_fingerprint: a69b2472351cb19b
     parameters:
       Admin Benchmark Tracker Selector Parameter: School
 
