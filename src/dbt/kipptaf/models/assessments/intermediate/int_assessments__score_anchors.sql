@@ -139,7 +139,7 @@ with
     ),
 
     -- scores outside the expectation scaffold (self-contained, out of
-    -- district, not enrolled) keep their own test dates
+    -- district, not enrolled) keep their own dates
     dibels_out_of_scope as (
         select
             b.student_number,
@@ -148,7 +148,7 @@ with
             b.illuminate_subject_area as subject_area,
             b._dbt_source_project,
 
-            b.test_date as anchor_date,
+            b.assessment_date as anchor_date,
         from {{ ref("int_assessments__benchmark_scores") }} as b
         left join
             dibels_expected as e
@@ -158,7 +158,7 @@ with
             and b._dbt_source_project = e._dbt_source_project
         where
             b.score_source = 'dibels'
-            and b.test_date is not null
+            and b.assessment_date is not null
             and e.student_number is null
     ),
 

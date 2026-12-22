@@ -141,6 +141,24 @@ models:
           Multilingual learners the region's goal needs scoring At or Above
           Benchmark, the same on every school row in the region. Null when the
           sheet's school rows disagree. dibels rows only.
+      - name: school_students_count
+        description: >-
+          Students at the school in this grade at the Benchmark administration
+          the goal was set at, as the goals sheet froze them then. dibels rows
+          only.
+      - name: school_students_at_above_count
+        description: >-
+          Of school_students_count, the students scoring At or Above Benchmark
+          at that administration. dibels rows only.
+      - name: school_students_at_above_gap
+        description: >-
+          The goals sheet's gap between the school's At or Above count and its
+          goal. dibels rows only.
+      - name: region_students_at_above_gap
+        description: >-
+          The goals sheet's gap between the region's At or Above count and its
+          goal, the same on every school row in the region. Null when the
+          sheet's school rows disagree. dibels rows only.
       - name: response_type_code
         description: >-
           DIBELS measure the goal is for. dibels_pm rows only.
@@ -227,7 +245,10 @@ unit_tests:
             cast(null as string) as period,
             cast(null as int64) as n_admin_season_school_gl_at_above_expected,
             cast(null as int64) as n_admin_season_school_gl_at_above_expected_iep,
-            cast(null as int64) as n_admin_season_school_gl_at_above_expected_mll
+            cast(null as int64) as n_admin_season_school_gl_at_above_expected_mll,
+            cast(null as int64) as n_admin_season_school_gl_all,
+            cast(null as int64) as n_admin_season_school_gl_at_above,
+            cast(null as float64) as n_admin_season_school_gl_at_above_gap
           from unnest([1]) where false
       - input: ref("int_google_sheets__dibels_bm_goals_region_rollup")
         format: sql
@@ -239,7 +260,8 @@ unit_tests:
             cast(null as string) as administration_period,
             cast(null as int64) as region_all,
             cast(null as int64) as region_iep,
-            cast(null as int64) as region_mll
+            cast(null as int64) as region_mll,
+            cast(null as float64) as region_at_above_gap
           from unnest([1]) where false
       - input: ref("stg_google_sheets__people__locations")
         format: sql
@@ -379,7 +401,10 @@ unit_tests:
             cast(null as string) as period,
             cast(null as int64) as n_admin_season_school_gl_at_above_expected,
             cast(null as int64) as n_admin_season_school_gl_at_above_expected_iep,
-            cast(null as int64) as n_admin_season_school_gl_at_above_expected_mll
+            cast(null as int64) as n_admin_season_school_gl_at_above_expected_mll,
+            cast(null as int64) as n_admin_season_school_gl_all,
+            cast(null as int64) as n_admin_season_school_gl_at_above,
+            cast(null as float64) as n_admin_season_school_gl_at_above_gap
           from unnest([1]) where false
       - input: ref("int_google_sheets__dibels_bm_goals_region_rollup")
         format: sql
@@ -391,7 +416,8 @@ unit_tests:
             cast(null as string) as administration_period,
             cast(null as int64) as region_all,
             cast(null as int64) as region_iep,
-            cast(null as int64) as region_mll
+            cast(null as int64) as region_mll,
+            cast(null as float64) as region_at_above_gap
           from unnest([1]) where false
       - input: ref("stg_google_sheets__people__locations")
         format: sql
@@ -442,8 +468,9 @@ unit_tests:
 
   - name: unit_int_assessments__goals_dibels_counts
     description: >-
-      A DIBELS goals sheet row gives 1 dibels row carrying the school's counts
-      and its region's counts, with the school's number from the locations
+      A DIBELS goals sheet row gives 1 dibels row carrying the school's students
+      needed, counts and gap frozen when the goal was set, and its region's
+      students needed and gap, with the school's number from the locations
       sheet. A blank count stays null.
     model: int_assessments__goals
     given:
@@ -493,7 +520,10 @@ unit_tests:
             'BOY' as period,
             30 as n_admin_season_school_gl_at_above_expected,
             5 as n_admin_season_school_gl_at_above_expected_iep,
-            cast(null as int64) as n_admin_season_school_gl_at_above_expected_mll
+            cast(null as int64) as n_admin_season_school_gl_at_above_expected_mll,
+            60 as n_admin_season_school_gl_all,
+            18 as n_admin_season_school_gl_at_above,
+            18.0 as n_admin_season_school_gl_at_above_gap
       - input: ref("stg_google_sheets__people__locations")
         rows:
           - location_key: L1
@@ -510,7 +540,8 @@ unit_tests:
             'BOY' as administration_period,
             100 as region_all,
             20 as region_iep,
-            cast(null as int64) as region_mll
+            cast(null as int64) as region_mll,
+            cast(null as float64) as region_at_above_gap
       - input: ref("stg_google_sheets__dibels_pm_goals")
         format: sql
         rows: |
@@ -556,6 +587,10 @@ unit_tests:
             region_students_needed_count: 100,
             region_students_needed_count_iep: 20,
             region_students_needed_count_mll: null,
+            school_students_count: 60,
+            school_students_at_above_count: 18,
+            school_students_at_above_gap: 18.0,
+            region_students_at_above_gap: null,
           }
 
   - name: unit_int_assessments__goals_dibels_pm_rows
@@ -613,7 +648,10 @@ unit_tests:
             cast(null as string) as period,
             cast(null as int64) as n_admin_season_school_gl_at_above_expected,
             cast(null as int64) as n_admin_season_school_gl_at_above_expected_iep,
-            cast(null as int64) as n_admin_season_school_gl_at_above_expected_mll
+            cast(null as int64) as n_admin_season_school_gl_at_above_expected_mll,
+            cast(null as int64) as n_admin_season_school_gl_all,
+            cast(null as int64) as n_admin_season_school_gl_at_above,
+            cast(null as float64) as n_admin_season_school_gl_at_above_gap
           from unnest([1]) where false
       - input: ref("int_google_sheets__dibels_bm_goals_region_rollup")
         format: sql
@@ -625,7 +663,8 @@ unit_tests:
             cast(null as string) as administration_period,
             cast(null as int64) as region_all,
             cast(null as int64) as region_iep,
-            cast(null as int64) as region_mll
+            cast(null as int64) as region_mll,
+            cast(null as float64) as region_at_above_gap
           from unnest([1]) where false
       - input: ref("stg_google_sheets__people__locations")
         rows:

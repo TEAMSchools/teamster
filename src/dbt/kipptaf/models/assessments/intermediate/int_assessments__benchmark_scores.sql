@@ -87,6 +87,7 @@ with
             academic_year_int as academic_year,
             test_round as administration_period,
             completion_date as test_date,
+            completion_date as assessment_date,
             `subject` as raw_subject,
             `subject` as module_code,
             discipline,
@@ -114,6 +115,13 @@ with
 
             cast(null as int64) as proficiency_level_change_since_first_period,
             cast(null as int64) as proficiency_level_change_since_second_period,
+            cast(null as string) as vendor_growth_rating_since_prior_period,
+            cast(null as string) as vendor_growth_rating_since_first_period,
+
+            rn_subj_day = 1
+            and _dbt_source_project is not null
+            and completion_date is not null
+            and overall_scale_score is not null as is_reportable_score,
 
             'iready' as score_source,
             'iready' as source_system,
@@ -138,6 +146,7 @@ with
             academic_year,
             screening_period_window_name as administration_period,
             completed_date_value as test_date,
+            completed_date_value as assessment_date,
             _dagster_partition_subject as raw_subject,
             star_subject as module_code,
 
@@ -165,6 +174,12 @@ with
 
             cast(null as int64) as proficiency_level_change_since_first_period,
             cast(null as int64) as proficiency_level_change_since_second_period,
+            cast(null as string) as vendor_growth_rating_since_prior_period,
+            cast(null as string) as vendor_growth_rating_since_first_period,
+
+            completed_date_value is not null
+            and unified_score is not null
+            and _dbt_source_project is not null as is_reportable_score,
 
             'star' as score_source,
             'renlearn' as source_system,
@@ -189,6 +204,9 @@ with
             academic_year,
             `period` as administration_period,
             client_date as test_date,
+
+            -- Amplify sends a sitting with no Composite undated
+            coalesce(client_date, end_date) as assessment_date,
 
             'DIBELS' as raw_subject,
             'Composite' as module_code,
@@ -225,6 +243,10 @@ with
             as proficiency_level_change_since_first_period,
             measure_standard_level_change_since_moy
             as proficiency_level_change_since_second_period,
+            measure_semester_growth as vendor_growth_rating_since_prior_period,
+            measure_year_growth as vendor_growth_rating_since_first_period,
+
+            coalesce(client_date, end_date) is not null as is_reportable_score,
 
             'dibels' as score_source,
             'amplify' as source_system,
@@ -250,6 +272,7 @@ with
             p.academic_year,
             p.round_label as administration_period,
             p.client_date as test_date,
+            p.client_date as assessment_date,
 
             'DIBELS' as raw_subject,
             'Composite' as module_code,
@@ -275,6 +298,10 @@ with
             cast(null as string) as assessment_id,
             cast(null as int64) as proficiency_level_change_since_first_period,
             cast(null as int64) as proficiency_level_change_since_second_period,
+            cast(null as string) as vendor_growth_rating_since_prior_period,
+            cast(null as string) as vendor_growth_rating_since_first_period,
+
+            true as is_reportable_score,
 
             'dibels_pm' as score_source,
             'amplify' as source_system,
@@ -320,6 +347,7 @@ with
             p.academic_year,
             p.round_label as administration_period,
             p.test_date,
+            p.test_date as assessment_date,
 
             'DIBELS' as raw_subject,
             'Composite' as module_code,
@@ -345,6 +373,10 @@ with
             cast(null as string) as assessment_id,
             cast(null as int64) as proficiency_level_change_since_first_period,
             cast(null as int64) as proficiency_level_change_since_second_period,
+            cast(null as string) as vendor_growth_rating_since_prior_period,
+            cast(null as string) as vendor_growth_rating_since_first_period,
+
+            true as is_reportable_score,
 
             'dibels_pm' as score_source,
             'amplify' as source_system,
@@ -403,6 +435,7 @@ with
             p.academic_year,
             p.round_label as administration_period,
             p.test_date,
+            p.test_date as assessment_date,
 
             'DIBELS' as raw_subject,
             'Composite' as module_code,
@@ -428,6 +461,10 @@ with
             cast(null as string) as assessment_id,
             cast(null as int64) as proficiency_level_change_since_first_period,
             cast(null as int64) as proficiency_level_change_since_second_period,
+            cast(null as string) as vendor_growth_rating_since_prior_period,
+            cast(null as string) as vendor_growth_rating_since_first_period,
+
+            true as is_reportable_score,
 
             'dibels_pm' as score_source,
             'amplify' as source_system,
@@ -492,6 +529,7 @@ select
     u.academic_year,
     u.administration_period,
     u.test_date,
+    u.assessment_date,
     u.raw_subject,
     u.module_code,
     u.discipline,
@@ -510,6 +548,9 @@ select
     u.assessment_id,
     u.proficiency_level_change_since_first_period,
     u.proficiency_level_change_since_second_period,
+    u.vendor_growth_rating_since_prior_period,
+    u.vendor_growth_rating_since_first_period,
+    u.is_reportable_score,
     u.is_aimline_met,
     u.aimline_score_goal,
     u.is_padded_benchmark_met,
