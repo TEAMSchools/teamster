@@ -374,9 +374,11 @@ says how to write an entry and run its commands.
    drop the new one and reuse `<other>`. Keep the production `members.json` for
    any later `inventory`.
 5. On the dashboard's cube-match branch, add or update the entry for the sheet
-   the piece serves (the `cube-match` skill's setup steps). A new dimension is
-   checked by slicing an existing measure by it. Then `setup --sheet <name>`:
-   the entry's SQL must reproduce Tableau's export before anything is compared.
+   the piece serves (the `cube-match` skill's setup steps), and bring its
+   formula pairs to the analyst sorted into the 3 groups that skill names. A new
+   dimension is checked by slicing an existing measure by it. Then
+   `setup --sheet <name>`: the entry's SQL must reproduce Tableau's export
+   before anything is compared.
 6. `check <dashboard file> --sheet <name> --target <branch> --cube-url http://localhost:4000/cubejs-api/v1`,
    where the dashboard file is the one in the cube-match branch's worktree and
    `--target` names the PR's branch (cube-match refuses a local Cube under
@@ -386,10 +388,11 @@ says how to write an entry and run its commands.
 7. The PR description says what was checked, the moment, the branch, and the
    sheet's line from the report.
 8. After the PR merges and production has built it (the dbt production build, or
-   the Cube Cloud deploy), run `check <dashboard file> --sheet <name>` against
-   production Cube and update the PR description. A partial run never validates
-   and writes no result file: the Asana `validated` tag comes only from
-   cube-match's result file, written when _Finish_ runs a full `check`.
+   the Cube Cloud deploy), run `check <dashboard file> --measure <view.member>`
+   against production Cube and update the PR description. That run writes the
+   sheets' entries into the result file and each measure's `meta.validation`
+   into its Cube YAML, so measures turn validated as builds land; commit both on
+   the dashboard's cube-match branch.
 
 ## Sweep
 
@@ -513,11 +516,11 @@ validation; take it to the analyst first.
    done row that is not. It stops on a `members.json` that `members` wrote
    against any other Cube, or before it recorded the host: rerun step 1. Never
    tick a row through the Asana MCP: the tick rule lives only in
-   `asana_sync.py`. Run this step again once cube-match's result file has merged
-   to `main`: the sync reads `src/cube/match/results/*.json` from `origin/main`
-   and tags each row `validated` or removes the tag. A shared row stays untagged
-   while any of its dashboards' results is not validated (`want_validated` in
-   `scripts/asana_sync.py`).
+   `asana_sync.py`. Run this step again once cube-match's verdicts have merged
+   to `main`: the sync reads each measure's `meta.validation` in the Cube YAML
+   on `origin/main` and tags a measure row `validated` when every measure it
+   names is `pass`, or removes the tag. A dimension row never carries the tag
+   (`want_validated` in `scripts/asana_sync.py`).
 3. The dashboard is recreated when every Cube-bound row (every row neither
    deferred nor staying in Tableau) is ticked done and `validated`: report it
    then. Relay the report's "Not live yet under a PR task" section, each row
