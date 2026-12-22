@@ -851,11 +851,6 @@ cubes:
             proficiency_level_growth_since_second_period and filter
             response_type to overall for the composite.
 
-      # The Literacy Dashboard's composite growth groups with its Missing
-      # Assessment group (#6817): 1 group per student and year, read from
-      # the student's rostered composites in every window and school of the
-      # year, so it is the same on every row of the student's year. The ELSE
-      # branch is the dashboard's: anything not 2+, 1 or 0 is negative.
       # The level number behind the _boy/_moy/_eoy_composite_level averages.
       # The same mapping is on first_period_proficiency_level and
       # second_period_proficiency_level above and in dbt's
@@ -877,6 +872,11 @@ cubes:
         meta:
           contains_pii: true
 
+      # The Literacy Dashboard's composite growth groups with its Missing
+      # Assessment group (#6817): 1 group per student and year, read from
+      # the student's rostered composites in every window and school of the
+      # year, so it is the same on every row of the student's year. The ELSE
+      # branch is the dashboard's: anything not 2+, 1 or 0 is negative.
       - name: dibels_composite_growth_boy_to_moy
         description: >-
           The student's DIBELS Benchmark composite growth from BOY to MOY in the
