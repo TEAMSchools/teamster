@@ -84,9 +84,11 @@ def test_merge_keeps_entries_for_sheets_not_checked():
 
 def test_an_entry_under_an_old_fingerprint_is_not_current():
     result = {"entries": _entries(_dashboard(), _run(), fp="old")}
-    assert results.current_states(result, {M: "new"}, {M: "m1"}) == {}
-    assert results.current_states(result, {M: "old"}, {M: "m1"}) == {"BAN 1": "pass"}
-    assert results.current_states(result, {M: "old"}, {M: "m2"}) == {}
+    assert results.current_states(result, {M: "new"}, {M: "m1"}, {}) == {}
+    assert results.current_states(result, {M: "old"}, {M: "m1"}, {}) == {
+        "BAN 1": "pass"
+    }
+    assert results.current_states(result, {M: "old"}, {M: "m2"}, {}) == {}
 
 
 def test_entries_hold_no_cell_keys_or_students():
@@ -300,3 +302,18 @@ def test_pending_leaves_out_sheets_with_a_draft_formula():
     assert results.pending(d, None, {M: "a1"}, {M: "m1"}) == ["BAN 1"]
     text = results.status_text(d, None, {M: "a1"}, {M: "m1"})
     assert "waiting on formula confirmation: BAN 2" in text
+
+
+def test_an_old_entry_with_no_rules_fingerprint_stays_current_without_rules():
+    d = _dashboard()
+    result = {"entries": _entries(d, _run())}
+    del result["entries"]["BAN 1"]["rules_fingerprint"]
+    assert results.pending(d, result, {M: "a1"}, {M: "m1"}) == []
+
+
+def test_removing_a_rule_makes_its_sheets_entry_pending():
+    d = _dashboard()
+    d.rules = [_rule()]
+    result = {"entries": _entries(d, _run())}
+    d.rules = []
+    assert results.pending(d, result, {M: "a1"}, {M: "m1"}) == ["BAN 1"]

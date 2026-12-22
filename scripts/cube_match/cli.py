@@ -197,7 +197,10 @@ def _check(args) -> int:
             wanted &= set(results.pending(full, _result(args, d), fps, mart_fps))
         d.sheets = [s for s in d.sheets if s.name in wanted and not s.skip]
         if not d.sheets:
-            print("Nothing to check: every selected sheet has a current verdict.")
+            print(
+                "Nothing to check: every selected sheet is current or waiting on "
+                "formula confirmation."
+            )
             return 0
     try:
         published = workbook_published(d)

@@ -115,19 +115,17 @@ def current_states(
     result: dict,
     fingerprints: dict[str, str],
     mart_fps: dict[str, str],
-    rules_fps: dict[str, str] | None = None,
+    rules_fps: dict[str, str],
 ) -> dict[str, str]:
     """Return each sheet's state, for entries whose fingerprints all still hold.
 
-    With `rules_fps` (from `rules_fingerprints`), an entry also needs the rules
-    fingerprint it was checked under; an entry from before rules were
-    fingerprinted reads "", which holds only where no rule applies.
+    An entry also needs the rules fingerprint it was checked under (from
+    `rules_fingerprints`); an entry from before rules were fingerprinted reads
+    "", which holds only where no rule applies.
     """
     out = {}
     for name, e in (result.get("entries") or {}).items():
-        if rules_fps is not None and e.get("rules_fingerprint", "") != rules_fps.get(
-            name, ""
-        ):
+        if e.get("rules_fingerprint", "") != rules_fps.get(name, ""):
             continue
         if all(
             fingerprints.get(m) == fp for m, fp in (e.get("fingerprints") or {}).items()
