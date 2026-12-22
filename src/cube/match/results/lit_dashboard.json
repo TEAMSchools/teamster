@@ -3065,8 +3065,8 @@
     },
     "School Overview BM - Participation for School": {
       "checked_on": "2026-12-22",
-      "state": "fail",
-      "reasons": ["combinations"],
+      "state": "pass",
+      "reasons": [],
       "measures": ["student_assessment_expectations_view.pct_tested"],
       "sliced_by": [
         "student_assessment_expectations_view.administration_period",
@@ -3098,7 +3098,7 @@
     "LP - Participation Rates by Region (Benchmark windows)": {
       "checked_on": "2026-12-22",
       "state": "fail",
-      "reasons": ["filter_values"],
+      "reasons": ["hidden_at_student_level"],
       "measures": ["student_assessment_expectations_view.pct_tested"],
       "sliced_by": [
         "student_assessment_expectations_view.region_name",
@@ -3122,7 +3122,7 @@
     "LP - Participation Rates by School (Benchmark windows)": {
       "checked_on": "2026-12-22",
       "state": "fail",
-      "reasons": ["filter_values"],
+      "reasons": ["filter_values", "combinations", "hidden_at_student_level"],
       "measures": ["student_assessment_expectations_view.pct_tested"],
       "sliced_by": [
         "student_assessment_expectations_view.abbreviation",
