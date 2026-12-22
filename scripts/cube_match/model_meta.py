@@ -396,6 +396,13 @@ def stale(
                     path,
                     False,
                     _mart_file(doc, marts_dir),
+                    tuple(
+                        (vf, vm)
+                        for vm, (c, mm, vf, has) in sorted(
+                            _view_index(model_dir).items()
+                        )
+                        if has and (c, mm) == (doc["name"], m["name"])
+                    ),
                 )
             # A view the verdict was checked through no longer shows the
             # measure, so what the dashboard read has changed.
@@ -464,7 +471,9 @@ def differs_from_main(paths: list[Path], repo: Path) -> list[Path]:
             changed.returncode != 0
             or untracked.returncode != 0
             or untracked.stdout.strip()
-            or any(not _same_but_verdicts(repo, rel) for rel in changed.stdout.split())
+            or any(
+                not _same_but_verdicts(repo, rel) for rel in changed.stdout.splitlines()
+            )
         ):
             out.append(p)
     return out

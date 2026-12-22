@@ -63,7 +63,9 @@ def _blocking(d: Dashboard, r: RunResult, sheet: Sheet) -> list[str]:
         found.append("rule_out_of_range")
     if any(kinds.get(h) == "owner_question" for h in hits):
         found.append("owner_question")
-    if r.steps_reached < 4:
+    # Steps 5 and 6 drill the students behind cells; a sheet they never
+    # reached has unchecked student-level differences.
+    if r.steps_reached < 7:
         found.append("run_stopped_early")
     return found
 

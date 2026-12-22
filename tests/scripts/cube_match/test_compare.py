@@ -316,3 +316,25 @@ def test_a_filter_with_no_values_starts_at_every_value():
         sheet, year_filter="Academic Year", today=date(2026, 12, 22)
     )
     assert values == {}
+
+
+def test_with_no_date_the_year_is_dbts_current_academic_year(monkeypatch):
+    monkeypatch.setattr(compare, "dbt_academic_year", lambda: 1999)
+    sheet = _sheet(
+        filters=[
+            dashfile.FilterMap("Academic Year", "academic_year", f"{V}.academic_year")
+        ]
+    )
+    assert compare.effective_values(sheet, year_filter="Academic Year") == {
+        "Academic Year": ["1999"]
+    }
+
+
+def test_dbt_academic_year_reads_the_project_var():
+    from pathlib import Path
+
+    import yaml
+
+    project = Path(__file__).resolve().parents[3] / "src/dbt/kipptaf/dbt_project.yml"
+    want = int(yaml.safe_load(project.read_text())["vars"]["current_academic_year"])
+    assert compare.dbt_academic_year() == want

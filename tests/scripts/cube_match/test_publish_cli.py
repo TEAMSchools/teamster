@@ -136,6 +136,8 @@ def _wire_model(monkeypatch, tmp_path, differs=(), fetched=True):
         cli.model_meta, "differs_from_main", lambda paths, repo: list(differs)
     )
     monkeypatch.setattr(cli.model_meta, "fetch_main", lambda repo: fetched)
+    # The fake run records no Cube host.
+    monkeypatch.setattr(cli, "PRODUCTION_CUBE_HOST", "")
     return dirs
 
 
@@ -439,3 +441,31 @@ def test_docs_page_and_asana_count_measures_from_every_run():
     assert "1 of 1 measures pass" in page
     assert "| v.pct | pass |" in page
     assert "1 of 1 measures pass" in publish.asana_text(d, result)
+
+
+def test_docs_page_counts_only_current_entries():
+    d = _dashboard()
+    result = dict(RESULT, entries={"BAN 1": {"state": "pass", "measures": ["v.pct"]}})
+    assert "0 of 1 measures pass" in publish.docs_page(d, result, current={})
+
+
+def test_a_compile_failure_still_writes_the_result_file(monkeypatch, tmp_path, capsys):
+    path = _wire(monkeypatch, tmp_path, validated=True)
+    _measure_dashboard(path)
+
+    def boom(members, cube_dir):
+        raise RuntimeError("compile-sql.js failed: bad member")
+
+    monkeypatch.setattr(cli.model_meta, "sql_fingerprints", boom)
+    assert cli.main(["check", str(path)]) == 0
+    assert (tmp_path / "results" / "lit_dashboard.json").exists()
+    assert "No verdicts written" in capsys.readouterr().out
+
+
+def test_a_non_production_cube_writes_no_verdicts(monkeypatch, tmp_path, capsys):
+    path = _wire(monkeypatch, tmp_path, validated=True)
+    _measure_dashboard(path)
+    monkeypatch.setattr(cli, "PRODUCTION_CUBE_HOST", "prod.host")
+    assert cli.main(["check", str(path), "--sheet", "BAN 1"]) == 0
+    assert not (tmp_path / "results").exists()
+    assert "not production's Cube" in capsys.readouterr().out

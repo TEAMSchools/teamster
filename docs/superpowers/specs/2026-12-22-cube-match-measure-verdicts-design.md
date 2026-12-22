@@ -263,3 +263,16 @@ of validation. 3 changes, approved by the user:
   a change.
 - Any error while checking formulas blocks every sheet, not only an unread
   workbook date.
+
+## Revision 2026-12-22: claude-review on #6984
+
+- A sheet is `blocked` unless the run reached step 7: steps 5 and 6 drill the
+  students behind cells, so a run that stops before them leaves student-level
+  differences unchecked.
+- A partial run keeps the last full run's dashboard-level summary in the result
+  file and adds only its sheet entries.
+- A cube measure reached through 2 views on 1 dashboard takes the worse of the 2
+  verdicts there.
+- The year filter starts at dbt's `current_academic_year` var, the year the
+  marts hold, falling back to the July 1 rule.
+- Only a run whose Cube host is production's writes verdicts.

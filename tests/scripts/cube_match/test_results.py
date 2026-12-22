@@ -231,3 +231,25 @@ def test_an_unlocatable_measure_does_not_keep_its_sheet_pending():
     }
     assert "demo_view.nope" not in result["entries"]["BAN 1"]["fingerprints"]
     assert results.pending(d, result, {M: "a1"}, {M: "m1"}) == []
+
+
+def test_one_measure_through_2_views_takes_the_worse_verdict(model):
+    d = _dashboard(
+        sheets=[_sheet("A", (M,)), _sheet("B", ("demo_wide.count_students",))]
+    )
+    fps = {M: "a1", "demo_wide.count_students": "a1"}
+    marts = {M: "m1", "demo_wide.count_students": "m1"}
+    results.apply_to_model(
+        d, {"A": "fail", "B": "pass"}, "lit_dashboard", "2026-12-22", *model, fps, marts
+    )
+    block = model_meta.read_validation(model_meta.locate(M, *model))
+    assert block["dashboards"] == {"lit_dashboard": "fail"}
+    assert block["sql_fingerprints"] == {"demo_view": "a1", "demo_wide": "a1"}
+
+
+def test_a_partial_run_keeps_the_last_full_runs_summary():
+    old = {"validated": True, "checked_at": "full", "entries": {"A": {"state": "pass"}}}
+    run_json = {"validated": False, "checked_at": "partial"}
+    new = results.merge(old, {"B": {"state": "pass"}}, run_json, partial=True)
+    assert (new["validated"], new["checked_at"]) == (True, "full")
+    assert sorted(new["entries"]) == ["A", "B"]

@@ -30,6 +30,9 @@ from .warehouse import Warehouse
 from .workbook import read
 
 REPO = Path(__file__).resolve().parents[2]
+# Only a run against production Cube writes verdicts; asana_sync.py names the
+# same host.
+PRODUCTION_CUBE_HOST = "safe-hollsopple.gcp-us-central1.cubecloudapp.dev"
 
 
 def verdict_dirs() -> tuple[Path, Path, Path, Path]:
@@ -248,6 +251,11 @@ def _write_verdicts(args, full: dashfile.Dashboard, d: dashfile.Dashboard, r) ->
     origin/main: the fingerprints would then describe SQL the run never
     tested.
     """
+    if r.cube_host != PRODUCTION_CUBE_HOST:
+        print(
+            f"No verdicts written: {r.cube_host or 'this Cube'} is not production's Cube."
+        )
+        return
     repo, model_dir, marts_dir, _ = verdict_dirs()
     if not model_meta.fetch_main(repo):
         print("Warning: could not fetch origin/main; comparing with the local copy.")
@@ -262,12 +270,24 @@ def _write_verdicts(args, full: dashfile.Dashboard, d: dashfile.Dashboard, r) ->
             "SQL this run did not test."
         )
         return
-    _, fps, mart_fps = _fingerprints(full, locs)
     today = datetime.now().date().isoformat()
     out = _result_path(args, d)
     old = _result(args, d)
+    partial = len([s for s in d.sheets if not s.skip]) < len(
+        [s for s in full.sheets if not s.skip]
+    )
+    try:
+        _, fps, mart_fps = _fingerprints(full, locs)
+    except RuntimeError as exc:
+        # The run's own result still counts; only its verdicts are lost.
+        print(f"No verdicts written: {exc}")
+        result = results.merge(old, {}, report.result_json(r), partial)
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(json.dumps(result, indent=1) + "\n", encoding="utf-8")
+        print(f"Result written to {out}")
+        return
     new = results.entries(d, r, verdicts.sheet_verdicts(d, r), fps, mart_fps, today)
-    result = results.merge(old, new, report.result_json(r))
+    result = results.merge(old, new, report.result_json(r), partial)
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(result, indent=1) + "\n", encoding="utf-8")
     print(f"Result written to {out}")
@@ -350,11 +370,17 @@ def _publish(args) -> int:
     result = json.loads(result_path.read_text(encoding="utf-8"))
     page = Path(args.docs_dir) / f"{d.key}.md"
     page.parent.mkdir(parents=True, exist_ok=True)
-    page.write_text(publish.docs_page(d, result), encoding="utf-8")
+    try:
+        _, fps, mart_fps = _fingerprints(d)
+        current = results.current_states(result, fps, mart_fps)
+    except RuntimeError as exc:
+        print(f"Counting every entry, current or not: {exc}")
+        current = None
+    page.write_text(publish.docs_page(d, result, current), encoding="utf-8")
     print(f"Docs page written to {page}\n\nai_context drafts:")
     for member, note in publish.ai_context(d).items():
         print(f"- {member}: {note}")
-    print(f"\nAsana update:\n{publish.asana_text(d, result)}")
+    print(f"\nAsana update:\n{publish.asana_text(d, result, current)}")
     return 0
 
 

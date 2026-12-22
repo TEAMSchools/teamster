@@ -216,3 +216,9 @@ def test_any_formula_check_error_blocks_every_sheet():
     v = _state(_dashboard(), r)
     assert v.state == "blocked"
     assert "formulas_unchecked" in v.reasons
+
+
+def test_a_run_stopped_before_its_last_step_blocks():
+    v = _state(_dashboard(), _clean(steps_reached=6))
+    assert v.state == "blocked"
+    assert "run_stopped_early" in v.reasons

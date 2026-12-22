@@ -20,7 +20,10 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
+from pathlib import Path
 from typing import Literal
+
+import yaml
 
 from .cube import alias
 from .dashfile import FilterMap, Sheet
@@ -61,6 +64,22 @@ def current_academic_year(today: date) -> int:
     return today.year if today.month >= 7 else today.year - 1
 
 
+_DBT_PROJECT = Path(__file__).resolve().parents[2] / "src/dbt/kipptaf/dbt_project.yml"
+
+
+def dbt_academic_year() -> int | None:
+    """Return dbt's `current_academic_year` var, the year the marts hold.
+
+    It rolls over by hand after July 1, so it is the safer starting year: the
+    July 1 rule can point at a year the marts do not hold yet.
+    """
+    try:
+        data = yaml.safe_load(_DBT_PROJECT.read_text(encoding="utf-8"))
+        return int(data["vars"]["current_academic_year"])
+    except OSError, KeyError, TypeError, ValueError:
+        return None
+
+
 def effective_values(
     sheet: Sheet,
     overrides: dict[str, list] | None = None,
@@ -90,7 +109,12 @@ def effective_values(
             and not f.values
             and f.caption != testing
         ):
-            values[f.caption] = [str(current_academic_year(today or date.today()))]
+            year = (
+                current_academic_year(today)
+                if today
+                else dbt_academic_year() or current_academic_year(date.today())
+            )
+            values[f.caption] = [str(year)]
     values.update(overrides or {})
     return values
 

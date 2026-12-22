@@ -69,3 +69,23 @@ def test_asana_sync_reads_the_members_file_members_writes(monkeypatch, tmp_path)
     assert cli.main(["members", "--out", str(out)]) == 0
     shipped, known = sync.shipped_from_members(str(out))
     assert "v.m" in shipped and "m" in known
+
+
+def test_both_parsers_name_the_same_view_members_on_the_real_model(tmp_path):
+    import yaml
+
+    sync = _asana_sync()
+    repo = Path(__file__).resolve().parents[3]
+    model = tmp_path / "model"
+    shutil.copytree(repo / "src" / "cube" / "model", model)
+    measures_of = {
+        c["name"]: {m["name"] for m in c.get("measures") or []}
+        for p in model.rglob("*.yml")
+        for c in (yaml.safe_load(p.read_text()) or {}).get("cubes") or []
+    }
+    index = model_meta._view_index(model)
+    measures = {vm for vm, (c, m, _, _) in index.items() if m in measures_of.get(c, ())}
+    loc = model_meta.locate(min(measures), model, repo / "src/dbt/kipptaf/models/marts")
+    model_meta.write_validation(loc, {"state": "pass"})
+    files = [(str(p), p.read_text()) for p in sorted(model.rglob("*.yml"))]
+    assert measures <= set(sync.read_model_verdicts(files))

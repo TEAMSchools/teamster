@@ -58,11 +58,22 @@ def entries(
     return out
 
 
-def merge(old: dict | None, new_entries: dict[str, dict], run_json: dict) -> dict:
-    """Return this run's result with every earlier entry it did not replace."""
+def merge(
+    old: dict | None,
+    new_entries: dict[str, dict],
+    run_json: dict,
+    partial: bool = False,
+) -> dict:
+    """Return the result with every earlier entry this run did not replace.
+
+    A partial run checks some sheets only, so it keeps the last full run's
+    dashboard-level summary (`validated`, `checked_at`, `sheets` and the rest)
+    and adds only its entries.
+    """
     kept = dict((old or {}).get("entries") or {})
     kept.update(new_entries)
-    return {**run_json, "entries": kept}
+    base = old if partial and old else run_json
+    return {**{k: v for k, v in base.items() if k != "entries"}, "entries": kept}
 
 
 def current_states(
@@ -113,7 +124,9 @@ def apply_to_model(
     touched = {
         m for s in d.sheets if not s.skip and s.name in states for m in measures_of(s)
     }
-    changes = []
+    # 1 cube measure can reach a dashboard through several views; its verdict
+    # there is the worst of them, written once.
+    by_measure: dict[tuple[str, str], list] = {}
     for m, state in measure_states(d, states).items():
         if m not in touched:
             continue
@@ -121,8 +134,12 @@ def apply_to_model(
             loc = model_meta.locate(m, model_dir, marts_dir)
         except ValueError:
             continue  # cube-match printed it; its sheets still hold other measures
+        by_measure.setdefault((loc.cube, loc.measure), []).append((m, state, loc))
+    changes = []
+    for views in by_measure.values():
+        m, _, loc = views[0]
         old = model_meta.read_validation(loc) or {}
-        view = m.split(".", 1)[0]
+        state = combine(s for _, s, _ in views)
         dashboards = {**(old.get("dashboards") or {}), dashboard_key: state}
         block = {
             "state": combine(dashboards.values()),
@@ -130,7 +147,7 @@ def apply_to_model(
             "dashboards": dashboards,
             "sql_fingerprints": {
                 **(old.get("sql_fingerprints") or {}),
-                view: fingerprints.get(m, ""),
+                **{vm.split(".", 1)[0]: fingerprints.get(vm, "") for vm, _, _ in views},
             },
             "mart_fingerprint": mart_fps.get(m, ""),
         }

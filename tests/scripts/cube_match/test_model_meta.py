@@ -261,3 +261,30 @@ def test_stale_names_a_verdict_whose_view_dropped_the_measure(model):
     )
     found = model_meta.stale(*model, CUBE_DIR, sql_fps=lambda m: {})
     assert [(f.measure, why) for f, why in found] == [("count_students", "view")]
+
+
+def test_stale_reaches_overrides_when_every_checked_view_is_gone(model):
+    loc = model_meta.locate("demo_view.pct_proficient", *model)
+    model_meta.write_validation(loc, dict(BLOCK, sql_fingerprints={"gone_view": "a1"}))
+    ((found, why),) = model_meta.stale(*model, CUBE_DIR, sql_fps=lambda m: {})
+    assert why == "view"
+    assert len(found.overrides) == 2
+
+
+def test_a_verdict_in_a_file_with_a_space_is_set_aside(repo):
+    import subprocess
+
+    shutil.copy(
+        repo / "model" / "cubes" / "demo" / "demo_scores.yml",
+        repo / "model" / "cubes" / "demo" / "odd name.yml",
+    )
+    (repo / "model" / "cubes" / "demo" / "demo_scores.yml").unlink()
+    for args in (
+        ("add", "-A"),
+        ("-c", "user.email=t@t", "-c", "user.name=t", "commit", "-qm", "odd"),
+        ("update-ref", "refs/remotes/origin/main", "HEAD"),
+    ):
+        subprocess.run(["git", "-C", str(repo), *args], check=True)
+    loc = model_meta.locate("demo_view.count_students", repo / "model", repo / "marts")
+    model_meta.write_validation(loc, BLOCK)
+    assert model_meta.differs_from_main([repo / "model"], repo) == []
