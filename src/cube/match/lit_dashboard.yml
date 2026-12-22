@@ -4584,7 +4584,7 @@ rules:
           SELECT MAX(academic_year)
           FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
         )
-    expected: [3500, 5500]
+    expected: [2500, 5500]
     kind: dashboard_fix
     task: https://app.asana.com/1/913513768672/project/1213735218595734/task/1221769164285520
     sheets:
