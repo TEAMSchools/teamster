@@ -1,13 +1,14 @@
-"""Hold cube-match's result and members files to what asana_sync.py reads."""
+"""Hold cube-match's verdicts and members files to what asana_sync.py reads."""
 
 import importlib.util
-import json
+import shutil
 import sys
 from pathlib import Path
 
 # trunk-ignore(pyright/reportMissingImports): registered by conftest.py
-from cube_match import cli, report, run
-from test_run import PUBLISHED, FakeCube, FakeWarehouse, _dashboard
+from cube_match import cli, model_meta
+
+FIXTURE = Path(__file__).parent / "fixtures" / "model_meta"
 
 
 def _asana_sync():
@@ -20,23 +21,30 @@ def _asana_sync():
     return module
 
 
-def test_asana_sync_reads_the_result_file_check_writes():
+def test_asana_sync_reads_the_verdicts_cube_match_writes(tmp_path):
     sync = _asana_sync()
-
-    class ProductionCube(FakeCube):
-        host = sync.PRODUCTION_CUBE_HOST
-
-    r = run.run(
-        _dashboard(), ProductionCube(), FakeWarehouse(), PUBLISHED, "production", seed=1
-    )
-    text = json.dumps(report.result_json(r))
-    by_dash, unlinked, malformed, named = sync.read_results(
-        [(f"{sync.RESULTS_PATH}/lit.json", text)]
-    )
-    assert (unlinked, malformed) == ([], [])
-    assert named == [("lit", _dashboard().asana_task)]
-    assert {m.split(".")[-1] for m in r.members} == set(
-        by_dash[_dashboard().asana_task]
+    shutil.copytree(FIXTURE, tmp_path / "m")
+    model, marts = tmp_path / "m" / "model", tmp_path / "m" / "marts"
+    for member, state in (
+        ("demo_view.count_students", "pass"),
+        ("demo_view.pct_proficient", "blocked"),
+    ):
+        model_meta.write_validation(
+            model_meta.locate(member, model, marts),
+            {
+                "state": state,
+                "checked_on": "2026-12-22",
+                "dashboards": {"lit_dashboard": state},
+                "sql_fingerprints": {"demo_view": "a1"},
+                "mart_fingerprint": "m1",
+            },
+        )
+    files = [(str(p), p.read_text()) for p in sorted(model.rglob("*.yml"))]
+    verdicts = sync.read_model_verdicts(files)
+    assert sync.want_validated({"demo_view.count_students"}, verdicts) == (True, [])
+    assert sync.want_validated({"pct_proficient"}, verdicts) == (
+        False,
+        ["pct_proficient"],
     )
 
 
