@@ -118,6 +118,11 @@ with
             cast(null as string) as vendor_growth_rating_since_prior_period,
             cast(null as string) as vendor_growth_rating_since_first_period,
 
+            rn_subj_day = 1
+            and _dbt_source_project is not null
+            and completion_date is not null
+            and overall_scale_score is not null as is_reportable_score,
+
             'iready' as score_source,
             'iready' as source_system,
 
@@ -171,6 +176,10 @@ with
             cast(null as int64) as proficiency_level_change_since_second_period,
             cast(null as string) as vendor_growth_rating_since_prior_period,
             cast(null as string) as vendor_growth_rating_since_first_period,
+
+            completed_date_value is not null
+            and unified_score is not null
+            and _dbt_source_project is not null as is_reportable_score,
 
             'star' as score_source,
             'renlearn' as source_system,
@@ -237,6 +246,8 @@ with
             measure_semester_growth as vendor_growth_rating_since_prior_period,
             measure_year_growth as vendor_growth_rating_since_first_period,
 
+            coalesce(client_date, end_date) is not null as is_reportable_score,
+
             'dibels' as score_source,
             'amplify' as source_system,
             -- DIBELS test_type, an administration key input: keep in step across models
@@ -289,6 +300,8 @@ with
             cast(null as int64) as proficiency_level_change_since_second_period,
             cast(null as string) as vendor_growth_rating_since_prior_period,
             cast(null as string) as vendor_growth_rating_since_first_period,
+
+            true as is_reportable_score,
 
             'dibels_pm' as score_source,
             'amplify' as source_system,
@@ -362,6 +375,8 @@ with
             cast(null as int64) as proficiency_level_change_since_second_period,
             cast(null as string) as vendor_growth_rating_since_prior_period,
             cast(null as string) as vendor_growth_rating_since_first_period,
+
+            true as is_reportable_score,
 
             'dibels_pm' as score_source,
             'amplify' as source_system,
@@ -449,6 +464,8 @@ with
             cast(null as string) as vendor_growth_rating_since_prior_period,
             cast(null as string) as vendor_growth_rating_since_first_period,
 
+            true as is_reportable_score,
+
             'dibels_pm' as score_source,
             'amplify' as source_system,
             'Progress Monitoring' as test_type,
@@ -533,6 +550,7 @@ select
     u.proficiency_level_change_since_second_period,
     u.vendor_growth_rating_since_prior_period,
     u.vendor_growth_rating_since_first_period,
+    u.is_reportable_score,
     u.is_aimline_met,
     u.aimline_score_goal,
     u.is_padded_benchmark_met,

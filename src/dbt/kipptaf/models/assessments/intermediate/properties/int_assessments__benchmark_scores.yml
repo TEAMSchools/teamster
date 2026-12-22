@@ -214,6 +214,15 @@ models:
         config:
           meta:
             contains_pii: true
+      - name: is_reportable_score
+        data_type: boolean
+        description: >-
+          True on a row the scores marts report, by each family's own rule.
+          iReady, the kept sitting of the subject that day (rn_subj_day 1) with
+          a region, a test date and a scale score. STAR, a test with a region, a
+          test date and a scale score. DIBELS Benchmark, a row with an
+          assessment_date, so an undated sitting placed on its window's last day
+          counts. DIBELS progress monitoring, every row.
       - name: is_aimline_met
         data_type: boolean
         description: >-
@@ -967,7 +976,8 @@ unit_tests:
     description: >-
       A DIBELS Benchmark measure row Amplify sent with no date keeps a null test
       date and anchors on its window's last day. A dated row anchors on its own
-      date. Amplify's semester and year growth ratings pass through as the two
+      date. Both are reportable scores; an undated row with no window end is
+      not. Amplify's semester and year growth ratings pass through as the two
       vendor growth ratings.
     model: int_assessments__benchmark_scores
     given:
@@ -1009,6 +1019,13 @@ unit_tests:
               'Reading Fluency (ORF)', 'Oral Reading Fluency', 'Benchmark',
               null, null, null, null, true, null, null, date('2026-06-05'),
               'Tested Out', 'Tested Out'
+          union all
+          select
+              'kippnewark', 9, 2025, 'EOY', cast(null as date), 30, 10,
+              'Well Below Benchmark', 1, 'Below/Well Below',
+              'Reading Fluency (ORF)', 'Oral Reading Fluency', 'Benchmark',
+              null, null, null, null, true, null, null, cast(null as date),
+              null, null
       - input: ref('int_assessments__dibels_pm_expected')
         format: sql
         rows: |
@@ -1048,6 +1065,7 @@ unit_tests:
             assessment_date: 2026-05-20,
             vendor_growth_rating_since_prior_period: Average,
             vendor_growth_rating_since_first_period: Well Above Average,
+            is_reportable_score: true,
           }
         - {
             student_number: 8,
@@ -1055,4 +1073,13 @@ unit_tests:
             assessment_date: 2026-06-05,
             vendor_growth_rating_since_prior_period: Tested Out,
             vendor_growth_rating_since_first_period: Tested Out,
+            is_reportable_score: true,
+          }
+        - {
+            student_number: 9,
+            test_date: null,
+            assessment_date: null,
+            vendor_growth_rating_since_prior_period: null,
+            vendor_growth_rating_since_first_period: null,
+            is_reportable_score: false,
           }

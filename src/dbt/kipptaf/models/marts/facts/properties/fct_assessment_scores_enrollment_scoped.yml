@@ -575,6 +575,7 @@ unit_tests:
               cast(null as int64) as proficiency_level_change_since_second_period,
               cast(null as string) as vendor_growth_rating_since_prior_period,
               cast(null as string) as vendor_growth_rating_since_first_period,
+              true as is_reportable_score,
               false as is_aimline_met,
               cast(50 as numeric) as aimline_score_goal,
               true as is_padded_benchmark_met,
@@ -666,6 +667,7 @@ unit_tests:
               0 as proficiency_level_change_since_second_period,
               'Average' as vendor_growth_rating_since_prior_period,
               'Above Average' as vendor_growth_rating_since_first_period,
+              true as is_reportable_score,
               cast(null as bool) as is_aimline_met,
               cast(null as numeric) as aimline_score_goal,
               cast(null as bool) as is_padded_benchmark_met,
@@ -681,8 +683,8 @@ unit_tests:
               null, null, 'DIBELS', 'Composite', null, 30, 10,
               'Well Below Benchmark', 1, false, false, 'standard',
               'Reading Fluency (ORF)', 'Oral Reading Fluency', null, null, true,
-              null, null, null, null, null, null, null, null, null, null, null,
-              null, null, 'DIBELS'
+              null, null, null, null, null, false, null, null, null, null, null,
+              null, null, null, 'DIBELS'
       - input: ref("int_assessments__resolved_section_enrollments")
         rows:
           - student_number: 1001

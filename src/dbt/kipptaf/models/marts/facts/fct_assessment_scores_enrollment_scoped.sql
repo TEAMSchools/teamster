@@ -121,15 +121,7 @@ with
 
             illuminate_subject_area as illuminate_subject,
         from {{ ref("int_assessments__benchmark_scores") }}
-        where
-            (
-                score_source = 'iready'
-                and rn_subj_day = 1
-                and _dbt_source_project is not null
-                and test_date is not null
-                and scale_score is not null
-            )
-            or (score_source = 'dibels' and assessment_date is not null)
+        where is_reportable_score and score_source in ('iready', 'dibels')
     ),
 
     -- Domain-level rows. module_code stays the subject so these rows hash to
@@ -241,11 +233,7 @@ with
 
             illuminate_subject_area as illuminate_subject,
         from {{ ref("int_assessments__benchmark_scores") }}
-        where
-            score_source = 'star'
-            and test_date is not null
-            and scale_score is not null
-            and _dbt_source_project is not null
+        where is_reportable_score and score_source = 'star'
     ),
 
     -- This dedupe is permanent, not a workaround for #4388. STAR records each
