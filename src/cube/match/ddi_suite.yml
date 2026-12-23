@@ -497,6 +497,4083 @@ sheets:
         - student_assessment_scores_view.is_mastery
       filters: *id001
     student_member: student_assessment_scores_view.lea_student_identifier
+  - name: DKI - Assessment Mastery Grid (ES and MS)
+    worksheet: DKI - Assessment Mastery Grid
+    measure: pct_proficient
+    cube_query:
+      measures:
+        - student_assessment_scores_view.pct_proficient
+      dimensions:
+        - student_assessment_scores_view.grade_level
+        - student_assessment_scores_view.academic_subject
+        - student_assessment_scores_view.module_code
+        - student_assessment_scores_view.abbreviation
+        - student_assessment_scores_view.school_week_start_date
+      filters: &id003
+        - &id004
+          member: student_assessment_scores_view.assessment_family
+          operator: equals
+          values:
+            - internal
+        - &id005
+          member: student_assessment_scores_view.is_mastery
+          operator: set
+        - &id006
+          member: student_assessment_scores_view.response_type
+          operator: equals
+          values:
+            - overall
+        - &id007
+          member: student_assessment_scores_view.academic_subject
+          operator: in
+          values:
+            - AP Language
+            - English 100
+            - English 200
+            - English 300
+            - English 400
+            - Text Study
+        - &id008
+          member: student_assessment_scores_view.grade_band
+          operator: in
+          values:
+            - ES
+            - MS
+    sql: "SELECT grade_level, subject_area, module_code, school,
+      week_start{dims},\n  AVG(is_mastery_int)\
+      \ AS value\nFROM (\n  SELECT *, CAST(week_start_monday AS DATE) AS
+      week_start\n  FROM\
+      \ kipptaf_tableau.rpt_tableau__ddi_dashboard\n) AS b\nWHERE response_type
+      = 'overall'\
+      \ AND is_mastery_int IS NOT NULL AND subject_area IN ('AP Language',
+      'English 100', 'English\
+      \ 200', 'English 300', 'English 400', 'Text Study') AND
+      DATE(administered_at) <= DATE_ADD(CURRENT_DATE(),\
+      \ INTERVAL 8 - EXTRACT(DAYOFWEEK FROM CURRENT_DATE()) DAY) AND
+      school_level IN ('ES',\
+      \ 'MS') AND {where}\nGROUP BY grade_level, subject_area, module_code,
+      school, week_start{dims}"
+    keys:
+      - grade_level
+      - subject_area
+      - module_code
+      - school
+      - week_start
+    decimals: 0
+    percent: true
+    export_names:
+      grade_level: Grade/Subject
+      subject_area: Grade/Subject
+      module_code: Module Code
+      school: School
+      week_start: Week Start Monday
+      value: Avg. Is Mastery Int
+    export_aliases:
+      grade_level: &id009
+        Grade K - Mathematics: "0"
+        Grade K - Science: "0"
+        Grade K - Text Study: "0"
+        Grade 1 Mathematics: "1"
+        Grade 1 Science: "1"
+        Grade 1 Text Study: "1"
+        Grade 2 Mathematics: "2"
+        Grade 2 Science: "2"
+        Grade 2 Social Studies: "2"
+        Grade 2 Text Study: "2"
+        Grade 3 Mathematics: "3"
+        Grade 3 Science: "3"
+        Grade 3 Text Study: "3"
+        Grade 4 Mathematics: "4"
+        Grade 4 Science: "4"
+        Grade 4 Text Study: "4"
+        Grade 5 Mathematics: "5"
+        Grade 5 Science: "5"
+        Grade 5 Social Studies: "5"
+        Grade 5 Text Study: "5"
+        Grade 6 Mathematics: "6"
+        Grade 6 Science: "6"
+        Grade 6 Social Studies: "6"
+        Grade 6 Text Study: "6"
+        Grade 6 US History: "6"
+        Grade 7 Economics and Civics: "7"
+        Grade 7 Mathematics: "7"
+        Grade 7 Science: "7"
+        Grade 7 Social Studies: "7"
+        Grade 7 Text Study: "7"
+        Grade 8 Algebra I: "8"
+        Grade 8 Algebra I MS: "8"
+        Grade 8 Biology: "8"
+        Grade 8 Geometry: "8"
+        Grade 8 Geometry Honors: "8"
+        Grade 8 Mathematics: "8"
+        Grade 8 Science: "8"
+        Grade 8 Social Studies: "8"
+        Grade 8 Text Study: "8"
+        Grade 8 US History: "8"
+      subject_area: &id010
+        Grade K - Mathematics: Mathematics
+        Grade K - Science: Science
+        Grade K - Text Study: Text Study
+        Grade 1 Mathematics: Mathematics
+        Grade 1 Science: Science
+        Grade 1 Text Study: Text Study
+        Grade 2 Mathematics: Mathematics
+        Grade 2 Science: Science
+        Grade 2 Social Studies: Social Studies
+        Grade 2 Text Study: Text Study
+        Grade 3 Mathematics: Mathematics
+        Grade 3 Science: Science
+        Grade 3 Text Study: Text Study
+        Grade 4 Mathematics: Mathematics
+        Grade 4 Science: Science
+        Grade 4 Text Study: Text Study
+        Grade 5 Mathematics: Mathematics
+        Grade 5 Science: Science
+        Grade 5 Social Studies: Social Studies
+        Grade 5 Text Study: Text Study
+        Grade 6 Mathematics: Mathematics
+        Grade 6 Science: Science
+        Grade 6 Social Studies: Social Studies
+        Grade 6 Text Study: Text Study
+        Grade 6 US History: US History
+        Grade 7 Economics and Civics: Economics and Civics
+        Grade 7 Mathematics: Mathematics
+        Grade 7 Science: Science
+        Grade 7 Social Studies: Social Studies
+        Grade 7 Text Study: Text Study
+        Grade 8 Algebra I: Algebra I
+        Grade 8 Algebra I MS: Algebra I MS
+        Grade 8 Biology: Biology
+        Grade 8 Geometry: Geometry
+        Grade 8 Geometry Honors: Geometry Honors
+        Grade 8 Mathematics: Mathematics
+        Grade 8 Science: Science
+        Grade 8 Social Studies: Social Studies
+        Grade 8 Text Study: Text Study
+        Grade 8 US History: US History
+      week_start: &id013
+        7/1/2024: "2024-07-01"
+        7/8/2024: "2024-07-08"
+        7/15/2024: "2024-07-15"
+        7/22/2024: "2024-07-22"
+        7/29/2024: "2024-07-29"
+        8/5/2024: "2024-08-05"
+        8/12/2024: "2024-08-12"
+        8/19/2024: "2024-08-19"
+        8/26/2024: "2024-08-26"
+        9/2/2024: "2024-09-02"
+        9/9/2024: "2024-09-09"
+        9/16/2024: "2024-09-16"
+        9/23/2024: "2024-09-23"
+        9/30/2024: "2024-09-30"
+        10/7/2024: "2024-10-07"
+        10/14/2024: "2024-10-14"
+        10/21/2024: "2024-10-21"
+        10/28/2024: "2024-10-28"
+        11/4/2024: "2024-11-04"
+        11/11/2024: "2024-11-11"
+        11/18/2024: "2024-11-18"
+        11/25/2024: "2024-11-25"
+        12/2/2024: "2024-12-02"
+        12/9/2024: "2024-12-09"
+        12/16/2024: "2024-12-16"
+        12/23/2024: "2024-12-23"
+        12/30/2024: "2024-12-30"
+        1/6/2025: "2025-01-06"
+        1/13/2025: "2025-01-13"
+        1/20/2025: "2025-01-20"
+        1/27/2025: "2025-01-27"
+        2/3/2025: "2025-02-03"
+        2/10/2025: "2025-02-10"
+        2/17/2025: "2025-02-17"
+        2/24/2025: "2025-02-24"
+        3/3/2025: "2025-03-03"
+        3/10/2025: "2025-03-10"
+        3/17/2025: "2025-03-17"
+        3/24/2025: "2025-03-24"
+        3/31/2025: "2025-03-31"
+        4/7/2025: "2025-04-07"
+        4/14/2025: "2025-04-14"
+        4/21/2025: "2025-04-21"
+        4/28/2025: "2025-04-28"
+        5/5/2025: "2025-05-05"
+        5/12/2025: "2025-05-12"
+        5/19/2025: "2025-05-19"
+        5/26/2025: "2025-05-26"
+        6/2/2025: "2025-06-02"
+        6/9/2025: "2025-06-09"
+        6/16/2025: "2025-06-16"
+        6/23/2025: "2025-06-23"
+        6/30/2025: "2025-06-30"
+        7/7/2025: "2025-07-07"
+        7/14/2025: "2025-07-14"
+        7/21/2025: "2025-07-21"
+        7/28/2025: "2025-07-28"
+        8/4/2025: "2025-08-04"
+        8/11/2025: "2025-08-11"
+        8/18/2025: "2025-08-18"
+        8/25/2025: "2025-08-25"
+        9/1/2025: "2025-09-01"
+        9/8/2025: "2025-09-08"
+        9/15/2025: "2025-09-15"
+        9/22/2025: "2025-09-22"
+        9/29/2025: "2025-09-29"
+        10/6/2025: "2025-10-06"
+        10/13/2025: "2025-10-13"
+        10/20/2025: "2025-10-20"
+        10/27/2025: "2025-10-27"
+        11/3/2025: "2025-11-03"
+        11/10/2025: "2025-11-10"
+        11/17/2025: "2025-11-17"
+        11/24/2025: "2025-11-24"
+        12/1/2025: "2025-12-01"
+        12/8/2025: "2025-12-08"
+        12/15/2025: "2025-12-15"
+        12/22/2025: "2025-12-22"
+        12/29/2025: "2025-12-29"
+        1/5/2026: "2026-01-05"
+        1/12/2026: "2026-01-12"
+        1/19/2026: "2026-01-19"
+        1/26/2026: "2026-01-26"
+        2/2/2026: "2026-02-02"
+        2/9/2026: "2026-02-09"
+        2/16/2026: "2026-02-16"
+        2/23/2026: "2026-02-23"
+        3/2/2026: "2026-03-02"
+        3/9/2026: "2026-03-09"
+        3/16/2026: "2026-03-16"
+        3/23/2026: "2026-03-23"
+        3/30/2026: "2026-03-30"
+        4/6/2026: "2026-04-06"
+        4/13/2026: "2026-04-13"
+        4/20/2026: "2026-04-20"
+        4/27/2026: "2026-04-27"
+        5/4/2026: "2026-05-04"
+        5/11/2026: "2026-05-11"
+        5/18/2026: "2026-05-18"
+        5/25/2026: "2026-05-25"
+        6/1/2026: "2026-06-01"
+        6/8/2026: "2026-06-08"
+        6/15/2026: "2026-06-15"
+        6/22/2026: "2026-06-22"
+        6/29/2026: "2026-06-29"
+        7/6/2026: "2026-07-06"
+        7/13/2026: "2026-07-13"
+        7/20/2026: "2026-07-20"
+        7/27/2026: "2026-07-27"
+        8/3/2026: "2026-08-03"
+        8/10/2026: "2026-08-10"
+        8/17/2026: "2026-08-17"
+        8/24/2026: "2026-08-24"
+        8/31/2026: "2026-08-31"
+        9/7/2026: "2026-09-07"
+        9/14/2026: "2026-09-14"
+        9/21/2026: "2026-09-21"
+        9/28/2026: "2026-09-28"
+        10/5/2026: "2026-10-05"
+        10/12/2026: "2026-10-12"
+        10/19/2026: "2026-10-19"
+        10/26/2026: "2026-10-26"
+        11/2/2026: "2026-11-02"
+        11/9/2026: "2026-11-09"
+        11/16/2026: "2026-11-16"
+        11/23/2026: "2026-11-23"
+        11/30/2026: "2026-11-30"
+        12/7/2026: "2026-12-07"
+        12/14/2026: "2026-12-14"
+        12/21/2026: "2026-12-21"
+        12/28/2026: "2026-12-28"
+        1/4/2027: "2027-01-04"
+        1/11/2027: "2027-01-11"
+        1/18/2027: "2027-01-18"
+        1/25/2027: "2027-01-25"
+        2/1/2027: "2027-02-01"
+        2/8/2027: "2027-02-08"
+        2/15/2027: "2027-02-15"
+        2/22/2027: "2027-02-22"
+        3/1/2027: "2027-03-01"
+        3/8/2027: "2027-03-08"
+        3/15/2027: "2027-03-15"
+        3/22/2027: "2027-03-22"
+        3/29/2027: "2027-03-29"
+        4/5/2027: "2027-04-05"
+        4/12/2027: "2027-04-12"
+        4/19/2027: "2027-04-19"
+        4/26/2027: "2027-04-26"
+        5/3/2027: "2027-05-03"
+        5/10/2027: "2027-05-10"
+        5/17/2027: "2027-05-17"
+        5/24/2027: "2027-05-24"
+        5/31/2027: "2027-05-31"
+        6/7/2027: "2027-06-07"
+        6/14/2027: "2027-06-14"
+        6/21/2027: "2027-06-21"
+    parameters: &id011
+      School Level: &id014
+        - ES
+        - MS
+    filters:
+      - caption: Discipline
+        column: null
+        member: null
+        missing_in_cube: not_needed
+        reason:
+          a workbook group of subject_area; its default (ELA) is fixed logic on
+          each side as the same 6 subjects (academic_subject in Cube)
+      - caption: Week Start Monday
+        column: null
+        member: null
+      - caption: Exclude Future Assessments
+        column: null
+        member: null
+        missing_in_cube: not_needed
+        reason:
+          drops assessments given after this week's Sunday; Cube has no such
+          member, and the default is fixed logic on the dashboard side only
+      - caption: Grade/Subject
+        column: null
+        member: null
+        missing_in_cube: not_needed
+        reason:
+          a workbook calculation joining grade and subject; this entry reads its
+          grade and subject as 2 keys
+      - caption: Academic Year
+        column: academic_year
+        member: student_assessment_scores_view.academic_year
+        values:
+          - "2026"
+      - caption: Dibels Most Recent Composite
+        column: dibels_most_recent_composite
+        member: student_assessment_scores_view.dibels_most_recent_composite
+      - caption: gifted_and_talented
+        column: gifted_and_talented
+        member: null
+      - caption: Grade Level
+        column: grade_level
+        member: student_assessment_scores_view.grade_level
+      - caption: Head Of School
+        column: head_of_school
+        member: student_assessment_scores_view.staff_head_of_school_full_name
+      - caption: IEP Status
+        column: iep_status
+        member: null
+      - caption: is_low_25_fl
+        column: is_low_25_fl
+        member: student_assessment_scores_view.is_low_25
+      - caption: is_sipps
+        column: is_sipps
+        member: student_assessment_scores_view.is_sipps
+      - caption: Ml Status
+        column: ml_status
+        member: null
+      - caption: Module Code
+        column: module_code
+        member: student_assessment_scores_view.module_code
+      - caption: Student Tier
+        column: nj_student_tier
+        member: student_assessment_scores_view.bucket
+      - caption: Region
+        column: region
+        member: student_assessment_scores_view.region_name
+      - caption: Response Type
+        column: null
+        member: null
+        missing_in_cube: not_needed
+        reason:
+          "fixed logic on each side: overall rows only (response_type overall)"
+      - caption: School
+        column: school
+        member: student_assessment_scores_view.abbreviation
+      - caption: School Level
+        column: null
+        member: null
+        missing_in_cube: not_needed
+        reason:
+          this entry covers 1 school level, set by its `parameters` and as fixed
+          logic on each side (grade_band in Cube)
+      - caption: state_test_proficiency
+        column: state_test_proficiency
+        member: student_assessment_scores_view.state_test_proficiency
+      - caption: Subject Area
+        column: subject_area
+        member: student_assessment_scores_view.academic_subject
+      - caption: Term
+        column: term
+        member: student_assessment_scores_view.term_name
+      - caption: Week Start Monday
+        column: null
+        member: null
+    formulas:
+      - number: Avg. Is Mastery Int
+        dashboard:
+          The average of is_mastery_int on overall rows, per grade and subject
+          (Grade/Subject), module code, school and week, on ELA-group subjects
+          given by this week's Sunday.
+        cube:
+          pct_proficient (proficient scores over scores with a verdict) on
+          internal overall rows in the same 6 subjects, per grade_level and
+          academic_subject (academic_subject only at HS), module_code,
+          abbreviation and school_week_start_date.
+        confirmed_on: draft
+        workbook_published: "2026-12-23T06:44:15+00:00"
+        member_fingerprints:
+          student_assessment_scores_view.pct_proficient: ""
+    rows_sql: "SELECT grade_level, subject_area, module_code, school,
+      week_start, student_number,\
+      \ CAST(is_mastery AS STRING) AS value_1{dims}\nFROM (\n  SELECT *,
+      CAST(week_start_monday\
+      \ AS DATE) AS week_start\n  FROM
+      kipptaf_tableau.rpt_tableau__ddi_dashboard\n) AS b\n\
+      WHERE response_type = 'overall' AND is_mastery_int IS NOT NULL AND
+      subject_area IN ('AP\
+      \ Language', 'English 100', 'English 200', 'English 300', 'English 400',
+      'Text Study')\
+      \ AND DATE(administered_at) <= DATE_ADD(CURRENT_DATE(), INTERVAL 8 -
+      EXTRACT(DAYOFWEEK\
+      \ FROM CURRENT_DATE()) DAY) AND school_level IN ('ES', 'MS') AND {where}
+      AND student_number\
+      \ IS NOT NULL"
+    student_column: student_number
+    cube_rows_query:
+      dimensions:
+        - student_assessment_scores_view.grade_level
+        - student_assessment_scores_view.academic_subject
+        - student_assessment_scores_view.module_code
+        - student_assessment_scores_view.abbreviation
+        - student_assessment_scores_view.school_week_start_date
+        - student_assessment_scores_view.lea_student_identifier
+        - student_assessment_scores_view.is_mastery
+      filters: *id003
+    student_member: student_assessment_scores_view.lea_student_identifier
+  - name: DKI - Assessment Mastery Table (ES and MS)
+    worksheet: DKI - Assessment Mastery Table
+    measure: pct_proficient
+    cube_query:
+      measures:
+        - student_assessment_scores_view.pct_proficient
+      dimensions:
+        - student_assessment_scores_view.grade_level
+        - student_assessment_scores_view.academic_subject
+        - student_assessment_scores_view.abbreviation
+      filters: &id012
+        - *id004
+        - *id005
+        - *id006
+        - *id007
+        - *id008
+    sql: "SELECT grade_level, subject_area, school{dims},\n  AVG(is_mastery_int)
+      AS value\n\
+      FROM (\n  SELECT *, CAST(week_start_monday AS DATE) AS week_start\n  FROM
+      kipptaf_tableau.rpt_tableau__ddi_dashboard\n\
+      ) AS b\nWHERE response_type = 'overall' AND is_mastery_int IS NOT NULL AND
+      subject_area\
+      \ IN ('AP Language', 'English 100', 'English 200', 'English 300', 'English
+      400', 'Text\
+      \ Study') AND DATE(administered_at) <= DATE_ADD(CURRENT_DATE(), INTERVAL 8
+      - EXTRACT(DAYOFWEEK\
+      \ FROM CURRENT_DATE()) DAY) AND school_level IN ('ES', 'MS') AND
+      {where}\nGROUP BY grade_level,\
+      \ subject_area, school{dims}"
+    keys:
+      - grade_level
+      - subject_area
+      - school
+    decimals: 0
+    percent: true
+    export_names:
+      grade_level: Grade/Subject
+      subject_area: Grade/Subject
+      school: School
+      value: Measure Values
+    export_aliases: &id016
+      grade_level: *id009
+      subject_area: *id010
+    export_rows:
+      Measure Names: "% Mastery (Overall)"
+    parameters: *id011
+    filters:
+      - caption: Measure Names
+        column: null
+        member: null
+        missing_in_cube: not_needed
+        reason:
+          a display switch driven by a workbook parameter, not a data filter
+      - caption: Discipline
+        column: null
+        member: null
+        missing_in_cube: not_needed
+        reason:
+          a workbook group of subject_area; its default (ELA) is fixed logic on
+          each side as the same 6 subjects (academic_subject in Cube)
+      - caption: Exclude Future Assessments
+        column: null
+        member: null
+        missing_in_cube: not_needed
+        reason:
+          drops assessments given after this week's Sunday; Cube has no such
+          member, and the default is fixed logic on the dashboard side only
+      - caption: Academic Year
+        column: academic_year
+        member: student_assessment_scores_view.academic_year
+        values:
+          - "2026"
+      - caption: Dibels Most Recent Composite
+        column: dibels_most_recent_composite
+        member: student_assessment_scores_view.dibels_most_recent_composite
+      - caption: gifted_and_talented
+        column: gifted_and_talented
+        member: null
+      - caption: Grade Level
+        column: grade_level
+        member: student_assessment_scores_view.grade_level
+      - caption: Head Of School
+        column: head_of_school
+        member: student_assessment_scores_view.staff_head_of_school_full_name
+      - caption: IEP Status
+        column: iep_status
+        member: null
+      - caption: is_low_25_fl
+        column: is_low_25_fl
+        member: student_assessment_scores_view.is_low_25
+      - caption: is_sipps
+        column: is_sipps
+        member: student_assessment_scores_view.is_sipps
+      - caption: Ml Status
+        column: ml_status
+        member: null
+      - caption: Module Code
+        column: module_code
+        member: student_assessment_scores_view.module_code
+      - caption: Student Tier
+        column: nj_student_tier
+        member: student_assessment_scores_view.bucket
+      - caption: Performance Band Label
+        column: performance_band_label
+        member: null
+      - caption: Region
+        column: region
+        member: student_assessment_scores_view.region_name
+      - caption: Response Type
+        column: null
+        member: null
+        missing_in_cube: not_needed
+        reason:
+          "fixed logic on each side: overall rows only (response_type overall)"
+      - caption: School
+        column: school
+        member: student_assessment_scores_view.abbreviation
+      - caption: School Level
+        column: null
+        member: null
+        missing_in_cube: not_needed
+        reason:
+          this entry covers 1 school level, set by its `parameters` and as fixed
+          logic on each side (grade_band in Cube)
+      - caption: state_test_proficiency
+        column: state_test_proficiency
+        member: student_assessment_scores_view.state_test_proficiency
+      - caption: Subject Area
+        column: subject_area
+        member: student_assessment_scores_view.academic_subject
+      - caption: Term
+        column: term
+        member: student_assessment_scores_view.term_name
+      - caption: Week Start Monday
+        column: null
+        member: null
+    formulas:
+      - number: "% Mastery (Overall)"
+        dashboard:
+          The average of is_mastery_int on overall rows, per grade and subject
+          and school, on ELA-group subjects given by this week's Sunday.
+        cube:
+          pct_proficient on internal overall rows in the same 6 subjects, per
+          grade_level and academic_subject (academic_subject only at HS) and
+          abbreviation.
+        confirmed_on: draft
+        workbook_published: "2026-12-23T06:44:15+00:00"
+        member_fingerprints:
+          student_assessment_scores_view.pct_proficient: ""
+    rows_sql: "SELECT grade_level, subject_area, school, student_number,
+      CAST(is_mastery AS\
+      \ STRING) AS value_1{dims}\nFROM (\n  SELECT *, CAST(week_start_monday AS
+      DATE) AS week_start\n\
+      \  FROM kipptaf_tableau.rpt_tableau__ddi_dashboard\n) AS b\nWHERE
+      response_type = 'overall'\
+      \ AND is_mastery_int IS NOT NULL AND subject_area IN ('AP Language',
+      'English 100', 'English\
+      \ 200', 'English 300', 'English 400', 'Text Study') AND
+      DATE(administered_at) <= DATE_ADD(CURRENT_DATE(),\
+      \ INTERVAL 8 - EXTRACT(DAYOFWEEK FROM CURRENT_DATE()) DAY) AND
+      school_level IN ('ES',\
+      \ 'MS') AND {where} AND student_number IS NOT NULL"
+    student_column: student_number
+    cube_rows_query:
+      dimensions:
+        - student_assessment_scores_view.grade_level
+        - student_assessment_scores_view.academic_subject
+        - student_assessment_scores_view.abbreviation
+        - student_assessment_scores_view.lea_student_identifier
+        - student_assessment_scores_view.is_mastery
+      filters: *id012
+    student_member: student_assessment_scores_view.lea_student_identifier
+  - name: School - Mastery Grid Grade (ES and MS)
+    worksheet: School - Mastery Grid Grade
+    measure: grade_goal_distance
+    cube_query:
+      measures:
+        - student_assessment_scores_view.grade_goal_distance
+      dimensions:
+        - student_assessment_scores_view.grade_level
+        - student_assessment_scores_view.academic_subject
+        - student_assessment_scores_view.school_week_start_date
+      filters: &id015
+        - *id004
+        - *id005
+        - *id006
+        - *id007
+        - *id008
+    sql: "SELECT grade_level, subject_area,
+      week_start{dims},\n  MAX(grade_goal_differentiated)\
+      \ - AVG(is_mastery_int) AS value\nFROM (\n  SELECT *,
+      CAST(week_start_monday AS DATE)\
+      \ AS week_start\n  FROM kipptaf_tableau.rpt_tableau__ddi_dashboard\n) AS
+      b\nWHERE response_type\
+      \ = 'overall' AND is_mastery_int IS NOT NULL AND subject_area IN ('AP
+      Language', 'English\
+      \ 100', 'English 200', 'English 300', 'English 400', 'Text Study') AND
+      DATE(administered_at)\
+      \ <= DATE_ADD(CURRENT_DATE(), INTERVAL 8 - EXTRACT(DAYOFWEEK FROM
+      CURRENT_DATE()) DAY)\
+      \ AND school_level IN ('ES', 'MS') AND {where}\nGROUP BY grade_level,
+      subject_area, week_start{dims}"
+    keys:
+      - grade_level
+      - subject_area
+      - week_start
+    decimals: 0
+    percent: true
+    export_names:
+      grade_level: Grade/Subject
+      subject_area: Grade/Subject
+      week_start: Week Start Monday
+      value: Goal Distance - Grade/Subject
+    export_aliases:
+      grade_level: *id009
+      subject_area: *id010
+      week_start: *id013
+    parameters:
+      School Level: *id014
+    filters:
+      - caption: Discipline
+        column: null
+        member: null
+        missing_in_cube: not_needed
+        reason:
+          a workbook group of subject_area; its default (ELA) is fixed logic on
+          each side as the same 6 subjects (academic_subject in Cube)
+      - caption: Exclude NULL Responses
+        column: null
+        member: null
+        missing_in_cube: not_needed
+        reason:
+          with the Mastery Type parameter at Overall, it keeps overall rows
+          only; that is fixed logic on each side (response_type overall)
+      - caption: Week of
+        column: null
+        member: null
+        missing_in_cube: not_needed
+        reason:
+          no default selection, and it filters on a workbook calculation with no
+          Cube member
+      - caption: Select Chart Type
+        column: null
+        member: null
+        missing_in_cube: not_needed
+        reason:
+          a display switch driven by a workbook parameter, not a data filter
+      - caption: Exclude Future Assessments
+        column: null
+        member: null
+        missing_in_cube: not_needed
+        reason:
+          drops assessments given after this week's Sunday; Cube has no such
+          member, and the default is fixed logic on the dashboard side only
+      - caption: Is Mastery Int - Custom
+        column: null
+        member: null
+        missing_in_cube: not_needed
+        reason:
+          no default selection, and it filters on a workbook calculation with no
+          Cube member
+      - caption: Standard
+        column: null
+        member: null
+        missing_in_cube: not_needed
+        reason:
+          no default selection, and it filters on a workbook calculation with no
+          Cube member
+      - caption: Academic Year
+        column: academic_year
+        member: student_assessment_scores_view.academic_year
+        values:
+          - "2026"
+      - caption: Course Teacher Name
+        column: course_teacher_name
+        member: student_assessment_scores_view.staff_lead_teacher_full_name
+      - caption: Dibels Most Recent Composite
+        column: dibels_most_recent_composite
+        member: student_assessment_scores_view.dibels_most_recent_composite
+      - caption: Grade Level
+        column: grade_level
+        member: student_assessment_scores_view.grade_level
+      - caption: IEP Status
+        column: iep_status
+        member: null
+      - caption: is_low_25_fl
+        column: is_low_25_fl
+        member: student_assessment_scores_view.is_low_25
+      - caption: is_sipps
+        column: is_sipps
+        member: student_assessment_scores_view.is_sipps
+      - caption: Ml Status
+        column: ml_status
+        member: null
+      - caption: Module Code
+        column: module_code
+        member: student_assessment_scores_view.module_code
+      - caption: Module Type
+        column: module_type
+        member: student_assessment_scores_view.module_type
+      - caption: Student Tier
+        column: nj_student_tier
+        member: student_assessment_scores_view.bucket
+      - caption: School
+        column: school
+        member: student_assessment_scores_view.abbreviation
+        values:
+          - BOLD
+      - caption: state_test_proficiency
+        column: state_test_proficiency
+        member: student_assessment_scores_view.state_test_proficiency
+      - caption: Term
+        column: term
+        member: student_assessment_scores_view.term_name
+    formulas:
+      - number: Goal Distance - Grade/Subject
+        dashboard:
+          The highest grade goal (grade_goal_differentiated) minus the average
+          of is_mastery_int on overall rows, per grade and subject and week, in
+          1 school.
+        cube:
+          "grade_goal_distance: the highest grade_goal_differentiated minus
+          pct_proficient, per grade_level and academic_subject (academic_subject
+          only at HS) and school_week_start_date."
+        confirmed_on: draft
+        workbook_published: "2026-12-23T06:44:15+00:00"
+        member_fingerprints:
+          student_assessment_scores_view.grade_goal_distance: ""
+    rows_sql: "SELECT grade_level, subject_area, week_start, student_number,
+      CAST(is_mastery\
+      \ AS STRING) AS value_1{dims}\nFROM (\n  SELECT *, CAST(week_start_monday
+      AS DATE) AS\
+      \ week_start\n  FROM kipptaf_tableau.rpt_tableau__ddi_dashboard\n) AS
+      b\nWHERE response_type\
+      \ = 'overall' AND is_mastery_int IS NOT NULL AND subject_area IN ('AP
+      Language', 'English\
+      \ 100', 'English 200', 'English 300', 'English 400', 'Text Study') AND
+      DATE(administered_at)\
+      \ <= DATE_ADD(CURRENT_DATE(), INTERVAL 8 - EXTRACT(DAYOFWEEK FROM
+      CURRENT_DATE()) DAY)\
+      \ AND school_level IN ('ES', 'MS') AND {where} AND student_number IS NOT
+      NULL"
+    student_column: student_number
+    cube_rows_query:
+      dimensions:
+        - student_assessment_scores_view.grade_level
+        - student_assessment_scores_view.academic_subject
+        - student_assessment_scores_view.school_week_start_date
+        - student_assessment_scores_view.lea_student_identifier
+        - student_assessment_scores_view.is_mastery
+      filters: *id015
+    student_member: student_assessment_scores_view.lea_student_identifier
+  - name: Bright Spots (ES and MS)
+    worksheet: Bright Spots
+    measure: pct_proficient
+    cube_query:
+      measures:
+        - student_assessment_scores_view.pct_proficient
+      dimensions:
+        - student_assessment_scores_view.grade_level
+        - student_assessment_scores_view.academic_subject
+        - student_assessment_scores_view.abbreviation
+        - student_assessment_scores_view.module_code
+      filters: &id017
+        - *id004
+        - *id005
+        - *id006
+        - *id008
+        - member: student_assessment_scores_view.grade_goal_distance
+          operator: lte
+          values:
+            - "0"
+        - member: student_assessment_scores_view.module_type
+          operator: in
+          values:
+            - QA
+            - UA
+    sql: "SELECT grade_level, subject_area, school,
+      module_code{dims},\n  AVG(is_mastery_int)\
+      \ AS value\nFROM (\n  SELECT *, CAST(week_start_monday AS DATE) AS
+      week_start\n  FROM\
+      \ kipptaf_tableau.rpt_tableau__ddi_dashboard\n) AS b\nWHERE response_type
+      = 'overall'\
+      \ AND is_mastery_int IS NOT NULL AND module_type IN ('QA', 'UA') AND
+      school_level IN ('ES',\
+      \ 'MS') AND {where}\nGROUP BY grade_level, subject_area, school,
+      module_code{dims}\nHAVING\
+      \ AVG(is_mastery_int) - MAX(grade_goal_differentiated) >= 0"
+    keys:
+      - grade_level
+      - subject_area
+      - school
+      - module_code
+    decimals: 0
+    percent: true
+    export_names:
+      grade_level: Subject/Grade
+      subject_area: Subject/Grade
+      school: School
+      module_code: Module Code
+      value: Measure Values
+    export_aliases: *id016
+    export_rows:
+      Measure Names: "% Mastery (Overall)"
+    parameters: *id011
+    filters:
+      - caption: Measure Names
+        column: null
+        member: null
+        missing_in_cube: not_needed
+        reason:
+          a display switch driven by a workbook parameter, not a data filter
+      - caption: Bright Spots Modules
+        column: null
+        member: null
+        missing_in_cube: not_needed
+        reason:
+          a workbook set that keeps module types QA and UA; fixed logic on each
+          side (module_type)
+      - caption: Discipline
+        column: null
+        member: null
+        missing_in_cube: not_needed
+        reason:
+          a workbook group of subject_area; its default (ELA) is fixed logic on
+          each side as the same 6 subjects (academic_subject in Cube)
+      - caption: Grade/Subject
+        column: null
+        member: null
+        missing_in_cube: not_needed
+        reason:
+          a workbook calculation joining grade and subject; this entry reads its
+          grade and subject as 2 keys
+      - caption: Academic Year
+        column: academic_year
+        member: student_assessment_scores_view.academic_year
+        values:
+          - "2026"
+      - caption: Module Type
+        column: module_type
+        member: student_assessment_scores_view.module_type
+        values:
+          - QA
+      - caption: Region
+        column: region
+        member: student_assessment_scores_view.region_name
+      - caption: Response Type
+        column: null
+        member: null
+        missing_in_cube: not_needed
+        reason:
+          "fixed logic on each side: overall rows only (response_type overall)"
+      - caption: School
+        column: school
+        member: student_assessment_scores_view.abbreviation
+      - caption: Term
+        column: term
+        member: student_assessment_scores_view.term_name
+        values:
+          - Q1
+      - caption: Bright Spot Status
+        column: null
+        member: null
+        missing_in_cube: not_needed
+        reason:
+          keeps cells at or above the grade goal; fixed logic on each side
+          (HAVING on the dashboard side, grade_goal_distance at most 0 in Cube)
+    formulas:
+      - number: "% Mastery (Overall)"
+        dashboard:
+          The average of is_mastery_int on overall rows, per grade and subject,
+          school and module code, for cells at or above the grade goal (Bright
+          Spot or On-Track), in QA and UA modules (the workbook's Bright Spots
+          Modules set).
+        cube:
+          pct_proficient on internal overall rows, per grade_level and
+          academic_subject (academic_subject only at HS), abbreviation and
+          module_code, in module_type QA or UA, for cells where
+          grade_goal_distance is at most 0.
+        confirmed_on: draft
+        workbook_published: "2026-12-23T06:44:15+00:00"
+        member_fingerprints:
+          student_assessment_scores_view.pct_proficient: ""
+    rows_sql: "SELECT grade_level, subject_area, school, module_code,
+      student_number, CAST(is_mastery\
+      \ AS STRING) AS value_1{dims}\nFROM (\n  SELECT *, CAST(week_start_monday
+      AS DATE) AS\
+      \ week_start\n  FROM kipptaf_tableau.rpt_tableau__ddi_dashboard\n) AS
+      b\nWHERE response_type\
+      \ = 'overall' AND is_mastery_int IS NOT NULL AND module_type IN ('QA',
+      'UA') AND school_level\
+      \ IN ('ES', 'MS') AND {where} AND student_number IS NOT NULL"
+    student_column: student_number
+    cube_rows_query:
+      dimensions:
+        - student_assessment_scores_view.grade_level
+        - student_assessment_scores_view.academic_subject
+        - student_assessment_scores_view.abbreviation
+        - student_assessment_scores_view.module_code
+        - student_assessment_scores_view.lea_student_identifier
+        - student_assessment_scores_view.is_mastery
+      filters: *id017
+    student_member: student_assessment_scores_view.lea_student_identifier
+  - name: DKI - Assessment Mastery Grid (HS)
+    worksheet: DKI - Assessment Mastery Grid
+    measure: pct_proficient
+    cube_query:
+      measures:
+        - student_assessment_scores_view.pct_proficient
+      dimensions:
+        - student_assessment_scores_view.academic_subject
+        - student_assessment_scores_view.module_code
+        - student_assessment_scores_view.abbreviation
+        - student_assessment_scores_view.school_week_start_date
+      filters: &id018
+        - *id004
+        - *id005
+        - *id006
+        - *id007
+        - &id019
+          member: student_assessment_scores_view.grade_band
+          operator: equals
+          values:
+            - HS
+    sql: "SELECT subject_area, module_code, school,
+      week_start{dims},\n  AVG(is_mastery_int)\
+      \ AS value\nFROM (\n  SELECT *, CAST(week_start_monday AS DATE) AS
+      week_start\n  FROM\
+      \ kipptaf_tableau.rpt_tableau__ddi_dashboard\n) AS b\nWHERE response_type
+      = 'overall'\
+      \ AND is_mastery_int IS NOT NULL AND subject_area IN ('AP Language',
+      'English 100', 'English\
+      \ 200', 'English 300', 'English 400', 'Text Study') AND
+      DATE(administered_at) <= DATE_ADD(CURRENT_DATE(),\
+      \ INTERVAL 8 - EXTRACT(DAYOFWEEK FROM CURRENT_DATE()) DAY) AND
+      school_level = 'HS' AND\
+      \ {where}\nGROUP BY subject_area, module_code, school, week_start{dims}"
+    keys:
+      - subject_area
+      - module_code
+      - school
+      - week_start
+    decimals: 0
+    percent: true
+    export_names:
+      subject_area: Grade/Subject
+      module_code: Module Code
+      school: School
+      week_start: Week Start Monday
+      value: Avg. Is Mastery Int
+    export_aliases:
+      week_start: *id013
+    parameters: &id020
+      School Level: HS
+    filters:
+      - caption: Discipline
+        column: null
+        member: null
+        missing_in_cube: not_needed
+        reason:
+          a workbook group of subject_area; its default (ELA) is fixed logic on
+          each side as the same 6 subjects (academic_subject in Cube)
+      - caption: Week Start Monday
+        column: null
+        member: null
+      - caption: Exclude Future Assessments
+        column: null
+        member: null
+        missing_in_cube: not_needed
+        reason:
+          drops assessments given after this week's Sunday; Cube has no such
+          member, and the default is fixed logic on the dashboard side only
+      - caption: Grade/Subject
+        column: null
+        member: null
+        missing_in_cube: not_needed
+        reason:
+          a workbook calculation joining grade and subject; this entry reads its
+          grade and subject as 2 keys
+      - caption: Academic Year
+        column: academic_year
+        member: student_assessment_scores_view.academic_year
+        values:
+          - "2026"
+      - caption: Dibels Most Recent Composite
+        column: dibels_most_recent_composite
+        member: student_assessment_scores_view.dibels_most_recent_composite
+      - caption: gifted_and_talented
+        column: gifted_and_talented
+        member: null
+      - caption: Grade Level
+        column: grade_level
+        member: student_assessment_scores_view.grade_level
+      - caption: Head Of School
+        column: head_of_school
+        member: student_assessment_scores_view.staff_head_of_school_full_name
+      - caption: IEP Status
+        column: iep_status
+        member: null
+      - caption: is_low_25_fl
+        column: is_low_25_fl
+        member: student_assessment_scores_view.is_low_25
+      - caption: is_sipps
+        column: is_sipps
+        member: student_assessment_scores_view.is_sipps
+      - caption: Ml Status
+        column: ml_status
+        member: null
+      - caption: Module Code
+        column: module_code
+        member: student_assessment_scores_view.module_code
+      - caption: Student Tier
+        column: nj_student_tier
+        member: student_assessment_scores_view.bucket
+      - caption: Region
+        column: region
+        member: student_assessment_scores_view.region_name
+      - caption: Response Type
+        column: null
+        member: null
+        missing_in_cube: not_needed
+        reason:
+          "fixed logic on each side: overall rows only (response_type overall)"
+      - caption: School
+        column: school
+        member: student_assessment_scores_view.abbreviation
+      - caption: School Level
+        column: null
+        member: null
+        missing_in_cube: not_needed
+        reason:
+          this entry covers 1 school level, set by its `parameters` and as fixed
+          logic on each side (grade_band in Cube)
+      - caption: state_test_proficiency
+        column: state_test_proficiency
+        member: student_assessment_scores_view.state_test_proficiency
+      - caption: Subject Area
+        column: subject_area
+        member: student_assessment_scores_view.academic_subject
+      - caption: Term
+        column: term
+        member: student_assessment_scores_view.term_name
+      - caption: Week Start Monday
+        column: null
+        member: null
+    formulas:
+      - number: Avg. Is Mastery Int
+        dashboard:
+          The average of is_mastery_int on overall rows, per grade and subject
+          (Grade/Subject), module code, school and week, on ELA-group subjects
+          given by this week's Sunday.
+        cube:
+          pct_proficient (proficient scores over scores with a verdict) on
+          internal overall rows in the same 6 subjects, per grade_level and
+          academic_subject (academic_subject only at HS), module_code,
+          abbreviation and school_week_start_date.
+        confirmed_on: draft
+        workbook_published: "2026-12-23T06:44:15+00:00"
+        member_fingerprints:
+          student_assessment_scores_view.pct_proficient: ""
+    rows_sql: "SELECT subject_area, module_code, school, week_start,
+      student_number, CAST(is_mastery\
+      \ AS STRING) AS value_1{dims}\nFROM (\n  SELECT *, CAST(week_start_monday
+      AS DATE) AS\
+      \ week_start\n  FROM kipptaf_tableau.rpt_tableau__ddi_dashboard\n) AS
+      b\nWHERE response_type\
+      \ = 'overall' AND is_mastery_int IS NOT NULL AND subject_area IN ('AP
+      Language', 'English\
+      \ 100', 'English 200', 'English 300', 'English 400', 'Text Study') AND
+      DATE(administered_at)\
+      \ <= DATE_ADD(CURRENT_DATE(), INTERVAL 8 - EXTRACT(DAYOFWEEK FROM
+      CURRENT_DATE()) DAY)\
+      \ AND school_level = 'HS' AND {where} AND student_number IS NOT NULL"
+    student_column: student_number
+    cube_rows_query:
+      dimensions:
+        - student_assessment_scores_view.academic_subject
+        - student_assessment_scores_view.module_code
+        - student_assessment_scores_view.abbreviation
+        - student_assessment_scores_view.school_week_start_date
+        - student_assessment_scores_view.lea_student_identifier
+        - student_assessment_scores_view.is_mastery
+      filters: *id018
+    student_member: student_assessment_scores_view.lea_student_identifier
+  - name: DKI - Assessment Mastery Table (HS)
+    worksheet: DKI - Assessment Mastery Table
+    measure: pct_proficient
+    cube_query:
+      measures:
+        - student_assessment_scores_view.pct_proficient
+      dimensions:
+        - student_assessment_scores_view.academic_subject
+        - student_assessment_scores_view.abbreviation
+      filters: &id021
+        - *id004
+        - *id005
+        - *id006
+        - *id007
+        - *id019
+    sql: "SELECT subject_area, school{dims},\n  AVG(is_mastery_int) AS
+      value\nFROM (\n  SELECT\
+      \ *, CAST(week_start_monday AS DATE) AS week_start\n  FROM
+      kipptaf_tableau.rpt_tableau__ddi_dashboard\n\
+      ) AS b\nWHERE response_type = 'overall' AND is_mastery_int IS NOT NULL AND
+      subject_area\
+      \ IN ('AP Language', 'English 100', 'English 200', 'English 300', 'English
+      400', 'Text\
+      \ Study') AND DATE(administered_at) <= DATE_ADD(CURRENT_DATE(), INTERVAL 8
+      - EXTRACT(DAYOFWEEK\
+      \ FROM CURRENT_DATE()) DAY) AND school_level = 'HS' AND {where}\nGROUP BY
+      subject_area,\
+      \ school{dims}"
+    keys:
+      - subject_area
+      - school
+    decimals: 0
+    percent: true
+    export_names:
+      subject_area: Grade/Subject
+      school: School
+      value: Measure Values
+    export_rows:
+      Measure Names: "% Mastery (Overall)"
+    parameters: *id020
+    filters:
+      - caption: Measure Names
+        column: null
+        member: null
+        missing_in_cube: not_needed
+        reason:
+          a display switch driven by a workbook parameter, not a data filter
+      - caption: Discipline
+        column: null
+        member: null
+        missing_in_cube: not_needed
+        reason:
+          a workbook group of subject_area; its default (ELA) is fixed logic on
+          each side as the same 6 subjects (academic_subject in Cube)
+      - caption: Exclude Future Assessments
+        column: null
+        member: null
+        missing_in_cube: not_needed
+        reason:
+          drops assessments given after this week's Sunday; Cube has no such
+          member, and the default is fixed logic on the dashboard side only
+      - caption: Academic Year
+        column: academic_year
+        member: student_assessment_scores_view.academic_year
+        values:
+          - "2026"
+      - caption: Dibels Most Recent Composite
+        column: dibels_most_recent_composite
+        member: student_assessment_scores_view.dibels_most_recent_composite
+      - caption: gifted_and_talented
+        column: gifted_and_talented
+        member: null
+      - caption: Grade Level
+        column: grade_level
+        member: student_assessment_scores_view.grade_level
+      - caption: Head Of School
+        column: head_of_school
+        member: student_assessment_scores_view.staff_head_of_school_full_name
+      - caption: IEP Status
+        column: iep_status
+        member: null
+      - caption: is_low_25_fl
+        column: is_low_25_fl
+        member: student_assessment_scores_view.is_low_25
+      - caption: is_sipps
+        column: is_sipps
+        member: student_assessment_scores_view.is_sipps
+      - caption: Ml Status
+        column: ml_status
+        member: null
+      - caption: Module Code
+        column: module_code
+        member: student_assessment_scores_view.module_code
+      - caption: Student Tier
+        column: nj_student_tier
+        member: student_assessment_scores_view.bucket
+      - caption: Performance Band Label
+        column: performance_band_label
+        member: null
+      - caption: Region
+        column: region
+        member: student_assessment_scores_view.region_name
+      - caption: Response Type
+        column: null
+        member: null
+        missing_in_cube: not_needed
+        reason:
+          "fixed logic on each side: overall rows only (response_type overall)"
+      - caption: School
+        column: school
+        member: student_assessment_scores_view.abbreviation
+      - caption: School Level
+        column: null
+        member: null
+        missing_in_cube: not_needed
+        reason:
+          this entry covers 1 school level, set by its `parameters` and as fixed
+          logic on each side (grade_band in Cube)
+      - caption: state_test_proficiency
+        column: state_test_proficiency
+        member: student_assessment_scores_view.state_test_proficiency
+      - caption: Subject Area
+        column: subject_area
+        member: student_assessment_scores_view.academic_subject
+      - caption: Term
+        column: term
+        member: student_assessment_scores_view.term_name
+      - caption: Week Start Monday
+        column: null
+        member: null
+    formulas:
+      - number: "% Mastery (Overall)"
+        dashboard:
+          The average of is_mastery_int on overall rows, per grade and subject
+          and school, on ELA-group subjects given by this week's Sunday.
+        cube:
+          pct_proficient on internal overall rows in the same 6 subjects, per
+          grade_level and academic_subject (academic_subject only at HS) and
+          abbreviation.
+        confirmed_on: draft
+        workbook_published: "2026-12-23T06:44:15+00:00"
+        member_fingerprints:
+          student_assessment_scores_view.pct_proficient: ""
+    rows_sql: "SELECT subject_area, school, student_number, CAST(is_mastery AS
+      STRING) AS value_1{dims}\n\
+      FROM (\n  SELECT *, CAST(week_start_monday AS DATE) AS week_start\n  FROM
+      kipptaf_tableau.rpt_tableau__ddi_dashboard\n\
+      ) AS b\nWHERE response_type = 'overall' AND is_mastery_int IS NOT NULL AND
+      subject_area\
+      \ IN ('AP Language', 'English 100', 'English 200', 'English 300', 'English
+      400', 'Text\
+      \ Study') AND DATE(administered_at) <= DATE_ADD(CURRENT_DATE(), INTERVAL 8
+      - EXTRACT(DAYOFWEEK\
+      \ FROM CURRENT_DATE()) DAY) AND school_level = 'HS' AND {where} AND
+      student_number IS\
+      \ NOT NULL"
+    student_column: student_number
+    cube_rows_query:
+      dimensions:
+        - student_assessment_scores_view.academic_subject
+        - student_assessment_scores_view.abbreviation
+        - student_assessment_scores_view.lea_student_identifier
+        - student_assessment_scores_view.is_mastery
+      filters: *id021
+    student_member: student_assessment_scores_view.lea_student_identifier
+  - name: School - Mastery Grid Grade (HS)
+    worksheet: School - Mastery Grid Grade
+    measure: grade_goal_distance
+    cube_query:
+      measures:
+        - student_assessment_scores_view.grade_goal_distance
+      dimensions:
+        - student_assessment_scores_view.academic_subject
+        - student_assessment_scores_view.school_week_start_date
+      filters: &id022
+        - *id004
+        - *id005
+        - *id006
+        - *id007
+        - *id019
+    sql: "SELECT subject_area,
+      week_start{dims},\n  MAX(grade_goal_differentiated) - AVG(is_mastery_int)\
+      \ AS value\nFROM (\n  SELECT *, CAST(week_start_monday AS DATE) AS
+      week_start\n  FROM\
+      \ kipptaf_tableau.rpt_tableau__ddi_dashboard\n) AS b\nWHERE response_type
+      = 'overall'\
+      \ AND is_mastery_int IS NOT NULL AND subject_area IN ('AP Language',
+      'English 100', 'English\
+      \ 200', 'English 300', 'English 400', 'Text Study') AND
+      DATE(administered_at) <= DATE_ADD(CURRENT_DATE(),\
+      \ INTERVAL 8 - EXTRACT(DAYOFWEEK FROM CURRENT_DATE()) DAY) AND
+      school_level = 'HS' AND\
+      \ {where}\nGROUP BY subject_area, week_start{dims}"
+    keys:
+      - subject_area
+      - week_start
+    decimals: 0
+    percent: true
+    export_names:
+      subject_area: Grade/Subject
+      week_start: Week Start Monday
+      value: Goal Distance - Grade/Subject
+    export_aliases:
+      week_start: *id013
+    parameters:
+      School Level: HS
+      School: NCA
+    filters:
+      - caption: Discipline
+        column: null
+        member: null
+        missing_in_cube: not_needed
+        reason:
+          a workbook group of subject_area; its default (ELA) is fixed logic on
+          each side as the same 6 subjects (academic_subject in Cube)
+      - caption: Exclude NULL Responses
+        column: null
+        member: null
+        missing_in_cube: not_needed
+        reason:
+          with the Mastery Type parameter at Overall, it keeps overall rows
+          only; that is fixed logic on each side (response_type overall)
+      - caption: Week of
+        column: null
+        member: null
+        missing_in_cube: not_needed
+        reason:
+          no default selection, and it filters on a workbook calculation with no
+          Cube member
+      - caption: Select Chart Type
+        column: null
+        member: null
+        missing_in_cube: not_needed
+        reason:
+          a display switch driven by a workbook parameter, not a data filter
+      - caption: Exclude Future Assessments
+        column: null
+        member: null
+        missing_in_cube: not_needed
+        reason:
+          drops assessments given after this week's Sunday; Cube has no such
+          member, and the default is fixed logic on the dashboard side only
+      - caption: Is Mastery Int - Custom
+        column: null
+        member: null
+        missing_in_cube: not_needed
+        reason:
+          no default selection, and it filters on a workbook calculation with no
+          Cube member
+      - caption: Standard
+        column: null
+        member: null
+        missing_in_cube: not_needed
+        reason:
+          no default selection, and it filters on a workbook calculation with no
+          Cube member
+      - caption: Academic Year
+        column: academic_year
+        member: student_assessment_scores_view.academic_year
+        values:
+          - "2026"
+      - caption: Course Teacher Name
+        column: course_teacher_name
+        member: student_assessment_scores_view.staff_lead_teacher_full_name
+      - caption: Dibels Most Recent Composite
+        column: dibels_most_recent_composite
+        member: student_assessment_scores_view.dibels_most_recent_composite
+      - caption: Grade Level
+        column: grade_level
+        member: student_assessment_scores_view.grade_level
+      - caption: IEP Status
+        column: iep_status
+        member: null
+      - caption: is_low_25_fl
+        column: is_low_25_fl
+        member: student_assessment_scores_view.is_low_25
+      - caption: is_sipps
+        column: is_sipps
+        member: student_assessment_scores_view.is_sipps
+      - caption: Ml Status
+        column: ml_status
+        member: null
+      - caption: Module Code
+        column: module_code
+        member: student_assessment_scores_view.module_code
+      - caption: Module Type
+        column: module_type
+        member: student_assessment_scores_view.module_type
+      - caption: Student Tier
+        column: nj_student_tier
+        member: student_assessment_scores_view.bucket
+      - caption: School
+        column: school
+        member: student_assessment_scores_view.abbreviation
+        values:
+          - NCA
+      - caption: state_test_proficiency
+        column: state_test_proficiency
+        member: student_assessment_scores_view.state_test_proficiency
+      - caption: Term
+        column: term
+        member: student_assessment_scores_view.term_name
+    formulas:
+      - number: Goal Distance - Grade/Subject
+        dashboard:
+          The highest grade goal (grade_goal_differentiated) minus the average
+          of is_mastery_int on overall rows, per grade and subject and week, in
+          1 school.
+        cube:
+          "grade_goal_distance: the highest grade_goal_differentiated minus
+          pct_proficient, per grade_level and academic_subject (academic_subject
+          only at HS) and school_week_start_date."
+        confirmed_on: draft
+        workbook_published: "2026-12-23T06:44:15+00:00"
+        member_fingerprints:
+          student_assessment_scores_view.grade_goal_distance: ""
+    rows_sql: "SELECT subject_area, week_start, student_number, CAST(is_mastery
+      AS STRING) AS\
+      \ value_1{dims}\nFROM (\n  SELECT *, CAST(week_start_monday AS DATE) AS
+      week_start\n \
+      \ FROM kipptaf_tableau.rpt_tableau__ddi_dashboard\n) AS b\nWHERE
+      response_type = 'overall'\
+      \ AND is_mastery_int IS NOT NULL AND subject_area IN ('AP Language',
+      'English 100', 'English\
+      \ 200', 'English 300', 'English 400', 'Text Study') AND
+      DATE(administered_at) <= DATE_ADD(CURRENT_DATE(),\
+      \ INTERVAL 8 - EXTRACT(DAYOFWEEK FROM CURRENT_DATE()) DAY) AND
+      school_level = 'HS' AND\
+      \ {where} AND student_number IS NOT NULL"
+    student_column: student_number
+    cube_rows_query:
+      dimensions:
+        - student_assessment_scores_view.academic_subject
+        - student_assessment_scores_view.school_week_start_date
+        - student_assessment_scores_view.lea_student_identifier
+        - student_assessment_scores_view.is_mastery
+      filters: *id022
+    student_member: student_assessment_scores_view.lea_student_identifier
+  - name: Bright Spots (HS)
+    worksheet: Bright Spots
+    measure: pct_proficient
+    cube_query:
+      measures:
+        - student_assessment_scores_view.pct_proficient
+      dimensions:
+        - student_assessment_scores_view.academic_subject
+        - student_assessment_scores_view.abbreviation
+        - student_assessment_scores_view.module_code
+      filters: &id023
+        - *id004
+        - *id005
+        - *id006
+        - *id019
+        - member: student_assessment_scores_view.grade_goal_distance
+          operator: lte
+          values:
+            - "0"
+        - member: student_assessment_scores_view.module_type
+          operator: in
+          values:
+            - QA
+            - UA
+    sql: "SELECT subject_area, school, module_code{dims},\n  AVG(is_mastery_int)
+      AS value\n\
+      FROM (\n  SELECT *, CAST(week_start_monday AS DATE) AS week_start\n  FROM
+      kipptaf_tableau.rpt_tableau__ddi_dashboard\n\
+      ) AS b\nWHERE response_type = 'overall' AND is_mastery_int IS NOT NULL AND
+      module_type\
+      \ IN ('QA', 'UA') AND school_level = 'HS' AND {where}\nGROUP BY
+      subject_area, school,\
+      \ module_code{dims}\nHAVING AVG(is_mastery_int) -
+      MAX(grade_goal_differentiated) >= 0"
+    keys:
+      - subject_area
+      - school
+      - module_code
+    decimals: 0
+    percent: true
+    export_names:
+      subject_area: Subject/Grade
+      school: School
+      module_code: Module Code
+      value: Measure Values
+    export_rows:
+      Measure Names: "% Mastery (Overall)"
+    parameters: *id020
+    filters:
+      - caption: Measure Names
+        column: null
+        member: null
+        missing_in_cube: not_needed
+        reason:
+          a display switch driven by a workbook parameter, not a data filter
+      - caption: Bright Spots Modules
+        column: null
+        member: null
+        missing_in_cube: not_needed
+        reason:
+          a workbook set that keeps module types QA and UA; fixed logic on each
+          side (module_type)
+      - caption: Discipline
+        column: null
+        member: null
+        missing_in_cube: not_needed
+        reason:
+          a workbook group of subject_area; its default (ELA) is fixed logic on
+          each side as the same 6 subjects (academic_subject in Cube)
+      - caption: Grade/Subject
+        column: null
+        member: null
+        missing_in_cube: not_needed
+        reason:
+          a workbook calculation joining grade and subject; this entry reads its
+          grade and subject as 2 keys
+      - caption: Academic Year
+        column: academic_year
+        member: student_assessment_scores_view.academic_year
+        values:
+          - "2026"
+      - caption: Module Type
+        column: module_type
+        member: student_assessment_scores_view.module_type
+        values:
+          - QA
+      - caption: Region
+        column: region
+        member: student_assessment_scores_view.region_name
+      - caption: Response Type
+        column: null
+        member: null
+        missing_in_cube: not_needed
+        reason:
+          "fixed logic on each side: overall rows only (response_type overall)"
+      - caption: School
+        column: school
+        member: student_assessment_scores_view.abbreviation
+      - caption: Term
+        column: term
+        member: student_assessment_scores_view.term_name
+        values:
+          - Q1
+      - caption: Bright Spot Status
+        column: null
+        member: null
+        missing_in_cube: not_needed
+        reason:
+          keeps cells at or above the grade goal; fixed logic on each side
+          (HAVING on the dashboard side, grade_goal_distance at most 0 in Cube)
+    formulas:
+      - number: "% Mastery (Overall)"
+        dashboard:
+          The average of is_mastery_int on overall rows, per grade and subject,
+          school and module code, for cells at or above the grade goal (Bright
+          Spot or On-Track), in QA and UA modules (the workbook's Bright Spots
+          Modules set).
+        cube:
+          pct_proficient on internal overall rows, per grade_level and
+          academic_subject (academic_subject only at HS), abbreviation and
+          module_code, in module_type QA or UA, for cells where
+          grade_goal_distance is at most 0.
+        confirmed_on: draft
+        workbook_published: "2026-12-23T06:44:15+00:00"
+        member_fingerprints:
+          student_assessment_scores_view.pct_proficient: ""
+    rows_sql: "SELECT subject_area, school, module_code, student_number,
+      CAST(is_mastery AS\
+      \ STRING) AS value_1{dims}\nFROM (\n  SELECT *, CAST(week_start_monday AS
+      DATE) AS week_start\n\
+      \  FROM kipptaf_tableau.rpt_tableau__ddi_dashboard\n) AS b\nWHERE
+      response_type = 'overall'\
+      \ AND is_mastery_int IS NOT NULL AND module_type IN ('QA', 'UA') AND
+      school_level = 'HS'\
+      \ AND {where} AND student_number IS NOT NULL"
+    student_column: student_number
+    cube_rows_query:
+      dimensions:
+        - student_assessment_scores_view.academic_subject
+        - student_assessment_scores_view.abbreviation
+        - student_assessment_scores_view.module_code
+        - student_assessment_scores_view.lea_student_identifier
+        - student_assessment_scores_view.is_mastery
+      filters: *id023
+    student_member: student_assessment_scores_view.lea_student_identifier
+  - name: Module - Overall - Summary (Mastery)
+    worksheet: Module - Overall - Summary
+    measure: pct_proficient
+    cube_query:
+      measures:
+        - student_assessment_scores_view.pct_proficient
+      dimensions: []
+      filters: &id024
+        - &id029
+          member: student_assessment_scores_view.assessment_family
+          operator: equals
+          values:
+            - internal
+        - &id030
+          member: student_assessment_scores_view.response_type
+          operator: equals
+          values:
+            - overall
+        - &id031
+          member: student_assessment_scores_view.academic_subject
+          operator: in
+          values:
+            - AP Language
+            - AP Literature
+            - Composition 100
+            - Composition 200
+            - English
+            - English 100
+            - English 200
+            - English 300
+            - English 400
+            - Text Study
+            - Writing
+    sql: "SELECT AVG(CASE WHEN is_mastery THEN 1 WHEN NOT is_mastery THEN 0 END)
+      AS value{dims}
+
+      FROM kipptaf_tableau.rpt_tableau__assessment_dashboard
+
+      WHERE subject_area IN ('AP Language', 'AP Literature', 'Composition 100',
+      'Composition 200', 'English', 'English 100', 'English 200', 'English 300',
+      'English 400', 'Text Study', 'Writing') AND response_type IN ('O',
+      'overall') AND {where}
+
+      GROUP BY ALL"
+    keys: []
+    decimals: 0
+    percent: true
+    export_names:
+      value: Measure Values
+    export_rows:
+      Measure Names: Mastery
+    parameters: &id025
+      Module Type: ET
+      Module Number Raw: ET1
+      Grade Level: "11"
+    filters:
+      - caption: Measure Names
+        column: null
+        member: null
+        missing_in_cube: not_needed
+        reason:
+          a display switch driven by a workbook parameter, not a data filter
+      - caption: Action (Grade Level,Module Number Raw,Module Type)
+        column: null
+        member: null
+        missing_in_cube: not_needed
+        reason:
+          a dashboard action; the entry's `parameters` carry the selection it
+          would make
+      - caption: Action (Grade Level,School)
+        column: null
+        member: null
+        missing_in_cube: not_needed
+        reason:
+          a dashboard action; the entry's `parameters` carry the selection it
+          would make
+      - caption: Action (Grade Level,Schoolid)
+        column: null
+        member: null
+        missing_in_cube: not_needed
+        reason:
+          a dashboard action; the entry's `parameters` carry the selection it
+          would make
+      - caption:
+          Action (Module Type (group),Grade Level,Module Number Raw,Module Type)
+          1
+        column: null
+        member: null
+        missing_in_cube: not_needed
+        reason:
+          a dashboard action; the entry's `parameters` carry the selection it
+          would make
+      - caption:
+          Action (Module Type (group),Grade Level,Module Number Raw,Module Type)
+        column: null
+        member: null
+        missing_in_cube: not_needed
+        reason:
+          a dashboard action; the entry's `parameters` carry the selection it
+          would make
+      - caption:
+          Action (School Level (School),Grade Level,Module Number Raw,Module
+          Type)
+        column: null
+        member: null
+        missing_in_cube: not_needed
+        reason:
+          a dashboard action; the entry's `parameters` carry the selection it
+          would make
+      - caption: Action (School Level (School),Grade Level,School)
+        column: null
+        member: null
+        missing_in_cube: not_needed
+        reason:
+          a dashboard action; the entry's `parameters` carry the selection it
+          would make
+      - caption: Action (Section Number)
+        column: null
+        member: null
+        missing_in_cube: not_needed
+        reason:
+          a dashboard action; the entry's `parameters` carry the selection it
+          would make
+      - caption: Action (Section Number,Grade Level)
+        column: null
+        member: null
+        missing_in_cube: not_needed
+        reason:
+          a dashboard action; the entry's `parameters` carry the selection it
+          would make
+      - caption: Action (Section Number,Grade Level,Module Number Raw)
+        column: null
+        member: null
+        missing_in_cube: not_needed
+        reason:
+          a dashboard action; the entry's `parameters` carry the selection it
+          would make
+      - caption: Action (Section Number,Grade Level,Module Number Raw,school)
+        column: null
+        member: null
+        missing_in_cube: not_needed
+        reason:
+          a dashboard action; the entry's `parameters` carry the selection it
+          would make
+      - caption: School Level (School)
+        column: null
+        member: null
+      - caption: Subject Area (group)
+        column: null
+        member: null
+        missing_in_cube: not_needed
+        reason:
+          a workbook group of subject_area; its default (Literacy) is fixed
+          logic on each side as the same 11 subjects (academic_subject in Cube)
+      - caption: IEP Status
+        column: iep_status
+        member: null
+      - caption: "% Completion"
+        column: null
+        member: null
+      - caption: NJ Tutoring
+        column: null
+        member: null
+      - caption: Academic Year
+        column: academic_year
+        member: student_assessment_scores_view.academic_year
+        values:
+          - "2026"
+      - caption: C 504 Status
+        column: c_504_status
+        member: null
+      - caption: dibels_most_recent_composite
+        column: dibels_most_recent_composite
+        member: student_assessment_scores_view.dibels_most_recent_composite
+      - caption: Grade Level
+        column: grade_level
+        member: student_assessment_scores_view.grade_level
+        values: &id026
+          - "11"
+      - caption: head_of_school
+        column: head_of_school
+        member: student_assessment_scores_view.staff_head_of_school_full_name
+      - caption: Is Foundations
+        column: is_foundations
+        member: student_assessment_scores_view.is_foundations
+      - caption: is_low_25_fl
+        column: is_low_25_fl
+        member: student_assessment_scores_view.is_low_25
+      - caption: Is Replacement
+        column: is_replacement
+        member: student_assessment_scores_view.is_replacement
+      - caption: is_sipps
+        column: is_sipps
+        member: student_assessment_scores_view.is_sipps
+      - caption: Lep Status
+        column: lep_status
+        member: null
+      - caption: Module Number Raw
+        column: module_number
+        member: student_assessment_scores_view.module_code
+        values: &id027
+          - ET1
+      - caption: Module Type
+        column: module_type
+        member: student_assessment_scores_view.module_type
+        values: &id028
+          - ET
+      - caption: nj_student_tier
+        column: nj_student_tier
+        member: student_assessment_scores_view.bucket
+      - caption: Region
+        column: region
+        member: student_assessment_scores_view.region_name
+      - caption: Response Type
+        column: null
+        member: null
+        missing_in_cube: not_needed
+        reason:
+          "fixed logic on each side: overall rows only (response_type overall)"
+      - caption: Schoolid
+        column: schoolid
+        member: null
+      - caption: state_test_proficiency
+        column: state_test_proficiency
+        member: student_assessment_scores_view.state_test_proficiency
+      - caption: Subject Area
+        column: subject_area
+        member: student_assessment_scores_view.academic_subject
+      - caption: Team
+        column: team
+        member: null
+      - caption: Territory
+        column: territory
+        member: null
+    formulas:
+      - number: Mastery
+        dashboard:
+          The average of is_mastery (1 or 0) over the module's overall rows. The
+          module is picked by the entry's parameters.
+        cube:
+          pct_proficient on internal overall rows in the 11 Literacy-group
+          subjects, filtered to the module's module_type, module_code and
+          grade_level.
+        confirmed_on: draft
+        workbook_published: "2026-12-23T06:44:15+00:00"
+        member_fingerprints:
+          student_assessment_scores_view.pct_proficient: ""
+    rows_sql: "SELECT student_number, CAST(is_mastery AS STRING) AS
+      value_1{dims}
+
+      FROM kipptaf_tableau.rpt_tableau__assessment_dashboard
+
+      WHERE subject_area IN ('AP Language', 'AP Literature', 'Composition 100',
+      'Composition 200', 'English', 'English 100', 'English 200', 'English 300',
+      'English 400', 'Text Study', 'Writing') AND response_type IN ('O',
+      'overall') AND {where} AND student_number IS NOT NULL"
+    student_column: student_number
+    cube_rows_query:
+      dimensions:
+        - student_assessment_scores_view.lea_student_identifier
+        - student_assessment_scores_view.is_mastery
+      filters: *id024
+    student_member: student_assessment_scores_view.lea_student_identifier
+  - name: Module - Overall - Summary (Avg. Percent Correct)
+    worksheet: Module - Overall - Summary
+    measure: avg_percent_correct
+    cube_query:
+      measures:
+        - student_assessment_scores_view.avg_percent_correct
+      dimensions: []
+      filters: *id024
+    sql: "SELECT AVG(percent_correct) AS value{dims}
+
+      FROM kipptaf_tableau.rpt_tableau__assessment_dashboard
+
+      WHERE subject_area IN ('AP Language', 'AP Literature', 'Composition 100',
+      'Composition 200', 'English', 'English 100', 'English 200', 'English 300',
+      'English 400', 'Text Study', 'Writing') AND response_type IN ('O',
+      'overall') AND {where}
+
+      GROUP BY ALL"
+    keys: []
+    decimals: 1
+    percent: false
+    export_names:
+      value: Measure Values
+    export_rows:
+      Measure Names: Avg. Percent Correct
+    parameters: *id025
+    filters:
+      - caption: Measure Names
+        column: null
+        member: null
+        missing_in_cube: not_needed
+        reason:
+          a display switch driven by a workbook parameter, not a data filter
+      - caption: Action (Grade Level,Module Number Raw,Module Type)
+        column: null
+        member: null
+        missing_in_cube: not_needed
+        reason:
+          a dashboard action; the entry's `parameters` carry the selection it
+          would make
+      - caption: Action (Grade Level,School)
+        column: null
+        member: null
+        missing_in_cube: not_needed
+        reason:
+          a dashboard action; the entry's `parameters` carry the selection it
+          would make
+      - caption: Action (Grade Level,Schoolid)
+        column: null
+        member: null
+        missing_in_cube: not_needed
+        reason:
+          a dashboard action; the entry's `parameters` carry the selection it
+          would make
+      - caption:
+          Action (Module Type (group),Grade Level,Module Number Raw,Module Type)
+          1
+        column: null
+        member: null
+        missing_in_cube: not_needed
+        reason:
+          a dashboard action; the entry's `parameters` carry the selection it
+          would make
+      - caption:
+          Action (Module Type (group),Grade Level,Module Number Raw,Module Type)
+        column: null
+        member: null
+        missing_in_cube: not_needed
+        reason:
+          a dashboard action; the entry's `parameters` carry the selection it
+          would make
+      - caption:
+          Action (School Level (School),Grade Level,Module Number Raw,Module
+          Type)
+        column: null
+        member: null
+        missing_in_cube: not_needed
+        reason:
+          a dashboard action; the entry's `parameters` carry the selection it
+          would make
+      - caption: Action (School Level (School),Grade Level,School)
+        column: null
+        member: null
+        missing_in_cube: not_needed
+        reason:
+          a dashboard action; the entry's `parameters` carry the selection it
+          would make
+      - caption: Action (Section Number)
+        column: null
+        member: null
+        missing_in_cube: not_needed
+        reason:
+          a dashboard action; the entry's `parameters` carry the selection it
+          would make
+      - caption: Action (Section Number,Grade Level)
+        column: null
+        member: null
+        missing_in_cube: not_needed
+        reason:
+          a dashboard action; the entry's `parameters` carry the selection it
+          would make
+      - caption: Action (Section Number,Grade Level,Module Number Raw)
+        column: null
+        member: null
+        missing_in_cube: not_needed
+        reason:
+          a dashboard action; the entry's `parameters` carry the selection it
+          would make
+      - caption: Action (Section Number,Grade Level,Module Number Raw,school)
+        column: null
+        member: null
+        missing_in_cube: not_needed
+        reason:
+          a dashboard action; the entry's `parameters` carry the selection it
+          would make
+      - caption: School Level (School)
+        column: null
+        member: null
+      - caption: Subject Area (group)
+        column: null
+        member: null
+        missing_in_cube: not_needed
+        reason:
+          a workbook group of subject_area; its default (Literacy) is fixed
+          logic on each side as the same 11 subjects (academic_subject in Cube)
+      - caption: IEP Status
+        column: iep_status
+        member: null
+      - caption: "% Completion"
+        column: null
+        member: null
+      - caption: NJ Tutoring
+        column: null
+        member: null
+      - caption: Academic Year
+        column: academic_year
+        member: student_assessment_scores_view.academic_year
+        values:
+          - "2026"
+      - caption: C 504 Status
+        column: c_504_status
+        member: null
+      - caption: dibels_most_recent_composite
+        column: dibels_most_recent_composite
+        member: student_assessment_scores_view.dibels_most_recent_composite
+      - caption: Grade Level
+        column: grade_level
+        member: student_assessment_scores_view.grade_level
+        values: *id026
+      - caption: head_of_school
+        column: head_of_school
+        member: student_assessment_scores_view.staff_head_of_school_full_name
+      - caption: Is Foundations
+        column: is_foundations
+        member: student_assessment_scores_view.is_foundations
+      - caption: is_low_25_fl
+        column: is_low_25_fl
+        member: student_assessment_scores_view.is_low_25
+      - caption: Is Replacement
+        column: is_replacement
+        member: student_assessment_scores_view.is_replacement
+      - caption: is_sipps
+        column: is_sipps
+        member: student_assessment_scores_view.is_sipps
+      - caption: Lep Status
+        column: lep_status
+        member: null
+      - caption: Module Number Raw
+        column: module_number
+        member: student_assessment_scores_view.module_code
+        values: *id027
+      - caption: Module Type
+        column: module_type
+        member: student_assessment_scores_view.module_type
+        values: *id028
+      - caption: nj_student_tier
+        column: nj_student_tier
+        member: student_assessment_scores_view.bucket
+      - caption: Region
+        column: region
+        member: student_assessment_scores_view.region_name
+      - caption: Response Type
+        column: null
+        member: null
+        missing_in_cube: not_needed
+        reason:
+          "fixed logic on each side: overall rows only (response_type overall)"
+      - caption: Schoolid
+        column: schoolid
+        member: null
+      - caption: state_test_proficiency
+        column: state_test_proficiency
+        member: student_assessment_scores_view.state_test_proficiency
+      - caption: Subject Area
+        column: subject_area
+        member: student_assessment_scores_view.academic_subject
+      - caption: Team
+        column: team
+        member: null
+      - caption: Territory
+        column: territory
+        member: null
+    formulas:
+      - number: Avg. Percent Correct
+        dashboard:
+          The average percent_correct over the module's overall rows. The module
+          is picked by the entry's parameters.
+        cube:
+          avg_percent_correct on internal overall rows in the 11 Literacy-group
+          subjects, filtered to the module's module_type, module_code and
+          grade_level.
+        confirmed_on: draft
+        workbook_published: "2026-12-23T06:44:15+00:00"
+        member_fingerprints:
+          student_assessment_scores_view.avg_percent_correct: ""
+    rows_sql: "SELECT student_number, CAST(is_mastery AS STRING) AS
+      value_1{dims}
+
+      FROM kipptaf_tableau.rpt_tableau__assessment_dashboard
+
+      WHERE subject_area IN ('AP Language', 'AP Literature', 'Composition 100',
+      'Composition 200', 'English', 'English 100', 'English 200', 'English 300',
+      'English 400', 'Text Study', 'Writing') AND response_type IN ('O',
+      'overall') AND {where} AND student_number IS NOT NULL"
+    student_column: student_number
+    cube_rows_query:
+      dimensions:
+        - student_assessment_scores_view.lea_student_identifier
+        - student_assessment_scores_view.is_mastery
+      filters: *id024
+    student_member: student_assessment_scores_view.lea_student_identifier
+  - name: Module - Overall - Band Distribution
+    worksheet: Module - Overall - Band Distribution
+    measure: count_students
+    cube_query:
+      measures:
+        - student_assessment_scores_view.count_students
+      dimensions:
+        - student_assessment_scores_view.performance_band_label_number
+      filters: *id024
+    sql: "SELECT performance_band_number{dims},\n  COUNT(DISTINCT
+      student_number) AS value\n\
+      FROM kipptaf_tableau.rpt_tableau__assessment_dashboard\nWHERE subject_area
+      IN ('AP Language',\
+      \ 'AP Literature', 'Composition 100', 'Composition 200', 'English',
+      'English 100', 'English\
+      \ 200', 'English 300', 'English 400', 'Text Study', 'Writing') AND
+      response_type IN ('O',\
+      \ 'overall') AND {where}\nGROUP BY performance_band_number{dims}"
+    keys:
+      - performance_band_number
+    decimals: 0
+    percent: false
+    export_names:
+      performance_band_number: Performance Band Number
+      value: Distinct count of Student Number
+    parameters: *id025
+    filters:
+      - caption: Action (Grade Level,Module Number Raw,Module Type)
+        column: null
+        member: null
+        missing_in_cube: not_needed
+        reason:
+          a dashboard action; the entry's `parameters` carry the selection it
+          would make
+      - caption: Action (Grade Level,School)
+        column: null
+        member: null
+        missing_in_cube: not_needed
+        reason:
+          a dashboard action; the entry's `parameters` carry the selection it
+          would make
+      - caption: Action (Grade Level,Schoolid)
+        column: null
+        member: null
+        missing_in_cube: not_needed
+        reason:
+          a dashboard action; the entry's `parameters` carry the selection it
+          would make
+      - caption:
+          Action (Module Type (group),Grade Level,Module Number Raw,Module Type)
+          1
+        column: null
+        member: null
+        missing_in_cube: not_needed
+        reason:
+          a dashboard action; the entry's `parameters` carry the selection it
+          would make
+      - caption:
+          Action (Module Type (group),Grade Level,Module Number Raw,Module Type)
+        column: null
+        member: null
+        missing_in_cube: not_needed
+        reason:
+          a dashboard action; the entry's `parameters` carry the selection it
+          would make
+      - caption:
+          Action (School Level (School),Grade Level,Module Number Raw,Module
+          Type)
+        column: null
+        member: null
+        missing_in_cube: not_needed
+        reason:
+          a dashboard action; the entry's `parameters` carry the selection it
+          would make
+      - caption: Action (School Level (School),Grade Level,School)
+        column: null
+        member: null
+        missing_in_cube: not_needed
+        reason:
+          a dashboard action; the entry's `parameters` carry the selection it
+          would make
+      - caption: Action (Section Number)
+        column: null
+        member: null
+        missing_in_cube: not_needed
+        reason:
+          a dashboard action; the entry's `parameters` carry the selection it
+          would make
+      - caption: Action (Section Number,Grade Level)
+        column: null
+        member: null
+        missing_in_cube: not_needed
+        reason:
+          a dashboard action; the entry's `parameters` carry the selection it
+          would make
+      - caption: Action (Section Number,Grade Level,Module Number Raw)
+        column: null
+        member: null
+        missing_in_cube: not_needed
+        reason:
+          a dashboard action; the entry's `parameters` carry the selection it
+          would make
+      - caption: Action (Section Number,Grade Level,Module Number Raw,school)
+        column: null
+        member: null
+        missing_in_cube: not_needed
+        reason:
+          a dashboard action; the entry's `parameters` carry the selection it
+          would make
+      - caption: School Level (School)
+        column: null
+        member: null
+      - caption: Subject Area (group)
+        column: null
+        member: null
+        missing_in_cube: not_needed
+        reason:
+          a workbook group of subject_area; its default (Literacy) is fixed
+          logic on each side as the same 11 subjects (academic_subject in Cube)
+      - caption: IEP Status
+        column: iep_status
+        member: null
+      - caption: "% Completion"
+        column: null
+        member: null
+      - caption: NJ Tutoring
+        column: null
+        member: null
+      - caption: Academic Year
+        column: academic_year
+        member: student_assessment_scores_view.academic_year
+        values:
+          - "2026"
+      - caption: C 504 Status
+        column: c_504_status
+        member: null
+      - caption: dibels_most_recent_composite
+        column: dibels_most_recent_composite
+        member: student_assessment_scores_view.dibels_most_recent_composite
+      - caption: Grade Level
+        column: grade_level
+        member: student_assessment_scores_view.grade_level
+        values: *id026
+      - caption: head_of_school
+        column: head_of_school
+        member: student_assessment_scores_view.staff_head_of_school_full_name
+      - caption: Is Foundations
+        column: is_foundations
+        member: student_assessment_scores_view.is_foundations
+      - caption: is_low_25_fl
+        column: is_low_25_fl
+        member: student_assessment_scores_view.is_low_25
+      - caption: Is Replacement
+        column: is_replacement
+        member: student_assessment_scores_view.is_replacement
+      - caption: is_sipps
+        column: is_sipps
+        member: student_assessment_scores_view.is_sipps
+      - caption: Lep Status
+        column: lep_status
+        member: null
+      - caption: Module Number Raw
+        column: module_number
+        member: student_assessment_scores_view.module_code
+        values: *id027
+      - caption: Module Type
+        column: module_type
+        member: student_assessment_scores_view.module_type
+        values: *id028
+      - caption: nj_student_tier
+        column: nj_student_tier
+        member: student_assessment_scores_view.bucket
+      - caption: Performance Band Number
+        column: performance_band_number
+        member: null
+      - caption: Region
+        column: region
+        member: student_assessment_scores_view.region_name
+      - caption: Response Type
+        column: null
+        member: null
+        missing_in_cube: not_needed
+        reason:
+          "fixed logic on each side: overall rows only (response_type overall)"
+      - caption: Schoolid
+        column: schoolid
+        member: null
+      - caption: state_test_proficiency
+        column: state_test_proficiency
+        member: student_assessment_scores_view.state_test_proficiency
+      - caption: Subject Area
+        column: subject_area
+        member: student_assessment_scores_view.academic_subject
+      - caption: Team
+        column: team
+        member: null
+      - caption: Territory
+        column: territory
+        member: null
+    formulas:
+      - number: Distinct count of Student Number
+        dashboard:
+          Distinct students at each performance band number on the module's
+          overall rows.
+        cube:
+          count_students per performance_band_label_number on internal overall
+          rows, filtered to the module.
+        confirmed_on: draft
+        workbook_published: "2026-12-23T06:44:15+00:00"
+        member_fingerprints:
+          student_assessment_scores_view.count_students: ""
+    rows_sql: "SELECT performance_band_number, student_number{dims}
+
+      FROM kipptaf_tableau.rpt_tableau__assessment_dashboard
+
+      WHERE subject_area IN ('AP Language', 'AP Literature', 'Composition 100',
+      'Composition 200', 'English', 'English 100', 'English 200', 'English 300',
+      'English 400', 'Text Study', 'Writing') AND response_type IN ('O',
+      'overall') AND {where} AND student_number IS NOT NULL"
+    student_column: student_number
+    cube_rows_query:
+      dimensions:
+        - student_assessment_scores_view.performance_band_label_number
+        - student_assessment_scores_view.lea_student_identifier
+      filters: *id024
+    student_member: student_assessment_scores_view.lea_student_identifier
+  - name: Module - Overall - Bucket Counts (Bucket 1)
+    worksheet: Module - Overall - Bucket Counts
+    measure: count_students
+    cube_query:
+      measures:
+        - student_assessment_scores_view.count_students
+      dimensions: []
+      filters: &id032
+        - *id029
+        - *id030
+        - *id031
+        - member: student_assessment_scores_view.bucket
+          operator: equals
+          values:
+            - Bucket 1
+    sql: "SELECT COUNT(DISTINCT student_number) AS value{dims}
+
+      FROM kipptaf_tableau.rpt_tableau__assessment_dashboard
+
+      WHERE subject_area IN ('AP Language', 'AP Literature', 'Composition 100',
+      'Composition 200', 'English', 'English 100', 'English 200', 'English 300',
+      'English 400', 'Text Study', 'Writing') AND response_type IN ('O',
+      'overall') AND nj_student_tier = 'Bucket 1' AND {where}
+
+      GROUP BY ALL
+
+      HAVING COUNT(DISTINCT student_number) > 0"
+    keys: []
+    decimals: 0
+    percent: false
+    export_names:
+      value: Measure Values
+    export_rows:
+      Measure Names: Bucket 1 Students
+    parameters: *id025
+    filters:
+      - caption: Measure Names
+        column: null
+        member: null
+        missing_in_cube: not_needed
+        reason:
+          a display switch driven by a workbook parameter, not a data filter
+      - caption: Action (Grade Level,Module Number Raw,Module Type)
+        column: null
+        member: null
+        missing_in_cube: not_needed
+        reason:
+          a dashboard action; the entry's `parameters` carry the selection it
+          would make
+      - caption: Action (Grade Level,School)
+        column: null
+        member: null
+        missing_in_cube: not_needed
+        reason:
+          a dashboard action; the entry's `parameters` carry the selection it
+          would make
+      - caption: Action (Grade Level,Schoolid)
+        column: null
+        member: null
+        missing_in_cube: not_needed
+        reason:
+          a dashboard action; the entry's `parameters` carry the selection it
+          would make
+      - caption:
+          Action (Module Type (group),Grade Level,Module Number Raw,Module Type)
+          1
+        column: null
+        member: null
+        missing_in_cube: not_needed
+        reason:
+          a dashboard action; the entry's `parameters` carry the selection it
+          would make
+      - caption:
+          Action (Module Type (group),Grade Level,Module Number Raw,Module Type)
+        column: null
+        member: null
+        missing_in_cube: not_needed
+        reason:
+          a dashboard action; the entry's `parameters` carry the selection it
+          would make
+      - caption:
+          Action (School Level (School),Grade Level,Module Number Raw,Module
+          Type)
+        column: null
+        member: null
+        missing_in_cube: not_needed
+        reason:
+          a dashboard action; the entry's `parameters` carry the selection it
+          would make
+      - caption: Action (School Level (School),Grade Level,School)
+        column: null
+        member: null
+        missing_in_cube: not_needed
+        reason:
+          a dashboard action; the entry's `parameters` carry the selection it
+          would make
+      - caption: Action (Section Number)
+        column: null
+        member: null
+        missing_in_cube: not_needed
+        reason:
+          a dashboard action; the entry's `parameters` carry the selection it
+          would make
+      - caption: Action (Section Number,Grade Level)
+        column: null
+        member: null
+        missing_in_cube: not_needed
+        reason:
+          a dashboard action; the entry's `parameters` carry the selection it
+          would make
+      - caption: Action (Section Number,Grade Level,Module Number Raw)
+        column: null
+        member: null
+        missing_in_cube: not_needed
+        reason:
+          a dashboard action; the entry's `parameters` carry the selection it
+          would make
+      - caption: Action (Section Number,Grade Level,Module Number Raw,school)
+        column: null
+        member: null
+        missing_in_cube: not_needed
+        reason:
+          a dashboard action; the entry's `parameters` carry the selection it
+          would make
+      - caption: School Level (School)
+        column: null
+        member: null
+      - caption: Subject Area (group)
+        column: null
+        member: null
+        missing_in_cube: not_needed
+        reason:
+          a workbook group of subject_area; its default (Literacy) is fixed
+          logic on each side as the same 11 subjects (academic_subject in Cube)
+      - caption: IEP Status
+        column: iep_status
+        member: null
+      - caption: "% Completion"
+        column: null
+        member: null
+      - caption: NJ Tutoring
+        column: null
+        member: null
+      - caption: Academic Year
+        column: academic_year
+        member: student_assessment_scores_view.academic_year
+        values:
+          - "2026"
+      - caption: C 504 Status
+        column: c_504_status
+        member: null
+      - caption: dibels_most_recent_composite
+        column: dibels_most_recent_composite
+        member: student_assessment_scores_view.dibels_most_recent_composite
+      - caption: Grade Level
+        column: grade_level
+        member: student_assessment_scores_view.grade_level
+        values: *id026
+      - caption: head_of_school
+        column: head_of_school
+        member: student_assessment_scores_view.staff_head_of_school_full_name
+      - caption: Is Foundations
+        column: is_foundations
+        member: student_assessment_scores_view.is_foundations
+      - caption: is_low_25_fl
+        column: is_low_25_fl
+        member: student_assessment_scores_view.is_low_25
+      - caption: Is Replacement
+        column: is_replacement
+        member: student_assessment_scores_view.is_replacement
+      - caption: is_sipps
+        column: is_sipps
+        member: student_assessment_scores_view.is_sipps
+      - caption: Lep Status
+        column: lep_status
+        member: null
+      - caption: Module Number Raw
+        column: module_number
+        member: student_assessment_scores_view.module_code
+        values: *id027
+      - caption: Module Type
+        column: module_type
+        member: student_assessment_scores_view.module_type
+        values: *id028
+      - caption: nj_student_tier
+        column: nj_student_tier
+        member: student_assessment_scores_view.bucket
+      - caption: Region
+        column: region
+        member: student_assessment_scores_view.region_name
+      - caption: Response Type
+        column: null
+        member: null
+        missing_in_cube: not_needed
+        reason:
+          "fixed logic on each side: overall rows only (response_type overall)"
+      - caption: Schoolid
+        column: schoolid
+        member: null
+      - caption: state_test_proficiency
+        column: state_test_proficiency
+        member: student_assessment_scores_view.state_test_proficiency
+      - caption: Subject Area
+        column: subject_area
+        member: student_assessment_scores_view.academic_subject
+      - caption: Team
+        column: team
+        member: null
+      - caption: Territory
+        column: territory
+        member: null
+    formulas:
+      - number: Bucket 1 Students
+        dashboard: Distinct Bucket 1 students on the module's overall rows.
+        cube:
+          count_students on internal overall rows of the module, bucket Bucket
+          1.
+        confirmed_on: draft
+        workbook_published: "2026-12-23T06:44:15+00:00"
+        member_fingerprints:
+          student_assessment_scores_view.count_students: ""
+    rows_sql: "SELECT student_number{dims}
+
+      FROM kipptaf_tableau.rpt_tableau__assessment_dashboard
+
+      WHERE subject_area IN ('AP Language', 'AP Literature', 'Composition 100',
+      'Composition 200', 'English', 'English 100', 'English 200', 'English 300',
+      'English 400', 'Text Study', 'Writing') AND response_type IN ('O',
+      'overall') AND nj_student_tier = 'Bucket 1' AND {where} AND student_number
+      IS NOT NULL"
+    student_column: student_number
+    cube_rows_query:
+      dimensions:
+        - student_assessment_scores_view.lea_student_identifier
+      filters: *id032
+    student_member: student_assessment_scores_view.lea_student_identifier
+    zero_is_blank: true
+  - name: Module - Overall - Bucket Mastery (Bucket 1)
+    worksheet: Module - Overall - Bucket Mastery
+    measure: pct_proficient
+    cube_query:
+      measures:
+        - student_assessment_scores_view.pct_proficient
+      dimensions: []
+      filters: &id033
+        - *id029
+        - *id030
+        - *id031
+        - member: student_assessment_scores_view.bucket
+          operator: equals
+          values:
+            - Bucket 1
+    sql: "SELECT AVG(CASE WHEN is_mastery THEN 1 WHEN NOT is_mastery THEN 0 END)
+      AS value{dims}
+
+      FROM kipptaf_tableau.rpt_tableau__assessment_dashboard
+
+      WHERE subject_area IN ('AP Language', 'AP Literature', 'Composition 100',
+      'Composition 200', 'English', 'English 100', 'English 200', 'English 300',
+      'English 400', 'Text Study', 'Writing') AND response_type IN ('O',
+      'overall') AND nj_student_tier = 'Bucket 1' AND {where}
+
+      GROUP BY ALL"
+    keys: []
+    decimals: 0
+    percent: true
+    export_names:
+      value: Measure Values
+    export_rows:
+      Measure Names: Bucket 1
+    parameters: *id025
+    filters:
+      - caption: Measure Names
+        column: null
+        member: null
+        missing_in_cube: not_needed
+        reason:
+          a display switch driven by a workbook parameter, not a data filter
+      - caption: Action (Grade Level,Module Number Raw,Module Type)
+        column: null
+        member: null
+        missing_in_cube: not_needed
+        reason:
+          a dashboard action; the entry's `parameters` carry the selection it
+          would make
+      - caption: Action (Grade Level,School)
+        column: null
+        member: null
+        missing_in_cube: not_needed
+        reason:
+          a dashboard action; the entry's `parameters` carry the selection it
+          would make
+      - caption: Action (Grade Level,Schoolid)
+        column: null
+        member: null
+        missing_in_cube: not_needed
+        reason:
+          a dashboard action; the entry's `parameters` carry the selection it
+          would make
+      - caption:
+          Action (Module Type (group),Grade Level,Module Number Raw,Module Type)
+          1
+        column: null
+        member: null
+        missing_in_cube: not_needed
+        reason:
+          a dashboard action; the entry's `parameters` carry the selection it
+          would make
+      - caption:
+          Action (Module Type (group),Grade Level,Module Number Raw,Module Type)
+        column: null
+        member: null
+        missing_in_cube: not_needed
+        reason:
+          a dashboard action; the entry's `parameters` carry the selection it
+          would make
+      - caption:
+          Action (School Level (School),Grade Level,Module Number Raw,Module
+          Type)
+        column: null
+        member: null
+        missing_in_cube: not_needed
+        reason:
+          a dashboard action; the entry's `parameters` carry the selection it
+          would make
+      - caption: Action (School Level (School),Grade Level,School)
+        column: null
+        member: null
+        missing_in_cube: not_needed
+        reason:
+          a dashboard action; the entry's `parameters` carry the selection it
+          would make
+      - caption: Action (Section Number)
+        column: null
+        member: null
+        missing_in_cube: not_needed
+        reason:
+          a dashboard action; the entry's `parameters` carry the selection it
+          would make
+      - caption: Action (Section Number,Grade Level)
+        column: null
+        member: null
+        missing_in_cube: not_needed
+        reason:
+          a dashboard action; the entry's `parameters` carry the selection it
+          would make
+      - caption: Action (Section Number,Grade Level,Module Number Raw)
+        column: null
+        member: null
+        missing_in_cube: not_needed
+        reason:
+          a dashboard action; the entry's `parameters` carry the selection it
+          would make
+      - caption: Action (Section Number,Grade Level,Module Number Raw,school)
+        column: null
+        member: null
+        missing_in_cube: not_needed
+        reason:
+          a dashboard action; the entry's `parameters` carry the selection it
+          would make
+      - caption: School Level (School)
+        column: null
+        member: null
+      - caption: Subject Area (group)
+        column: null
+        member: null
+        missing_in_cube: not_needed
+        reason:
+          a workbook group of subject_area; its default (Literacy) is fixed
+          logic on each side as the same 11 subjects (academic_subject in Cube)
+      - caption: IEP Status
+        column: iep_status
+        member: null
+      - caption: "% Completion"
+        column: null
+        member: null
+      - caption: NJ Tutoring
+        column: null
+        member: null
+      - caption: Academic Year
+        column: academic_year
+        member: student_assessment_scores_view.academic_year
+        values:
+          - "2026"
+      - caption: C 504 Status
+        column: c_504_status
+        member: null
+      - caption: dibels_most_recent_composite
+        column: dibels_most_recent_composite
+        member: student_assessment_scores_view.dibels_most_recent_composite
+      - caption: Grade Level
+        column: grade_level
+        member: student_assessment_scores_view.grade_level
+        values: *id026
+      - caption: head_of_school
+        column: head_of_school
+        member: student_assessment_scores_view.staff_head_of_school_full_name
+      - caption: Is Foundations
+        column: is_foundations
+        member: student_assessment_scores_view.is_foundations
+      - caption: is_low_25_fl
+        column: is_low_25_fl
+        member: student_assessment_scores_view.is_low_25
+      - caption: Is Replacement
+        column: is_replacement
+        member: student_assessment_scores_view.is_replacement
+      - caption: is_sipps
+        column: is_sipps
+        member: student_assessment_scores_view.is_sipps
+      - caption: Lep Status
+        column: lep_status
+        member: null
+      - caption: Module Number Raw
+        column: module_number
+        member: student_assessment_scores_view.module_code
+        values: *id027
+      - caption: Module Type
+        column: module_type
+        member: student_assessment_scores_view.module_type
+        values: *id028
+      - caption: nj_student_tier
+        column: nj_student_tier
+        member: student_assessment_scores_view.bucket
+      - caption: Region
+        column: region
+        member: student_assessment_scores_view.region_name
+      - caption: Response Type
+        column: null
+        member: null
+        missing_in_cube: not_needed
+        reason:
+          "fixed logic on each side: overall rows only (response_type overall)"
+      - caption: Schoolid
+        column: schoolid
+        member: null
+      - caption: state_test_proficiency
+        column: state_test_proficiency
+        member: student_assessment_scores_view.state_test_proficiency
+      - caption: Subject Area
+        column: subject_area
+        member: student_assessment_scores_view.academic_subject
+      - caption: Team
+        column: team
+        member: null
+      - caption: Territory
+        column: territory
+        member: null
+    formulas:
+      - number: Bucket 1
+        dashboard:
+          The average of is_mastery over Bucket 1 students' overall rows on the
+          module.
+        cube:
+          pct_proficient on internal overall rows of the module, bucket Bucket
+          1.
+        confirmed_on: draft
+        workbook_published: "2026-12-23T06:44:15+00:00"
+        member_fingerprints:
+          student_assessment_scores_view.pct_proficient: ""
+    rows_sql: "SELECT student_number, CAST(is_mastery AS STRING) AS
+      value_1{dims}
+
+      FROM kipptaf_tableau.rpt_tableau__assessment_dashboard
+
+      WHERE subject_area IN ('AP Language', 'AP Literature', 'Composition 100',
+      'Composition 200', 'English', 'English 100', 'English 200', 'English 300',
+      'English 400', 'Text Study', 'Writing') AND response_type IN ('O',
+      'overall') AND nj_student_tier = 'Bucket 1' AND {where} AND student_number
+      IS NOT NULL"
+    student_column: student_number
+    cube_rows_query:
+      dimensions:
+        - student_assessment_scores_view.lea_student_identifier
+        - student_assessment_scores_view.is_mastery
+      filters: *id033
+    student_member: student_assessment_scores_view.lea_student_identifier
+  - name: Module - Overall - Bucket Counts (Bucket 2)
+    worksheet: Module - Overall - Bucket Counts
+    measure: count_students
+    cube_query:
+      measures:
+        - student_assessment_scores_view.count_students
+      dimensions: []
+      filters: &id034
+        - *id029
+        - *id030
+        - *id031
+        - member: student_assessment_scores_view.bucket
+          operator: equals
+          values:
+            - Bucket 2
+    sql: "SELECT COUNT(DISTINCT student_number) AS value{dims}
+
+      FROM kipptaf_tableau.rpt_tableau__assessment_dashboard
+
+      WHERE subject_area IN ('AP Language', 'AP Literature', 'Composition 100',
+      'Composition 200', 'English', 'English 100', 'English 200', 'English 300',
+      'English 400', 'Text Study', 'Writing') AND response_type IN ('O',
+      'overall') AND nj_student_tier = 'Bucket 2' AND {where}
+
+      GROUP BY ALL
+
+      HAVING COUNT(DISTINCT student_number) > 0"
+    keys: []
+    decimals: 0
+    percent: false
+    export_names:
+      value: Measure Values
+    export_rows:
+      Measure Names: Bucket 2 Students
+    parameters: *id025
+    filters:
+      - caption: Measure Names
+        column: null
+        member: null
+        missing_in_cube: not_needed
+        reason:
+          a display switch driven by a workbook parameter, not a data filter
+      - caption: Action (Grade Level,Module Number Raw,Module Type)
+        column: null
+        member: null
+        missing_in_cube: not_needed
+        reason:
+          a dashboard action; the entry's `parameters` carry the selection it
+          would make
+      - caption: Action (Grade Level,School)
+        column: null
+        member: null
+        missing_in_cube: not_needed
+        reason:
+          a dashboard action; the entry's `parameters` carry the selection it
+          would make
+      - caption: Action (Grade Level,Schoolid)
+        column: null
+        member: null
+        missing_in_cube: not_needed
+        reason:
+          a dashboard action; the entry's `parameters` carry the selection it
+          would make
+      - caption:
+          Action (Module Type (group),Grade Level,Module Number Raw,Module Type)
+          1
+        column: null
+        member: null
+        missing_in_cube: not_needed
+        reason:
+          a dashboard action; the entry's `parameters` carry the selection it
+          would make
+      - caption:
+          Action (Module Type (group),Grade Level,Module Number Raw,Module Type)
+        column: null
+        member: null
+        missing_in_cube: not_needed
+        reason:
+          a dashboard action; the entry's `parameters` carry the selection it
+          would make
+      - caption:
+          Action (School Level (School),Grade Level,Module Number Raw,Module
+          Type)
+        column: null
+        member: null
+        missing_in_cube: not_needed
+        reason:
+          a dashboard action; the entry's `parameters` carry the selection it
+          would make
+      - caption: Action (School Level (School),Grade Level,School)
+        column: null
+        member: null
+        missing_in_cube: not_needed
+        reason:
+          a dashboard action; the entry's `parameters` carry the selection it
+          would make
+      - caption: Action (Section Number)
+        column: null
+        member: null
+        missing_in_cube: not_needed
+        reason:
+          a dashboard action; the entry's `parameters` carry the selection it
+          would make
+      - caption: Action (Section Number,Grade Level)
+        column: null
+        member: null
+        missing_in_cube: not_needed
+        reason:
+          a dashboard action; the entry's `parameters` carry the selection it
+          would make
+      - caption: Action (Section Number,Grade Level,Module Number Raw)
+        column: null
+        member: null
+        missing_in_cube: not_needed
+        reason:
+          a dashboard action; the entry's `parameters` carry the selection it
+          would make
+      - caption: Action (Section Number,Grade Level,Module Number Raw,school)
+        column: null
+        member: null
+        missing_in_cube: not_needed
+        reason:
+          a dashboard action; the entry's `parameters` carry the selection it
+          would make
+      - caption: School Level (School)
+        column: null
+        member: null
+      - caption: Subject Area (group)
+        column: null
+        member: null
+        missing_in_cube: not_needed
+        reason:
+          a workbook group of subject_area; its default (Literacy) is fixed
+          logic on each side as the same 11 subjects (academic_subject in Cube)
+      - caption: IEP Status
+        column: iep_status
+        member: null
+      - caption: "% Completion"
+        column: null
+        member: null
+      - caption: NJ Tutoring
+        column: null
+        member: null
+      - caption: Academic Year
+        column: academic_year
+        member: student_assessment_scores_view.academic_year
+        values:
+          - "2026"
+      - caption: C 504 Status
+        column: c_504_status
+        member: null
+      - caption: dibels_most_recent_composite
+        column: dibels_most_recent_composite
+        member: student_assessment_scores_view.dibels_most_recent_composite
+      - caption: Grade Level
+        column: grade_level
+        member: student_assessment_scores_view.grade_level
+        values: *id026
+      - caption: head_of_school
+        column: head_of_school
+        member: student_assessment_scores_view.staff_head_of_school_full_name
+      - caption: Is Foundations
+        column: is_foundations
+        member: student_assessment_scores_view.is_foundations
+      - caption: is_low_25_fl
+        column: is_low_25_fl
+        member: student_assessment_scores_view.is_low_25
+      - caption: Is Replacement
+        column: is_replacement
+        member: student_assessment_scores_view.is_replacement
+      - caption: is_sipps
+        column: is_sipps
+        member: student_assessment_scores_view.is_sipps
+      - caption: Lep Status
+        column: lep_status
+        member: null
+      - caption: Module Number Raw
+        column: module_number
+        member: student_assessment_scores_view.module_code
+        values: *id027
+      - caption: Module Type
+        column: module_type
+        member: student_assessment_scores_view.module_type
+        values: *id028
+      - caption: nj_student_tier
+        column: nj_student_tier
+        member: student_assessment_scores_view.bucket
+      - caption: Region
+        column: region
+        member: student_assessment_scores_view.region_name
+      - caption: Response Type
+        column: null
+        member: null
+        missing_in_cube: not_needed
+        reason:
+          "fixed logic on each side: overall rows only (response_type overall)"
+      - caption: Schoolid
+        column: schoolid
+        member: null
+      - caption: state_test_proficiency
+        column: state_test_proficiency
+        member: student_assessment_scores_view.state_test_proficiency
+      - caption: Subject Area
+        column: subject_area
+        member: student_assessment_scores_view.academic_subject
+      - caption: Team
+        column: team
+        member: null
+      - caption: Territory
+        column: territory
+        member: null
+    formulas:
+      - number: Bucket 2 Students
+        dashboard: Distinct Bucket 2 students on the module's overall rows.
+        cube:
+          count_students on internal overall rows of the module, bucket Bucket
+          2.
+        confirmed_on: draft
+        workbook_published: "2026-12-23T06:44:15+00:00"
+        member_fingerprints:
+          student_assessment_scores_view.count_students: ""
+    rows_sql: "SELECT student_number{dims}
+
+      FROM kipptaf_tableau.rpt_tableau__assessment_dashboard
+
+      WHERE subject_area IN ('AP Language', 'AP Literature', 'Composition 100',
+      'Composition 200', 'English', 'English 100', 'English 200', 'English 300',
+      'English 400', 'Text Study', 'Writing') AND response_type IN ('O',
+      'overall') AND nj_student_tier = 'Bucket 2' AND {where} AND student_number
+      IS NOT NULL"
+    student_column: student_number
+    cube_rows_query:
+      dimensions:
+        - student_assessment_scores_view.lea_student_identifier
+      filters: *id034
+    student_member: student_assessment_scores_view.lea_student_identifier
+    zero_is_blank: true
+  - name: Module - Overall - Bucket Mastery (Bucket 2)
+    worksheet: Module - Overall - Bucket Mastery
+    measure: pct_proficient
+    cube_query:
+      measures:
+        - student_assessment_scores_view.pct_proficient
+      dimensions: []
+      filters: &id035
+        - *id029
+        - *id030
+        - *id031
+        - member: student_assessment_scores_view.bucket
+          operator: equals
+          values:
+            - Bucket 2
+    sql: "SELECT AVG(CASE WHEN is_mastery THEN 1 WHEN NOT is_mastery THEN 0 END)
+      AS value{dims}
+
+      FROM kipptaf_tableau.rpt_tableau__assessment_dashboard
+
+      WHERE subject_area IN ('AP Language', 'AP Literature', 'Composition 100',
+      'Composition 200', 'English', 'English 100', 'English 200', 'English 300',
+      'English 400', 'Text Study', 'Writing') AND response_type IN ('O',
+      'overall') AND nj_student_tier = 'Bucket 2' AND {where}
+
+      GROUP BY ALL"
+    keys: []
+    decimals: 0
+    percent: true
+    export_names:
+      value: Measure Values
+    export_rows:
+      Measure Names: Bucket 2
+    parameters: *id025
+    filters:
+      - caption: Measure Names
+        column: null
+        member: null
+        missing_in_cube: not_needed
+        reason:
+          a display switch driven by a workbook parameter, not a data filter
+      - caption: Action (Grade Level,Module Number Raw,Module Type)
+        column: null
+        member: null
+        missing_in_cube: not_needed
+        reason:
+          a dashboard action; the entry's `parameters` carry the selection it
+          would make
+      - caption: Action (Grade Level,School)
+        column: null
+        member: null
+        missing_in_cube: not_needed
+        reason:
+          a dashboard action; the entry's `parameters` carry the selection it
+          would make
+      - caption: Action (Grade Level,Schoolid)
+        column: null
+        member: null
+        missing_in_cube: not_needed
+        reason:
+          a dashboard action; the entry's `parameters` carry the selection it
+          would make
+      - caption:
+          Action (Module Type (group),Grade Level,Module Number Raw,Module Type)
+          1
+        column: null
+        member: null
+        missing_in_cube: not_needed
+        reason:
+          a dashboard action; the entry's `parameters` carry the selection it
+          would make
+      - caption:
+          Action (Module Type (group),Grade Level,Module Number Raw,Module Type)
+        column: null
+        member: null
+        missing_in_cube: not_needed
+        reason:
+          a dashboard action; the entry's `parameters` carry the selection it
+          would make
+      - caption:
+          Action (School Level (School),Grade Level,Module Number Raw,Module
+          Type)
+        column: null
+        member: null
+        missing_in_cube: not_needed
+        reason:
+          a dashboard action; the entry's `parameters` carry the selection it
+          would make
+      - caption: Action (School Level (School),Grade Level,School)
+        column: null
+        member: null
+        missing_in_cube: not_needed
+        reason:
+          a dashboard action; the entry's `parameters` carry the selection it
+          would make
+      - caption: Action (Section Number)
+        column: null
+        member: null
+        missing_in_cube: not_needed
+        reason:
+          a dashboard action; the entry's `parameters` carry the selection it
+          would make
+      - caption: Action (Section Number,Grade Level)
+        column: null
+        member: null
+        missing_in_cube: not_needed
+        reason:
+          a dashboard action; the entry's `parameters` carry the selection it
+          would make
+      - caption: Action (Section Number,Grade Level,Module Number Raw)
+        column: null
+        member: null
+        missing_in_cube: not_needed
+        reason:
+          a dashboard action; the entry's `parameters` carry the selection it
+          would make
+      - caption: Action (Section Number,Grade Level,Module Number Raw,school)
+        column: null
+        member: null
+        missing_in_cube: not_needed
+        reason:
+          a dashboard action; the entry's `parameters` carry the selection it
+          would make
+      - caption: School Level (School)
+        column: null
+        member: null
+      - caption: Subject Area (group)
+        column: null
+        member: null
+        missing_in_cube: not_needed
+        reason:
+          a workbook group of subject_area; its default (Literacy) is fixed
+          logic on each side as the same 11 subjects (academic_subject in Cube)
+      - caption: IEP Status
+        column: iep_status
+        member: null
+      - caption: "% Completion"
+        column: null
+        member: null
+      - caption: NJ Tutoring
+        column: null
+        member: null
+      - caption: Academic Year
+        column: academic_year
+        member: student_assessment_scores_view.academic_year
+        values:
+          - "2026"
+      - caption: C 504 Status
+        column: c_504_status
+        member: null
+      - caption: dibels_most_recent_composite
+        column: dibels_most_recent_composite
+        member: student_assessment_scores_view.dibels_most_recent_composite
+      - caption: Grade Level
+        column: grade_level
+        member: student_assessment_scores_view.grade_level
+        values: *id026
+      - caption: head_of_school
+        column: head_of_school
+        member: student_assessment_scores_view.staff_head_of_school_full_name
+      - caption: Is Foundations
+        column: is_foundations
+        member: student_assessment_scores_view.is_foundations
+      - caption: is_low_25_fl
+        column: is_low_25_fl
+        member: student_assessment_scores_view.is_low_25
+      - caption: Is Replacement
+        column: is_replacement
+        member: student_assessment_scores_view.is_replacement
+      - caption: is_sipps
+        column: is_sipps
+        member: student_assessment_scores_view.is_sipps
+      - caption: Lep Status
+        column: lep_status
+        member: null
+      - caption: Module Number Raw
+        column: module_number
+        member: student_assessment_scores_view.module_code
+        values: *id027
+      - caption: Module Type
+        column: module_type
+        member: student_assessment_scores_view.module_type
+        values: *id028
+      - caption: nj_student_tier
+        column: nj_student_tier
+        member: student_assessment_scores_view.bucket
+      - caption: Region
+        column: region
+        member: student_assessment_scores_view.region_name
+      - caption: Response Type
+        column: null
+        member: null
+        missing_in_cube: not_needed
+        reason:
+          "fixed logic on each side: overall rows only (response_type overall)"
+      - caption: Schoolid
+        column: schoolid
+        member: null
+      - caption: state_test_proficiency
+        column: state_test_proficiency
+        member: student_assessment_scores_view.state_test_proficiency
+      - caption: Subject Area
+        column: subject_area
+        member: student_assessment_scores_view.academic_subject
+      - caption: Team
+        column: team
+        member: null
+      - caption: Territory
+        column: territory
+        member: null
+    formulas:
+      - number: Bucket 2
+        dashboard:
+          The average of is_mastery over Bucket 2 students' overall rows on the
+          module.
+        cube:
+          pct_proficient on internal overall rows of the module, bucket Bucket
+          2.
+        confirmed_on: draft
+        workbook_published: "2026-12-23T06:44:15+00:00"
+        member_fingerprints:
+          student_assessment_scores_view.pct_proficient: ""
+    rows_sql: "SELECT student_number, CAST(is_mastery AS STRING) AS
+      value_1{dims}
+
+      FROM kipptaf_tableau.rpt_tableau__assessment_dashboard
+
+      WHERE subject_area IN ('AP Language', 'AP Literature', 'Composition 100',
+      'Composition 200', 'English', 'English 100', 'English 200', 'English 300',
+      'English 400', 'Text Study', 'Writing') AND response_type IN ('O',
+      'overall') AND nj_student_tier = 'Bucket 2' AND {where} AND student_number
+      IS NOT NULL"
+    student_column: student_number
+    cube_rows_query:
+      dimensions:
+        - student_assessment_scores_view.lea_student_identifier
+        - student_assessment_scores_view.is_mastery
+      filters: *id035
+    student_member: student_assessment_scores_view.lea_student_identifier
+  - name: Module - Overall - Bucket Counts (Bucket 3)
+    worksheet: Module - Overall - Bucket Counts
+    measure: count_students
+    cube_query:
+      measures:
+        - student_assessment_scores_view.count_students
+      dimensions: []
+      filters: &id036
+        - *id029
+        - *id030
+        - *id031
+        - member: student_assessment_scores_view.bucket
+          operator: equals
+          values:
+            - Bucket 3
+    sql: "SELECT COUNT(DISTINCT student_number) AS value{dims}
+
+      FROM kipptaf_tableau.rpt_tableau__assessment_dashboard
+
+      WHERE subject_area IN ('AP Language', 'AP Literature', 'Composition 100',
+      'Composition 200', 'English', 'English 100', 'English 200', 'English 300',
+      'English 400', 'Text Study', 'Writing') AND response_type IN ('O',
+      'overall') AND nj_student_tier = 'Bucket 3' AND {where}
+
+      GROUP BY ALL
+
+      HAVING COUNT(DISTINCT student_number) > 0"
+    keys: []
+    decimals: 0
+    percent: false
+    export_names:
+      value: Measure Values
+    export_rows:
+      Measure Names: Bucket 3 Students
+    parameters: *id025
+    filters:
+      - caption: Measure Names
+        column: null
+        member: null
+        missing_in_cube: not_needed
+        reason:
+          a display switch driven by a workbook parameter, not a data filter
+      - caption: Action (Grade Level,Module Number Raw,Module Type)
+        column: null
+        member: null
+        missing_in_cube: not_needed
+        reason:
+          a dashboard action; the entry's `parameters` carry the selection it
+          would make
+      - caption: Action (Grade Level,School)
+        column: null
+        member: null
+        missing_in_cube: not_needed
+        reason:
+          a dashboard action; the entry's `parameters` carry the selection it
+          would make
+      - caption: Action (Grade Level,Schoolid)
+        column: null
+        member: null
+        missing_in_cube: not_needed
+        reason:
+          a dashboard action; the entry's `parameters` carry the selection it
+          would make
+      - caption:
+          Action (Module Type (group),Grade Level,Module Number Raw,Module Type)
+          1
+        column: null
+        member: null
+        missing_in_cube: not_needed
+        reason:
+          a dashboard action; the entry's `parameters` carry the selection it
+          would make
+      - caption:
+          Action (Module Type (group),Grade Level,Module Number Raw,Module Type)
+        column: null
+        member: null
+        missing_in_cube: not_needed
+        reason:
+          a dashboard action; the entry's `parameters` carry the selection it
+          would make
+      - caption:
+          Action (School Level (School),Grade Level,Module Number Raw,Module
+          Type)
+        column: null
+        member: null
+        missing_in_cube: not_needed
+        reason:
+          a dashboard action; the entry's `parameters` carry the selection it
+          would make
+      - caption: Action (School Level (School),Grade Level,School)
+        column: null
+        member: null
+        missing_in_cube: not_needed
+        reason:
+          a dashboard action; the entry's `parameters` carry the selection it
+          would make
+      - caption: Action (Section Number)
+        column: null
+        member: null
+        missing_in_cube: not_needed
+        reason:
+          a dashboard action; the entry's `parameters` carry the selection it
+          would make
+      - caption: Action (Section Number,Grade Level)
+        column: null
+        member: null
+        missing_in_cube: not_needed
+        reason:
+          a dashboard action; the entry's `parameters` carry the selection it
+          would make
+      - caption: Action (Section Number,Grade Level,Module Number Raw)
+        column: null
+        member: null
+        missing_in_cube: not_needed
+        reason:
+          a dashboard action; the entry's `parameters` carry the selection it
+          would make
+      - caption: Action (Section Number,Grade Level,Module Number Raw,school)
+        column: null
+        member: null
+        missing_in_cube: not_needed
+        reason:
+          a dashboard action; the entry's `parameters` carry the selection it
+          would make
+      - caption: School Level (School)
+        column: null
+        member: null
+      - caption: Subject Area (group)
+        column: null
+        member: null
+        missing_in_cube: not_needed
+        reason:
+          a workbook group of subject_area; its default (Literacy) is fixed
+          logic on each side as the same 11 subjects (academic_subject in Cube)
+      - caption: IEP Status
+        column: iep_status
+        member: null
+      - caption: "% Completion"
+        column: null
+        member: null
+      - caption: NJ Tutoring
+        column: null
+        member: null
+      - caption: Academic Year
+        column: academic_year
+        member: student_assessment_scores_view.academic_year
+        values:
+          - "2026"
+      - caption: C 504 Status
+        column: c_504_status
+        member: null
+      - caption: dibels_most_recent_composite
+        column: dibels_most_recent_composite
+        member: student_assessment_scores_view.dibels_most_recent_composite
+      - caption: Grade Level
+        column: grade_level
+        member: student_assessment_scores_view.grade_level
+        values: *id026
+      - caption: head_of_school
+        column: head_of_school
+        member: student_assessment_scores_view.staff_head_of_school_full_name
+      - caption: Is Foundations
+        column: is_foundations
+        member: student_assessment_scores_view.is_foundations
+      - caption: is_low_25_fl
+        column: is_low_25_fl
+        member: student_assessment_scores_view.is_low_25
+      - caption: Is Replacement
+        column: is_replacement
+        member: student_assessment_scores_view.is_replacement
+      - caption: is_sipps
+        column: is_sipps
+        member: student_assessment_scores_view.is_sipps
+      - caption: Lep Status
+        column: lep_status
+        member: null
+      - caption: Module Number Raw
+        column: module_number
+        member: student_assessment_scores_view.module_code
+        values: *id027
+      - caption: Module Type
+        column: module_type
+        member: student_assessment_scores_view.module_type
+        values: *id028
+      - caption: nj_student_tier
+        column: nj_student_tier
+        member: student_assessment_scores_view.bucket
+      - caption: Region
+        column: region
+        member: student_assessment_scores_view.region_name
+      - caption: Response Type
+        column: null
+        member: null
+        missing_in_cube: not_needed
+        reason:
+          "fixed logic on each side: overall rows only (response_type overall)"
+      - caption: Schoolid
+        column: schoolid
+        member: null
+      - caption: state_test_proficiency
+        column: state_test_proficiency
+        member: student_assessment_scores_view.state_test_proficiency
+      - caption: Subject Area
+        column: subject_area
+        member: student_assessment_scores_view.academic_subject
+      - caption: Team
+        column: team
+        member: null
+      - caption: Territory
+        column: territory
+        member: null
+    formulas:
+      - number: Bucket 3 Students
+        dashboard: Distinct Bucket 3 students on the module's overall rows.
+        cube:
+          count_students on internal overall rows of the module, bucket Bucket
+          3.
+        confirmed_on: draft
+        workbook_published: "2026-12-23T06:44:15+00:00"
+        member_fingerprints:
+          student_assessment_scores_view.count_students: ""
+    rows_sql: "SELECT student_number{dims}
+
+      FROM kipptaf_tableau.rpt_tableau__assessment_dashboard
+
+      WHERE subject_area IN ('AP Language', 'AP Literature', 'Composition 100',
+      'Composition 200', 'English', 'English 100', 'English 200', 'English 300',
+      'English 400', 'Text Study', 'Writing') AND response_type IN ('O',
+      'overall') AND nj_student_tier = 'Bucket 3' AND {where} AND student_number
+      IS NOT NULL"
+    student_column: student_number
+    cube_rows_query:
+      dimensions:
+        - student_assessment_scores_view.lea_student_identifier
+      filters: *id036
+    student_member: student_assessment_scores_view.lea_student_identifier
+    zero_is_blank: true
+  - name: Module - Overall - Bucket Mastery (Bucket 3)
+    worksheet: Module - Overall - Bucket Mastery
+    measure: pct_proficient
+    cube_query:
+      measures:
+        - student_assessment_scores_view.pct_proficient
+      dimensions: []
+      filters: &id037
+        - *id029
+        - *id030
+        - *id031
+        - member: student_assessment_scores_view.bucket
+          operator: equals
+          values:
+            - Bucket 3
+    sql: "SELECT AVG(CASE WHEN is_mastery THEN 1 WHEN NOT is_mastery THEN 0 END)
+      AS value{dims}
+
+      FROM kipptaf_tableau.rpt_tableau__assessment_dashboard
+
+      WHERE subject_area IN ('AP Language', 'AP Literature', 'Composition 100',
+      'Composition 200', 'English', 'English 100', 'English 200', 'English 300',
+      'English 400', 'Text Study', 'Writing') AND response_type IN ('O',
+      'overall') AND nj_student_tier = 'Bucket 3' AND {where}
+
+      GROUP BY ALL"
+    keys: []
+    decimals: 0
+    percent: true
+    export_names:
+      value: Measure Values
+    export_rows:
+      Measure Names: Bucket 3
+    parameters: *id025
+    filters:
+      - caption: Measure Names
+        column: null
+        member: null
+        missing_in_cube: not_needed
+        reason:
+          a display switch driven by a workbook parameter, not a data filter
+      - caption: Action (Grade Level,Module Number Raw,Module Type)
+        column: null
+        member: null
+        missing_in_cube: not_needed
+        reason:
+          a dashboard action; the entry's `parameters` carry the selection it
+          would make
+      - caption: Action (Grade Level,School)
+        column: null
+        member: null
+        missing_in_cube: not_needed
+        reason:
+          a dashboard action; the entry's `parameters` carry the selection it
+          would make
+      - caption: Action (Grade Level,Schoolid)
+        column: null
+        member: null
+        missing_in_cube: not_needed
+        reason:
+          a dashboard action; the entry's `parameters` carry the selection it
+          would make
+      - caption:
+          Action (Module Type (group),Grade Level,Module Number Raw,Module Type)
+          1
+        column: null
+        member: null
+        missing_in_cube: not_needed
+        reason:
+          a dashboard action; the entry's `parameters` carry the selection it
+          would make
+      - caption:
+          Action (Module Type (group),Grade Level,Module Number Raw,Module Type)
+        column: null
+        member: null
+        missing_in_cube: not_needed
+        reason:
+          a dashboard action; the entry's `parameters` carry the selection it
+          would make
+      - caption:
+          Action (School Level (School),Grade Level,Module Number Raw,Module
+          Type)
+        column: null
+        member: null
+        missing_in_cube: not_needed
+        reason:
+          a dashboard action; the entry's `parameters` carry the selection it
+          would make
+      - caption: Action (School Level (School),Grade Level,School)
+        column: null
+        member: null
+        missing_in_cube: not_needed
+        reason:
+          a dashboard action; the entry's `parameters` carry the selection it
+          would make
+      - caption: Action (Section Number)
+        column: null
+        member: null
+        missing_in_cube: not_needed
+        reason:
+          a dashboard action; the entry's `parameters` carry the selection it
+          would make
+      - caption: Action (Section Number,Grade Level)
+        column: null
+        member: null
+        missing_in_cube: not_needed
+        reason:
+          a dashboard action; the entry's `parameters` carry the selection it
+          would make
+      - caption: Action (Section Number,Grade Level,Module Number Raw)
+        column: null
+        member: null
+        missing_in_cube: not_needed
+        reason:
+          a dashboard action; the entry's `parameters` carry the selection it
+          would make
+      - caption: Action (Section Number,Grade Level,Module Number Raw,school)
+        column: null
+        member: null
+        missing_in_cube: not_needed
+        reason:
+          a dashboard action; the entry's `parameters` carry the selection it
+          would make
+      - caption: School Level (School)
+        column: null
+        member: null
+      - caption: Subject Area (group)
+        column: null
+        member: null
+        missing_in_cube: not_needed
+        reason:
+          a workbook group of subject_area; its default (Literacy) is fixed
+          logic on each side as the same 11 subjects (academic_subject in Cube)
+      - caption: IEP Status
+        column: iep_status
+        member: null
+      - caption: "% Completion"
+        column: null
+        member: null
+      - caption: NJ Tutoring
+        column: null
+        member: null
+      - caption: Academic Year
+        column: academic_year
+        member: student_assessment_scores_view.academic_year
+        values:
+          - "2026"
+      - caption: C 504 Status
+        column: c_504_status
+        member: null
+      - caption: dibels_most_recent_composite
+        column: dibels_most_recent_composite
+        member: student_assessment_scores_view.dibels_most_recent_composite
+      - caption: Grade Level
+        column: grade_level
+        member: student_assessment_scores_view.grade_level
+        values: *id026
+      - caption: head_of_school
+        column: head_of_school
+        member: student_assessment_scores_view.staff_head_of_school_full_name
+      - caption: Is Foundations
+        column: is_foundations
+        member: student_assessment_scores_view.is_foundations
+      - caption: is_low_25_fl
+        column: is_low_25_fl
+        member: student_assessment_scores_view.is_low_25
+      - caption: Is Replacement
+        column: is_replacement
+        member: student_assessment_scores_view.is_replacement
+      - caption: is_sipps
+        column: is_sipps
+        member: student_assessment_scores_view.is_sipps
+      - caption: Lep Status
+        column: lep_status
+        member: null
+      - caption: Module Number Raw
+        column: module_number
+        member: student_assessment_scores_view.module_code
+        values: *id027
+      - caption: Module Type
+        column: module_type
+        member: student_assessment_scores_view.module_type
+        values: *id028
+      - caption: nj_student_tier
+        column: nj_student_tier
+        member: student_assessment_scores_view.bucket
+      - caption: Region
+        column: region
+        member: student_assessment_scores_view.region_name
+      - caption: Response Type
+        column: null
+        member: null
+        missing_in_cube: not_needed
+        reason:
+          "fixed logic on each side: overall rows only (response_type overall)"
+      - caption: Schoolid
+        column: schoolid
+        member: null
+      - caption: state_test_proficiency
+        column: state_test_proficiency
+        member: student_assessment_scores_view.state_test_proficiency
+      - caption: Subject Area
+        column: subject_area
+        member: student_assessment_scores_view.academic_subject
+      - caption: Team
+        column: team
+        member: null
+      - caption: Territory
+        column: territory
+        member: null
+    formulas:
+      - number: Bucket 3
+        dashboard:
+          The average of is_mastery over Bucket 3 students' overall rows on the
+          module.
+        cube:
+          pct_proficient on internal overall rows of the module, bucket Bucket
+          3.
+        confirmed_on: draft
+        workbook_published: "2026-12-23T06:44:15+00:00"
+        member_fingerprints:
+          student_assessment_scores_view.pct_proficient: ""
+    rows_sql: "SELECT student_number, CAST(is_mastery AS STRING) AS
+      value_1{dims}
+
+      FROM kipptaf_tableau.rpt_tableau__assessment_dashboard
+
+      WHERE subject_area IN ('AP Language', 'AP Literature', 'Composition 100',
+      'Composition 200', 'English', 'English 100', 'English 200', 'English 300',
+      'English 400', 'Text Study', 'Writing') AND response_type IN ('O',
+      'overall') AND nj_student_tier = 'Bucket 3' AND {where} AND student_number
+      IS NOT NULL"
+    student_column: student_number
+    cube_rows_query:
+      dimensions:
+        - student_assessment_scores_view.lea_student_identifier
+        - student_assessment_scores_view.is_mastery
+      filters: *id037
+    student_member: student_assessment_scores_view.lea_student_identifier
+  - name: Module - Overall - Assessments Over Time
+    worksheet: Module - Overall - Assessments Over Time
+    measure: pct_proficient
+    cube_query:
+      measures:
+        - student_assessment_scores_view.pct_proficient
+      dimensions:
+        - student_assessment_scores_view.grade_level
+      filters: *id024
+    sql: "SELECT grade_level{dims},\n  AVG(CASE WHEN is_mastery THEN 1 WHEN NOT
+      is_mastery THEN\
+      \ 0 END) AS value\nFROM
+      kipptaf_tableau.rpt_tableau__assessment_dashboard\nWHERE subject_area\
+      \ IN ('AP Language', 'AP Literature', 'Composition 100', 'Composition
+      200', 'English',\
+      \ 'English 100', 'English 200', 'English 300', 'English 400', 'Text
+      Study', 'Writing')\
+      \ AND response_type IN ('O', 'overall') AND {where}\nGROUP BY
+      grade_level{dims}"
+    keys:
+      - grade_level
+    decimals: 0
+    percent: true
+    export_names:
+      grade_level: Heatmap Column
+      value: Mastery
+    parameters:
+      Module Type: ET
+      Module Number Raw: ET1
+      Grade Level: "11"
+      Dashboard View: Assessments Over Time
+    filters:
+      - caption: School Level (School)
+        column: null
+        member: null
+      - caption: Subject Area (group)
+        column: null
+        member: null
+        missing_in_cube: not_needed
+        reason:
+          a workbook group of subject_area; its default (Literacy) is fixed
+          logic on each side as the same 11 subjects (academic_subject in Cube)
+      - caption: IEP Status
+        column: iep_status
+        member: null
+      - caption: "% Completion"
+        column: null
+        member: null
+      - caption: NJ Tutoring
+        column: null
+        member: null
+      - caption: Dashboard View Filter
+        column: null
+        member: null
+        missing_in_cube: not_needed
+        reason:
+          a display switch driven by a workbook parameter, not a data filter
+      - caption: Academic Year
+        column: academic_year
+        member: student_assessment_scores_view.academic_year
+        values:
+          - "2026"
+      - caption: C 504 Status
+        column: c_504_status
+        member: null
+      - caption: dibels_most_recent_composite
+        column: dibels_most_recent_composite
+        member: student_assessment_scores_view.dibels_most_recent_composite
+      - caption: Grade Level
+        column: grade_level
+        member: student_assessment_scores_view.grade_level
+        values: *id026
+      - caption: head_of_school
+        column: head_of_school
+        member: student_assessment_scores_view.staff_head_of_school_full_name
+      - caption: Is Foundations
+        column: is_foundations
+        member: student_assessment_scores_view.is_foundations
+      - caption: is_low_25_fl
+        column: is_low_25_fl
+        member: student_assessment_scores_view.is_low_25
+      - caption: Is Normed Scope
+        column: is_normed_scope
+        member: student_assessment_scores_view.is_internal_assessment
+        values:
+          - "true"
+      - caption: Is Replacement
+        column: is_replacement
+        member: student_assessment_scores_view.is_replacement
+      - caption: is_sipps
+        column: is_sipps
+        member: student_assessment_scores_view.is_sipps
+      - caption: Lep Status
+        column: lep_status
+        member: null
+      - caption: Module Number Raw
+        column: module_number
+        member: student_assessment_scores_view.module_code
+        values: *id027
+      - caption: Module Type
+        column: module_type
+        member: student_assessment_scores_view.module_type
+        values: *id028
+      - caption: nj_student_tier
+        column: nj_student_tier
+        member: student_assessment_scores_view.bucket
+      - caption: Region
+        column: region
+        member: student_assessment_scores_view.region_name
+      - caption: Response Type
+        column: null
+        member: null
+        missing_in_cube: not_needed
+        reason:
+          "fixed logic on each side: overall rows only (response_type overall)"
+      - caption: Schoolid
+        column: schoolid
+        member: null
+      - caption: state_test_proficiency
+        column: state_test_proficiency
+        member: student_assessment_scores_view.state_test_proficiency
+      - caption: Subject Area
+        column: subject_area
+        member: student_assessment_scores_view.academic_subject
+      - caption: Team
+        column: team
+        member: null
+      - caption: Territory
+        column: territory
+        member: null
+    formulas:
+      - number: Mastery
+        dashboard:
+          The average of is_mastery over the module's overall rows, per grade
+          (Heatmap Column at its Grade Level default).
+        cube:
+          pct_proficient on internal overall rows of the module, per
+          grade_level.
+        confirmed_on: draft
+        workbook_published: "2026-12-23T06:44:15+00:00"
+        member_fingerprints:
+          student_assessment_scores_view.pct_proficient: ""
+    rows_sql: "SELECT grade_level, student_number, CAST(is_mastery AS STRING) AS
+      value_1{dims}
+
+      FROM kipptaf_tableau.rpt_tableau__assessment_dashboard
+
+      WHERE subject_area IN ('AP Language', 'AP Literature', 'Composition 100',
+      'Composition 200', 'English', 'English 100', 'English 200', 'English 300',
+      'English 400', 'Text Study', 'Writing') AND response_type IN ('O',
+      'overall') AND {where} AND student_number IS NOT NULL"
+    student_column: student_number
+    cube_rows_query:
+      dimensions:
+        - student_assessment_scores_view.grade_level
+        - student_assessment_scores_view.lea_student_identifier
+        - student_assessment_scores_view.is_mastery
+      filters: *id024
+    student_member: student_assessment_scores_view.lea_student_identifier
+  - name: Module - Overall - Network Overview
+    worksheet: Module - Overall - Network Overview
+    measure: pct_proficient
+    cube_query:
+      measures:
+        - student_assessment_scores_view.pct_proficient
+      dimensions:
+        - student_assessment_scores_view.grade_level
+        - student_assessment_scores_view.abbreviation
+      filters: *id024
+    sql: "SELECT grade_level, school{dims},\n  AVG(CASE WHEN is_mastery THEN 1
+      WHEN NOT is_mastery\
+      \ THEN 0 END) AS value\nFROM
+      kipptaf_tableau.rpt_tableau__assessment_dashboard\nWHERE\
+      \ subject_area IN ('AP Language', 'AP Literature', 'Composition 100',
+      'Composition 200',\
+      \ 'English', 'English 100', 'English 200', 'English 300', 'English 400',
+      'Text Study',\
+      \ 'Writing') AND response_type IN ('O', 'overall') AND {where}\nGROUP BY
+      grade_level,\
+      \ school{dims}"
+    keys:
+      - grade_level
+      - school
+    decimals: 0
+    percent: true
+    export_names:
+      grade_level: Heatmap Column
+      school: Schoolid
+      value: Mastery
+    export_aliases:
+      grade_level:
+        K: "0"
+    filters:
+      - caption: School Level (School)
+        column: null
+        member: null
+      - caption: Subject Area (group)
+        column: null
+        member: null
+        missing_in_cube: not_needed
+        reason:
+          a workbook group of subject_area; its default (Literacy) is fixed
+          logic on each side as the same 11 subjects (academic_subject in Cube)
+      - caption: IEP Status
+        column: iep_status
+        member: null
+      - caption: "% Completion"
+        column: null
+        member: null
+      - caption: NJ Tutoring
+        column: null
+        member: null
+      - caption: Dashboard View Filter
+        column: null
+        member: null
+        missing_in_cube: not_needed
+        reason:
+          a display switch driven by a workbook parameter, not a data filter
+      - caption: Academic Year
+        column: academic_year
+        member: student_assessment_scores_view.academic_year
+        values:
+          - "2026"
+      - caption: C 504 Status
+        column: c_504_status
+        member: null
+      - caption: dibels_most_recent_composite
+        column: dibels_most_recent_composite
+        member: student_assessment_scores_view.dibels_most_recent_composite
+      - caption: Grade Level
+        column: grade_level
+        member: student_assessment_scores_view.grade_level
+      - caption: head_of_school
+        column: head_of_school
+        member: student_assessment_scores_view.staff_head_of_school_full_name
+      - caption: Is Foundations
+        column: is_foundations
+        member: student_assessment_scores_view.is_foundations
+      - caption: is_low_25_fl
+        column: is_low_25_fl
+        member: student_assessment_scores_view.is_low_25
+      - caption: Is Replacement
+        column: is_replacement
+        member: student_assessment_scores_view.is_replacement
+      - caption: is_sipps
+        column: is_sipps
+        member: student_assessment_scores_view.is_sipps
+      - caption: Lep Status
+        column: lep_status
+        member: null
+      - caption: Module Number Raw
+        column: module_number
+        member: student_assessment_scores_view.module_code
+      - caption: Module Type
+        column: module_type
+        member: student_assessment_scores_view.module_type
+      - caption: nj_student_tier
+        column: nj_student_tier
+        member: student_assessment_scores_view.bucket
+      - caption: Region
+        column: region
+        member: student_assessment_scores_view.region_name
+      - caption: Response Type
+        column: null
+        member: null
+        missing_in_cube: not_needed
+        reason:
+          "fixed logic on each side: overall rows only (response_type overall)"
+      - caption: Schoolid
+        column: schoolid
+        member: null
+      - caption: state_test_proficiency
+        column: state_test_proficiency
+        member: student_assessment_scores_view.state_test_proficiency
+      - caption: Subject Area
+        column: subject_area
+        member: student_assessment_scores_view.academic_subject
+      - caption: Team
+        column: team
+        member: null
+      - caption: Territory
+        column: territory
+        member: null
+    formulas:
+      - number: Mastery
+        dashboard:
+          The average of is_mastery over overall rows in the Literacy-group
+          subjects, per grade (Heatmap Column at its Grade Level default) and
+          school, across every module of the year.
+        cube:
+          pct_proficient on internal overall rows in the 11 Literacy-group
+          subjects, per grade_level and abbreviation.
+        confirmed_on: draft
+        workbook_published: "2026-12-23T06:44:15+00:00"
+        member_fingerprints:
+          student_assessment_scores_view.pct_proficient: ""
+    rows_sql: "SELECT grade_level, school, student_number, CAST(is_mastery AS
+      STRING) AS value_1{dims}
+
+      FROM kipptaf_tableau.rpt_tableau__assessment_dashboard
+
+      WHERE subject_area IN ('AP Language', 'AP Literature', 'Composition 100',
+      'Composition 200', 'English', 'English 100', 'English 200', 'English 300',
+      'English 400', 'Text Study', 'Writing') AND response_type IN ('O',
+      'overall') AND {where} AND student_number IS NOT NULL"
+    student_column: student_number
+    cube_rows_query:
+      dimensions:
+        - student_assessment_scores_view.grade_level
+        - student_assessment_scores_view.abbreviation
+        - student_assessment_scores_view.lea_student_identifier
+        - student_assessment_scores_view.is_mastery
+      filters: *id024
+    student_member: student_assessment_scores_view.lea_student_identifier
   - name: Asmt - Links - Assessment Overview
     skip: a title, link or text with no number
   - name: Asmt - Links - Matrix
@@ -505,42 +4582,38 @@ sheets:
     skip: a title, link or text with no number
   - name: Asmt - Overall - Assessments Over Time
     skip:
-      Shows nothing until a module or assessment is picked, and setup exports
-      only the published defaults; needs a `parameters` value naming one
+      Its action filters (assessment, grade, title, date) could not be set
+      through the export; tried each field for the picked assessment
   - name: Asmt - Overall - Band Distribution
     skip:
-      Shows nothing until a module or assessment is picked, and setup exports
-      only the published defaults; needs a `parameters` value naming one
+      Its action filters (assessment, grade, title, date) could not be set
+      through the export; tried each field for the picked assessment
   - name: Asmt - Overall - Filters
     skip: a title, link or text with no number
   - name: Asmt - Overall - Student Distribution
     skip:
-      Shows nothing until a module or assessment is picked, and setup exports
-      only the published defaults; needs a `parameters` value naming one
+      Its action filters (assessment, grade, title, date) could not be set
+      through the export; tried each field for the picked assessment
   - name: Asmt - Overall - Summary
     skip:
-      Shows nothing until a module or assessment is picked, and setup exports
-      only the published defaults; needs a `parameters` value naming one
+      Its action filters (assessment, grade, title, date) could not be set
+      through the export; tried each field for the picked assessment
   - name: Asmt - Overall - Teacher
     skip:
-      Shows nothing until a module or assessment is picked, and setup exports
-      only the published defaults; needs a `parameters` value naming one
+      Its action filters (assessment, grade, title, date) could not be set
+      through the export; tried each field for the picked assessment
   - name: Asmt - RGs - Band Distribution
     skip:
-      Shows nothing until a module or assessment is picked, and setup exports
-      only the published defaults; needs a `parameters` value naming one
+      Its action filters (assessment, grade, title, date) could not be set
+      through the export; tried each field for the picked assessment
   - name: Asmt - Standard - Band Distribution
     skip:
-      Shows nothing until a module or assessment is picked, and setup exports
-      only the published defaults; needs a `parameters` value naming one
+      Its action filters (assessment, grade, title, date) could not be set
+      through the export; tried each field for the picked assessment
   - name: Asmt - Standard - Student Distribution
     skip:
-      Shows nothing until a module or assessment is picked, and setup exports
-      only the published defaults; needs a `parameters` value naming one
-  - name: Bright Spots
-    skip:
-      "Not set up in this pass: a status table of several measures by school,
-      grade and module"
+      Its action filters (assessment, grade, title, date) could not be set
+      through the export; tried each field for the picked assessment
   - name: Classroom - Mastery Lines All
     skip:
       Its rows come from a View By parameter (classroom, section or standard)
@@ -550,14 +4623,6 @@ sheets:
   - name: DKI - Assessment Mastery Bars
     skip:
       Shows nothing at the published display choice; needs a `parameters` value
-  - name: DKI - Assessment Mastery Grid
-    skip:
-      Its rows are Grade/Subject, a workbook calculation joining grade and
-      subject; Cube has them as 2 dimensions, and a cube-match key maps to 1
-  - name: DKI - Assessment Mastery Table
-    skip:
-      Its rows are Grade/Subject, a workbook calculation joining grade and
-      subject; Cube has them as 2 dimensions, and a cube-match key maps to 1
   - name: DKI - Standards Mastery Bars
     skip:
       Shows nothing at the published display choice; needs a `parameters` value
@@ -569,12 +4634,14 @@ sheets:
     skip: a title, link or text with no number
   - name: LP - Assess This Week
     skip:
-      Its rows are Grade/Subject, a workbook calculation joining grade and
-      subject; Cube has them as 2 dimensions, and a cube-match key maps to 1
+      Its rows are this week's assessments (is_current_week), which has no Cube
+      member
   - name: LP - Assessment Dashboard Text
     skip: a title, link or text with no number
   - name: LP - Bucket Rosters
-    skip: A student roster; not set up in this pass
+    skip:
+      No Cube view lists every enrolled student's bucket; the scores view's
+      bucket covers tested students only
   - name: LP - Buckets - Camden
     skip: a title, link or text with no number
   - name: LP - Buckets - Miami
@@ -604,63 +4671,42 @@ sheets:
   - name: MOT - School - Title (2)
     skip: a title, link or text with no number
   - name: Mastery Roster
-    skip: A student roster; not set up in this pass
+    skip:
+      Its published default filters to 1 teacher by name, and the file may not
+      name a person
   - name: Module - Links - Assessment Overview
     skip: a title, link or text with no number
   - name: Module - Links - Matrix
     skip: a title, link or text with no number
   - name: Module - Links - Response Freq
     skip: a title, link or text with no number
-  - name: Module - Overall - Assessments Over Time
-    skip:
-      Shows nothing until a module or assessment is picked, and setup exports
-      only the published defaults; needs a `parameters` value naming one
-  - name: Module - Overall - Band Distribution
-    skip:
-      Shows nothing until a module or assessment is picked, and setup exports
-      only the published defaults; needs a `parameters` value naming one
-  - name: Module - Overall - Bucket Counts
-    skip:
-      Shows nothing until a module or assessment is picked, and setup exports
-      only the published defaults; needs a `parameters` value naming one
-  - name: Module - Overall - Bucket Mastery
-    skip:
-      Shows nothing until a module or assessment is picked, and setup exports
-      only the published defaults; needs a `parameters` value naming one
   - name: Module - Overall - Filters
     skip: a title, link or text with no number
-  - name: Module - Overall - Network Overview
-    skip:
-      "Not set up in this pass: rows by school and a Heatmap Column parameter
-      (grade, or course subject for HS)"
   - name: Module - Overall - Student Distribution
     skip:
-      Shows nothing until a module or assessment is picked, and setup exports
-      only the published defaults; needs a `parameters` value naming one
-  - name: Module - Overall - Summary
-    skip:
-      Shows nothing until a module or assessment is picked, and setup exports
-      only the published defaults; needs a `parameters` value naming one
+      A roster keyed by student name only; mapping it would put names in the
+      file
   - name: Module - Overall - Teacher
     skip:
-      Shows nothing until a module or assessment is picked, and setup exports
-      only the published defaults; needs a `parameters` value naming one
+      Its rows are labeled teacher - course - section; mapping that label to
+      Cube's section would put staff names in the file
   - name: Module - RGs - Band Distribution
     skip:
-      Shows nothing until a module or assessment is picked, and setup exports
-      only the published defaults; needs a `parameters` value naming one
+      The picked module (ET1, grade 11) has no reporting groups, so the sheet is
+      empty
   - name: Module - RGs - Student Distribution
     skip:
-      Shows nothing until a module or assessment is picked, and setup exports
-      only the published defaults; needs a `parameters` value naming one
+      The picked module (ET1, grade 11) has no reporting groups, so the sheet is
+      empty
   - name: Module - Standard - Band Distribution
     skip:
-      Shows nothing until a module or assessment is picked, and setup exports
-      only the published defaults; needs a `parameters` value naming one
+      A share by the workbook's 3-level band group, whose mapping to Cube's
+      levels is an open owner question (old validator decisions ddi-094,
+      ddi-115)
   - name: Module - Standard - Student Distribution
     skip:
-      Shows nothing until a module or assessment is picked, and setup exports
-      only the published defaults; needs a `parameters` value naming one
+      Shows students only after a standard is clicked, a second action setup
+      cannot make
   - name: O3 - Assessment Mastery
     skip:
       Its rows come from a View By parameter (classroom, section or standard)
@@ -684,10 +4730,6 @@ sheets:
     skip:
       Its rows come from a View By parameter (classroom, section or standard)
       with no single Cube dimension
-  - name: School - Mastery Grid Grade
-    skip:
-      Its rows are Grade/Subject, a workbook calculation joining grade and
-      subject; Cube has them as 2 dimensions, and a cube-match key maps to 1
   - name: School - Mastery Lines All
     skip: Shows nothing at the published defaults; needs a `parameters` value
   - name: School - Mastery Lines Grade

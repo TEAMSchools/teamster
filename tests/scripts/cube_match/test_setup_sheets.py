@@ -203,6 +203,11 @@ def test_tableau_total_rows_are_skipped():
     assert setup_sheets._from_export(_sheet(), rows) == {("Camden",): 50.0}
 
 
+def test_tableau_attribute_total_rows_are_skipped():
+    rows = [{"Region": "Camden", "Rate": "50%"}, {"Region": "*", "Rate": "48%"}]
+    assert setup_sheets._from_export(_sheet(), rows) == {("Camden",): 50.0}
+
+
 def test_an_empty_default_export_is_not_a_match():
     class EmptyTableau(FakeTableau):
         def export(self, copy, sheet, filters):
