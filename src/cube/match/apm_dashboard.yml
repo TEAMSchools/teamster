@@ -18,7 +18,7 @@ sheets:
         - student_assessment_scores_view.grade_level_band
         - student_assessment_scores_view.proficiency_level
         - student_assessment_scores_view.academic_subject
-      filters: &id001
+      filters: &distro
         - member: student_assessment_scores_view.assessment_type
           operator: equals
           values:
@@ -27,6 +27,10 @@ sheets:
           operator: equals
           values:
             - overall
+        - member: student_assessment_scores_view.is_in_reporting_scope
+          operator: equals
+          values:
+            - "true"
     sql: "SELECT academic_year_span, grade_band, overall_relative_placement,
       subject{dims},\n\
       \  COUNT(DISTINCT student_number) / ANY_VALUE(n) AS value\nFROM
@@ -39,8 +43,8 @@ sheets:
       THEN '5-8' WHEN\
       \ grade_level > 2 THEN '3-4' ELSE 'K-2' END AS grade_band\n  FROM
       kipptaf_tableau.rpt_tableau__iready_apm\n\
-      ) AS b\n  WHERE overall_relative_placement IS NOT NULL AND
-      {where}\n)\nGROUP BY academic_year_span,\
+      ) AS b\n  WHERE overall_relative_placement IS NOT NULL AND school_level !=
+      'OD' AND {where}\n)\nGROUP BY academic_year_span,\
       \ grade_band, overall_relative_placement, subject{dims}"
     keys:
       - academic_year_span
@@ -97,12 +101,13 @@ sheets:
           Distinct students at each of the 5 i-Ready placements over distinct
           students with a placement, per academic year (the Academic Year or
           Test Round default), grade band (K-2, 3-4, 5-8 from the student's
-          grade) and subject, in the BOY round by default.
+          grade) and subject, in the BOY round by default, leaving out
+          out-of-district placements (the workbook's Exclude OOD set).
         cube:
           "pct_students_by_iready_placement on i-Ready overall rows, per
           academic_year_label, grade_level_band, proficiency_level and
-          academic_subject: students at each placement over students with a
-          placement."
+          academic_subject, in reporting scope (no out-of-district placements):
+          students at each placement over students with a placement."
         confirmed_on: draft
         workbook_published: "2026-12-22T11:19:34+00:00"
         member_fingerprints:
@@ -115,8 +120,8 @@ sheets:
       THEN '5-8' WHEN\
       \ grade_level > 2 THEN '3-4' ELSE 'K-2' END AS grade_band\n  FROM
       kipptaf_tableau.rpt_tableau__iready_apm\n\
-      ) AS b\nWHERE overall_relative_placement IS NOT NULL AND {where} AND
-      student_number IS\
+      ) AS b\nWHERE overall_relative_placement IS NOT NULL AND school_level !=
+      'OD' AND {where} AND student_number IS\
       \ NOT NULL"
     student_column: student_number
     cube_rows_query:
@@ -126,7 +131,7 @@ sheets:
         - student_assessment_scores_view.proficiency_level
         - student_assessment_scores_view.academic_subject
         - student_assessment_scores_view.lea_student_identifier
-      filters: *id001
+      filters: *distro
     student_member: student_assessment_scores_view.lea_student_identifier
   - name: APM - i-Ready - Diagnostic placement
     measure: pct_students_by_iready_placement
@@ -137,7 +142,15 @@ sheets:
         - student_assessment_scores_view.abbreviation
         - student_assessment_scores_view.iready_placement_3_level
         - student_assessment_scores_view.academic_subject
-      filters: *id001
+      filters: &id001
+        - member: student_assessment_scores_view.assessment_type
+          operator: equals
+          values:
+            - iready
+        - member: student_assessment_scores_view.response_type
+          operator: equals
+          values:
+            - overall
     sql: "SELECT school, placement_3_level, subject{dims},\n  COUNT(DISTINCT
       student_number)\
       \ / ANY_VALUE(n) AS value\nFROM (\n  SELECT *, COUNT(DISTINCT
@@ -208,7 +221,7 @@ sheets:
         member: student_assessment_scores_view.is_sipps
       - caption: ML
         column: lep_status
-        member: null
+        member: student_assessment_scores_view.is_ell
       - caption: Nj Student Tier
         column: nj_student_tier
         member: student_assessment_scores_view.bucket
@@ -230,7 +243,7 @@ sheets:
           - BOY
       - caption: School Level
         column: school_level
-        member: null
+        member: student_assessment_scores_view.grade_band
     formulas:
       - number: "% of Total Student Count Unique"
         dashboard:
