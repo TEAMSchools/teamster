@@ -294,7 +294,7 @@ sheets:
           - Camden
       - caption: School Level
         column: school_level
-        member: null
+        member: student_assessment_scores_view.grade_band
       - caption: state_test_proficiency
         column: state_test_proficiency
         member: student_assessment_scores_view.state_test_proficiency
@@ -2282,7 +2282,7 @@ sheets:
           - "2026"
       - caption: C 504 Status
         column: c_504_status
-        member: null
+        member: student_assessment_scores_view.is_504
       - caption: dibels_most_recent_composite
         column: dibels_most_recent_composite
         member: student_assessment_scores_view.dibels_most_recent_composite
@@ -2308,7 +2308,7 @@ sheets:
         member: student_assessment_scores_view.is_sipps
       - caption: Lep Status
         column: lep_status
-        member: null
+        member: student_assessment_scores_view.is_ell
       - caption: Module Number Raw
         column: module_number
         member: student_assessment_scores_view.module_code
@@ -2346,6 +2346,10 @@ sheets:
       - caption: Territory
         column: territory
         member: null
+        missing_in_cube: not_needed
+        reason:
+          every row's territory is empty in the dashboard source this year, so
+          the filter selects nothing
     formulas:
       - number: Mastery
         dashboard:
@@ -2516,7 +2520,7 @@ sheets:
           - "2026"
       - caption: C 504 Status
         column: c_504_status
-        member: null
+        member: student_assessment_scores_view.is_504
       - caption: dibels_most_recent_composite
         column: dibels_most_recent_composite
         member: student_assessment_scores_view.dibels_most_recent_composite
@@ -2541,7 +2545,7 @@ sheets:
         member: student_assessment_scores_view.is_sipps
       - caption: Lep Status
         column: lep_status
-        member: null
+        member: student_assessment_scores_view.is_ell
       - caption: Module Number Raw
         column: module_number
         member: student_assessment_scores_view.module_code
@@ -2577,6 +2581,10 @@ sheets:
       - caption: Territory
         column: territory
         member: null
+        missing_in_cube: not_needed
+        reason:
+          every row's territory is empty in the dashboard source this year, so
+          the filter selects nothing
     formulas:
       - number: Avg. Percent Correct
         dashboard:
@@ -2741,7 +2749,7 @@ sheets:
           - "2026"
       - caption: C 504 Status
         column: c_504_status
-        member: null
+        member: student_assessment_scores_view.is_504
       - caption: dibels_most_recent_composite
         column: dibels_most_recent_composite
         member: student_assessment_scores_view.dibels_most_recent_composite
@@ -2766,7 +2774,7 @@ sheets:
         member: student_assessment_scores_view.is_sipps
       - caption: Lep Status
         column: lep_status
-        member: null
+        member: student_assessment_scores_view.is_ell
       - caption: Module Number Raw
         column: module_number
         member: student_assessment_scores_view.module_code
@@ -2780,7 +2788,7 @@ sheets:
         member: student_assessment_scores_view.bucket
       - caption: Performance Band Number
         column: performance_band_number
-        member: null
+        member: student_assessment_scores_view.performance_band_label_number
       - caption: Region
         column: region
         member: student_assessment_scores_view.region_name
@@ -2805,6 +2813,10 @@ sheets:
       - caption: Territory
         column: territory
         member: null
+        missing_in_cube: not_needed
+        reason:
+          every row's territory is empty in the dashboard source this year, so
+          the filter selects nothing
     formulas:
       - number: Distinct count of Student Number
         dashboard:
@@ -2982,7 +2994,7 @@ sheets:
           - "2026"
       - caption: C 504 Status
         column: c_504_status
-        member: null
+        member: student_assessment_scores_view.is_504
       - caption: dibels_most_recent_composite
         column: dibels_most_recent_composite
         member: student_assessment_scores_view.dibels_most_recent_composite
@@ -3007,7 +3019,7 @@ sheets:
         member: student_assessment_scores_view.is_sipps
       - caption: Lep Status
         column: lep_status
-        member: null
+        member: student_assessment_scores_view.is_ell
       - caption: Module Number Raw
         column: module_number
         member: student_assessment_scores_view.module_code
@@ -3043,6 +3055,10 @@ sheets:
       - caption: Territory
         column: territory
         member: null
+        missing_in_cube: not_needed
+        reason:
+          every row's territory is empty in the dashboard source this year, so
+          the filter selects nothing
     formulas:
       - number: Bucket 1 Students
         dashboard: Distinct Bucket 1 students on the module's overall rows.
@@ -3218,7 +3234,7 @@ sheets:
           - "2026"
       - caption: C 504 Status
         column: c_504_status
-        member: null
+        member: student_assessment_scores_view.is_504
       - caption: dibels_most_recent_composite
         column: dibels_most_recent_composite
         member: student_assessment_scores_view.dibels_most_recent_composite
@@ -3243,7 +3259,7 @@ sheets:
         member: student_assessment_scores_view.is_sipps
       - caption: Lep Status
         column: lep_status
-        member: null
+        member: student_assessment_scores_view.is_ell
       - caption: Module Number Raw
         column: module_number
         member: student_assessment_scores_view.module_code
@@ -3279,6 +3295,10 @@ sheets:
       - caption: Territory
         column: territory
         member: null
+        missing_in_cube: not_needed
+        reason:
+          every row's territory is empty in the dashboard source this year, so
+          the filter selects nothing
     formulas:
       - number: Bucket 1
         dashboard:
@@ -3458,7 +3478,7 @@ sheets:
           - "2026"
       - caption: C 504 Status
         column: c_504_status
-        member: null
+        member: student_assessment_scores_view.is_504
       - caption: dibels_most_recent_composite
         column: dibels_most_recent_composite
         member: student_assessment_scores_view.dibels_most_recent_composite
@@ -3483,7 +3503,7 @@ sheets:
         member: student_assessment_scores_view.is_sipps
       - caption: Lep Status
         column: lep_status
-        member: null
+        member: student_assessment_scores_view.is_ell
       - caption: Module Number Raw
         column: module_number
         member: student_assessment_scores_view.module_code
@@ -3519,6 +3539,10 @@ sheets:
       - caption: Territory
         column: territory
         member: null
+        missing_in_cube: not_needed
+        reason:
+          every row's territory is empty in the dashboard source this year, so
+          the filter selects nothing
     formulas:
       - number: Bucket 2 Students
         dashboard: Distinct Bucket 2 students on the module's overall rows.
@@ -3694,7 +3718,7 @@ sheets:
           - "2026"
       - caption: C 504 Status
         column: c_504_status
-        member: null
+        member: student_assessment_scores_view.is_504
       - caption: dibels_most_recent_composite
         column: dibels_most_recent_composite
         member: student_assessment_scores_view.dibels_most_recent_composite
@@ -3719,7 +3743,7 @@ sheets:
         member: student_assessment_scores_view.is_sipps
       - caption: Lep Status
         column: lep_status
-        member: null
+        member: student_assessment_scores_view.is_ell
       - caption: Module Number Raw
         column: module_number
         member: student_assessment_scores_view.module_code
@@ -3755,6 +3779,10 @@ sheets:
       - caption: Territory
         column: territory
         member: null
+        missing_in_cube: not_needed
+        reason:
+          every row's territory is empty in the dashboard source this year, so
+          the filter selects nothing
     formulas:
       - number: Bucket 2
         dashboard:
@@ -3934,7 +3962,7 @@ sheets:
           - "2026"
       - caption: C 504 Status
         column: c_504_status
-        member: null
+        member: student_assessment_scores_view.is_504
       - caption: dibels_most_recent_composite
         column: dibels_most_recent_composite
         member: student_assessment_scores_view.dibels_most_recent_composite
@@ -3959,7 +3987,7 @@ sheets:
         member: student_assessment_scores_view.is_sipps
       - caption: Lep Status
         column: lep_status
-        member: null
+        member: student_assessment_scores_view.is_ell
       - caption: Module Number Raw
         column: module_number
         member: student_assessment_scores_view.module_code
@@ -3995,6 +4023,10 @@ sheets:
       - caption: Territory
         column: territory
         member: null
+        missing_in_cube: not_needed
+        reason:
+          every row's territory is empty in the dashboard source this year, so
+          the filter selects nothing
     formulas:
       - number: Bucket 3 Students
         dashboard: Distinct Bucket 3 students on the module's overall rows.
@@ -4170,7 +4202,7 @@ sheets:
           - "2026"
       - caption: C 504 Status
         column: c_504_status
-        member: null
+        member: student_assessment_scores_view.is_504
       - caption: dibels_most_recent_composite
         column: dibels_most_recent_composite
         member: student_assessment_scores_view.dibels_most_recent_composite
@@ -4195,7 +4227,7 @@ sheets:
         member: student_assessment_scores_view.is_sipps
       - caption: Lep Status
         column: lep_status
-        member: null
+        member: student_assessment_scores_view.is_ell
       - caption: Module Number Raw
         column: module_number
         member: student_assessment_scores_view.module_code
@@ -4231,6 +4263,10 @@ sheets:
       - caption: Territory
         column: territory
         member: null
+        missing_in_cube: not_needed
+        reason:
+          every row's territory is empty in the dashboard source this year, so
+          the filter selects nothing
     formulas:
       - number: Bucket 3
         dashboard:
@@ -4324,7 +4360,7 @@ sheets:
           - "2026"
       - caption: C 504 Status
         column: c_504_status
-        member: null
+        member: student_assessment_scores_view.is_504
       - caption: dibels_most_recent_composite
         column: dibels_most_recent_composite
         member: student_assessment_scores_view.dibels_most_recent_composite
@@ -4354,7 +4390,7 @@ sheets:
         member: student_assessment_scores_view.is_sipps
       - caption: Lep Status
         column: lep_status
-        member: null
+        member: student_assessment_scores_view.is_ell
       - caption: Module Number Raw
         column: module_number
         member: student_assessment_scores_view.module_code
@@ -4390,6 +4426,10 @@ sheets:
       - caption: Territory
         column: territory
         member: null
+        missing_in_cube: not_needed
+        reason:
+          every row's territory is empty in the dashboard source this year, so
+          the filter selects nothing
     formulas:
       - number: Mastery
         dashboard:
@@ -4485,7 +4525,7 @@ sheets:
           - "2026"
       - caption: C 504 Status
         column: c_504_status
-        member: null
+        member: student_assessment_scores_view.is_504
       - caption: dibels_most_recent_composite
         column: dibels_most_recent_composite
         member: student_assessment_scores_view.dibels_most_recent_composite
@@ -4509,7 +4549,7 @@ sheets:
         member: student_assessment_scores_view.is_sipps
       - caption: Lep Status
         column: lep_status
-        member: null
+        member: student_assessment_scores_view.is_ell
       - caption: Module Number Raw
         column: module_number
         member: student_assessment_scores_view.module_code
@@ -4543,6 +4583,10 @@ sheets:
       - caption: Territory
         column: territory
         member: null
+        missing_in_cube: not_needed
+        reason:
+          every row's territory is empty in the dashboard source this year, so
+          the filter selects nothing
     formulas:
       - number: Mastery
         dashboard:
@@ -4616,10 +4660,12 @@ sheets:
       through the export; tried each field for the picked assessment
   - name: Classroom - Mastery Lines All
     skip:
-      Its rows come from a View By parameter (classroom, section or standard)
-      with no single Cube dimension
+      Its published default filters to 1 teacher by name, and the file may not
+      name a person
   - name: Classroom - Overall
-    skip: Shows nothing at the published defaults; needs a `parameters` value
+    skip:
+      Its published default filters to 1 teacher by name, and the file may not
+      name a person
   - name: DKI - Assessment Mastery Bars
     skip:
       Shows nothing at the published display choice; needs a `parameters` value
@@ -4628,8 +4674,8 @@ sheets:
       Shows nothing at the published display choice; needs a `parameters` value
   - name: DKI - Standards Mastery Grid
     skip:
-      Its rows come from a View By parameter (classroom, section or standard)
-      with no single Cube dimension
+      Its rows are standards (response_type standard), and Cube has no standard
+      dimension to group by
   - name: DKI - Title
     skip: a title, link or text with no number
   - name: LP - Assess This Week
@@ -4692,12 +4738,12 @@ sheets:
       Cube's section would put staff names in the file
   - name: Module - RGs - Band Distribution
     skip:
-      The picked module (ET1, grade 11) has no reporting groups, so the sheet is
-      empty
+      Its rows are an assessment's reporting groups (response_type group), and
+      Cube has no reporting-group dimension to group by
   - name: Module - RGs - Student Distribution
     skip:
-      The picked module (ET1, grade 11) has no reporting groups, so the sheet is
-      empty
+      Its rows are an assessment's reporting groups (response_type group), and
+      Cube has no reporting-group dimension to group by
   - name: Module - Standard - Band Distribution
     skip:
       A share by the workbook's 3-level band group, whose mapping to Cube's
@@ -4715,8 +4761,8 @@ sheets:
     skip: a title, link or text with no number
   - name: O3 - Standards Mastery
     skip:
-      Its rows come from a View By parameter (classroom, section or standard)
-      with no single Cube dimension
+      Its rows are standards (response_type standard), and Cube has no standard
+      dimension to group by
   - name: O3 - Walkthrough - More Info
     skip: a title, link or text with no number
   - name: O3 - Walkthrough - Not Visible
@@ -4728,8 +4774,8 @@ sheets:
     skip: a title, link or text with no number
   - name: Region - Mastery Lines Level
     skip:
-      Its rows come from a View By parameter (classroom, section or standard)
-      with no single Cube dimension
+      Its rows split each week by module type and assessment title, with "*"
+      where a week has several, so a key would need the assessment title
   - name: School - Mastery Lines All
     skip: Shows nothing at the published defaults; needs a `parameters` value
   - name: School - Mastery Lines Grade
