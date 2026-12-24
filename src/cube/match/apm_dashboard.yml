@@ -1,0 +1,305 @@
+key: apm_dashboard
+workbook: eb91563d-760b-4f2d-b9f8-65437fe22242
+views:
+  - student_assessment_scores_view
+owner_role: Data Team
+# trunk-ignore(gitleaks/asana-client-id): an Asana task id, not a secret
+asana_task: "1213823789013913"
+raw_members:
+  student_assessment_scores_view: student_assessment_scores_view.assessment_score_key
+sheets:
+  - name: Board - Distro by Round
+    measure: pct_students_by_iready_placement
+    cube_query:
+      measures:
+        - student_assessment_scores_view.pct_students_by_iready_placement
+      dimensions:
+        - student_assessment_scores_view.academic_year_label
+        - student_assessment_scores_view.grade_level_band
+        - student_assessment_scores_view.proficiency_level
+        - student_assessment_scores_view.academic_subject
+      filters: &distro
+        - member: student_assessment_scores_view.assessment_type
+          operator: equals
+          values:
+            - iready
+        - member: student_assessment_scores_view.response_type
+          operator: equals
+          values:
+            - overall
+        - member: student_assessment_scores_view.is_in_reporting_scope
+          operator: equals
+          values:
+            - "true"
+    sql: "SELECT academic_year_span, grade_band, overall_relative_placement,
+      subject{dims},\n\
+      \  COUNT(DISTINCT student_number) / ANY_VALUE(n) AS value\nFROM
+      (\n  SELECT *, COUNT(DISTINCT\
+      \ student_number) OVER (PARTITION BY academic_year_span, grade_band,
+      subject{dims}) AS\
+      \ n\n  FROM (\n  SELECT *,\n    CONCAT(CAST(academic_year AS STRING), '-',
+      CAST(academic_year\
+      \ + 1 AS STRING)) AS academic_year_span,\n    CASE WHEN grade_level >= 5
+      THEN '5-8' WHEN\
+      \ grade_level > 2 THEN '3-4' ELSE 'K-2' END AS grade_band\n  FROM
+      kipptaf_tableau.rpt_tableau__iready_apm\n\
+      ) AS b\n  WHERE overall_relative_placement IS NOT NULL AND school_level !=
+      'OD' AND {where}\n)\nGROUP BY academic_year_span,\
+      \ grade_band, overall_relative_placement, subject{dims}"
+    keys:
+      - academic_year_span
+      - grade_band
+      - overall_relative_placement
+      - subject
+    decimals: 0
+    percent: true
+    export_names:
+      academic_year_span: Academic Year or Test Round
+      grade_band: Grade Bands
+      overall_relative_placement: Overall Relative Placement
+      subject: Subject
+      value: "% of Total Student Count Unique"
+    export_aliases:
+      academic_year_span:
+        2018-19: 2018-2019
+        2019-20: 2019-2020
+        2020-21: 2020-2021
+        2021-22: 2021-2022
+        2022-23: 2022-2023
+        2023-24: 2023-2024
+        2024-25: 2024-2025
+        2025-26: 2025-2026
+        2026-27: 2026-2027
+        2027-28: 2027-2028
+    filters:
+      - caption: Test Round Set
+        column: null
+        member: null
+      - caption: Board Chart Swap
+        column: null
+        member: null
+        missing_in_cube: not_needed
+        reason:
+          a display switch driven by a workbook parameter, not a data filter
+      - caption: Academic Year
+        column: academic_year
+        member: student_assessment_scores_view.academic_year
+      - caption: Region
+        column: region
+        member: student_assessment_scores_view.region_name
+      - caption: Subject
+        column: subject
+        member: student_assessment_scores_view.academic_subject
+      - caption: Test Round
+        column: test_round
+        member: student_assessment_scores_view.administration_period
+        values:
+          - BOY
+    formulas:
+      - number: "% of Total Student Count Unique"
+        dashboard:
+          Distinct students at each of the 5 i-Ready placements over distinct
+          students with a placement, per academic year (the Academic Year or
+          Test Round default), grade band (K-2, 3-4, 5-8 from the student's
+          grade) and subject, in the BOY round by default, leaving out
+          out-of-district placements (the workbook's Exclude OOD set).
+        cube:
+          "pct_students_by_iready_placement on i-Ready overall rows, per
+          academic_year_label, grade_level_band, proficiency_level and
+          academic_subject, in reporting scope (no out-of-district placements):
+          students at each placement over students with a placement."
+        confirmed_on: draft
+        workbook_published: "2026-12-22T11:19:34+00:00"
+        member_fingerprints:
+          student_assessment_scores_view.pct_students_by_iready_placement: ""
+    rows_sql: "SELECT academic_year_span, grade_band,
+      overall_relative_placement, subject, student_number{dims}\n\
+      FROM (\n  SELECT *,\n    CONCAT(CAST(academic_year AS STRING), '-',
+      CAST(academic_year\
+      \ + 1 AS STRING)) AS academic_year_span,\n    CASE WHEN grade_level >= 5
+      THEN '5-8' WHEN\
+      \ grade_level > 2 THEN '3-4' ELSE 'K-2' END AS grade_band\n  FROM
+      kipptaf_tableau.rpt_tableau__iready_apm\n\
+      ) AS b\nWHERE overall_relative_placement IS NOT NULL AND school_level !=
+      'OD' AND {where} AND student_number IS\
+      \ NOT NULL"
+    student_column: student_number
+    cube_rows_query:
+      dimensions:
+        - student_assessment_scores_view.academic_year_label
+        - student_assessment_scores_view.grade_level_band
+        - student_assessment_scores_view.proficiency_level
+        - student_assessment_scores_view.academic_subject
+        - student_assessment_scores_view.lea_student_identifier
+      filters: *distro
+    student_member: student_assessment_scores_view.lea_student_identifier
+  - name: APM - i-Ready - Diagnostic placement
+    measure: pct_students_by_iready_placement
+    cube_query:
+      measures:
+        - student_assessment_scores_view.pct_students_by_iready_placement
+      dimensions:
+        - student_assessment_scores_view.abbreviation
+        - student_assessment_scores_view.iready_placement_3_level
+        - student_assessment_scores_view.academic_subject
+      filters: &id001
+        - member: student_assessment_scores_view.assessment_type
+          operator: equals
+          values:
+            - iready
+        - member: student_assessment_scores_view.response_type
+          operator: equals
+          values:
+            - overall
+    sql: "SELECT school, placement_3_level, subject{dims},\n  COUNT(DISTINCT
+      student_number)\
+      \ / ANY_VALUE(n) AS value\nFROM (\n  SELECT *, COUNT(DISTINCT
+      student_number) OVER (PARTITION\
+      \ BY school, subject{dims}) AS n\n  FROM (\n  SELECT
+      *,\n    CONCAT(CAST(academic_year\
+      \ AS STRING), '-', CAST(academic_year + 1 AS STRING)) AS
+      academic_year_span,\n    CASE\
+      \ WHEN grade_level >= 5 THEN '5-8' WHEN grade_level > 2 THEN '3-4' ELSE
+      'K-2' END AS grade_band\n\
+      \  FROM kipptaf_tableau.rpt_tableau__iready_apm\n) AS b\n  WHERE
+      placement_3_level IS\
+      \ NOT NULL AND {where}\n)\nGROUP BY school, placement_3_level,
+      subject{dims}"
+    keys:
+      - school
+      - placement_3_level
+      - subject
+    decimals: 0
+    percent: true
+    export_names:
+      school: Group By
+      placement_3_level: Placement 3 Level
+      subject: Subject
+      value: "% of Total Student Count Unique"
+    export_aliases:
+      placement_3_level:
+        On/Above: On or Above Grade Level
+        1 Below: 1 Grade Level Below
+        2+ Below: Two or More Grade Levels Below
+    filters:
+      - caption: IEP Status
+        column: null
+        member: null
+      - caption: Test Round Set
+        column: null
+        member: null
+      - caption: Text - Diagnostic Data (Most Recent)
+        column: null
+        member: null
+        missing_in_cube: not_needed
+        reason:
+          a display switch driven by a workbook parameter, not a data filter
+      - caption: Ethnicity
+        column: ethnicity
+        member: null
+      - caption: GT
+        column: gifted_and_talented
+        member: null
+        missing_in_cube: not_needed
+        reason:
+          Cube's is_gifted is true or false; the dashboard stores Y or N. The
+          default is both
+      - caption: Head Of School
+        column: head_of_school
+        member: student_assessment_scores_view.staff_head_of_school_full_name
+      - caption: i-Ready Teacher
+        column: iready_teacher
+        member: null
+      - caption: Is Exempt Iready
+        column: is_exempt_iready
+        member: null
+      - caption: Is Magoosh
+        column: is_magoosh
+        member: null
+      - caption: Is SIPPS
+        column: is_sipps
+        member: student_assessment_scores_view.is_sipps
+      - caption: ML
+        column: lep_status
+        member: student_assessment_scores_view.is_ell
+      - caption: Nj Student Tier
+        column: nj_student_tier
+        member: student_assessment_scores_view.bucket
+      - caption: State Test Proficiency
+        column: state_test_proficiency
+        member: student_assessment_scores_view.state_test_proficiency
+      - caption: Subject
+        column: subject
+        member: student_assessment_scores_view.academic_subject
+      - caption: Territory
+        column: territory
+        member: null
+        missing_in_cube: not_needed
+        reason: "Not built (#6693): the filter keeps every value"
+      - caption: Test Round
+        column: test_round
+        member: student_assessment_scores_view.administration_period
+        values:
+          - BOY
+      - caption: School Level
+        column: school_level
+        member: student_assessment_scores_view.grade_band
+    formulas:
+      - number: "% of Total Student Count Unique"
+        dashboard:
+          Distinct students at each 3-level placement over distinct students
+          with a placement, per school (the Group By default) and subject, in
+          the BOY round by default. The sheet has no year filter, so it pools
+          every year the source holds.
+        cube:
+          pct_students_by_iready_placement on i-Ready overall rows, per
+          abbreviation, iready_placement_3_level and academic_subject. Cube
+          counts per student and year.
+        confirmed_on: draft
+        workbook_published: "2026-12-22T11:19:34+00:00"
+        member_fingerprints:
+          student_assessment_scores_view.pct_students_by_iready_placement: ""
+    rows_sql: "SELECT school, placement_3_level, subject,
+      student_number{dims}\nFROM (\n  SELECT\
+      \ *,\n    CONCAT(CAST(academic_year AS STRING), '-', CAST(academic_year +
+      1 AS STRING))\
+      \ AS academic_year_span,\n    CASE WHEN grade_level >= 5 THEN '5-8' WHEN
+      grade_level >\
+      \ 2 THEN '3-4' ELSE 'K-2' END AS grade_band\n  FROM
+      kipptaf_tableau.rpt_tableau__iready_apm\n\
+      ) AS b\nWHERE placement_3_level IS NOT NULL AND {where} AND student_number
+      IS NOT NULL"
+    student_column: student_number
+    cube_rows_query:
+      dimensions:
+        - student_assessment_scores_view.abbreviation
+        - student_assessment_scores_view.iready_placement_3_level
+        - student_assessment_scores_view.academic_subject
+        - student_assessment_scores_view.lea_student_identifier
+      filters: *id001
+    student_member: student_assessment_scores_view.lea_student_identifier
+  - name: APM - i-Ready Weekly - Median PTG
+    skip:
+      "Waits on i-Ready progress to typical and stretch growth (dbt PR 1 in
+      #6693, then #6697)"
+  - name: APM - i-Ready Weekly - Table
+    skip:
+      "Waits on the weekly i-Ready lessons fact and view (#6696, then #6697)"
+  - name: APM - i-Ready Weekly - Table (Advisory)
+    skip:
+      "Waits on the weekly i-Ready lessons fact and view (#6696, then #6697)"
+  - name: Board - Growth
+    skip:
+      "The export cannot select it: its Board Chart Swap parameter shares a
+      caption with a filter, so the export always reaches the filter"
+  - name: Diagnostic and State Assessment Roster
+    skip:
+      "Waits on i-Ready exempt (#6695) and the i-Ready teacher (dbt PR 1 in
+      #6693), then #6697"
+  - name: Roster
+    skip: "Not on a published dashboard: the i-Ready Roster dashboard (#6693)"
+  - name: Roster - NJ - Bucket 2 - ELA
+    skip: "Not on a published dashboard: the Bucket 2 Action List (#6693)"
+  - name: Title - Roll-Up
+    skip: a title with no number
+rules: []
