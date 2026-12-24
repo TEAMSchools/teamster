@@ -52,6 +52,14 @@ cubes:
         public: true
         meta:
           contains_pii: false
+          validation:
+            state: pass
+            checked_on: "2026-12-24"
+            dashboards:
+              lit_dashboard: pass
+            sql_fingerprints:
+              student_assessment_goals_view: bdf8af9953a1e424
+            mart_fingerprint: ba82f6b4a266e8fd8ded11c2489597a148de5e10
 
       - name: sum_school_students_needed_iep
         description: >-
@@ -116,6 +124,14 @@ cubes:
           ai_context: >-
             A region goal is set for the region, not summed from its schools, so
             never add sum_school_students_needed to this.
+          validation:
+            state: pass
+            checked_on: "2026-12-24"
+            dashboards:
+              lit_dashboard: pass
+            sql_fingerprints:
+              student_assessment_goals_view: f6b0ad2f8455d317
+            mart_fingerprint: ba82f6b4a266e8fd8ded11c2489597a148de5e10
 
       - name: sum_region_students_needed_iep
         description: >-

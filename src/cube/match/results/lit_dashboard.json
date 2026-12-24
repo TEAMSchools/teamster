@@ -1,0 +1,3271 @@
+{
+  "dashboard": "lit_dashboard",
+  "asana_dashboard": "1213823922716082",
+  "cube_host": "safe-hollsopple.gcp-us-central1.cubecloudapp.dev",
+  "members": [
+    "student_assessment_expectations_view.abbreviation",
+    "student_assessment_expectations_view.academic_year",
+    "student_assessment_expectations_view.administration_period",
+    "student_assessment_expectations_view.bucket",
+    "student_assessment_expectations_view.count_aimline_students",
+    "student_assessment_expectations_view.count_pm_expected",
+    "student_assessment_expectations_view.enrollment_status",
+    "student_assessment_expectations_view.grade_level",
+    "student_assessment_expectations_view.is_504",
+    "student_assessment_expectations_view.is_current_administration",
+    "student_assessment_expectations_view.is_iep",
+    "student_assessment_expectations_view.is_internal_expected",
+    "student_assessment_expectations_view.is_sipps",
+    "student_assessment_expectations_view.is_tutoring",
+    "student_assessment_expectations_view.pct_aimline_below",
+    "student_assessment_expectations_view.pct_aimline_meeting",
+    "student_assessment_expectations_view.pct_aimline_meeting_not_yet_benchmark",
+    "student_assessment_expectations_view.pct_aimline_not_tested",
+    "student_assessment_expectations_view.pct_aimline_round_incomplete",
+    "student_assessment_expectations_view.pct_aimline_two_rounds_below",
+    "student_assessment_expectations_view.pct_pm_tested",
+    "student_assessment_expectations_view.pct_tested",
+    "student_assessment_expectations_view.pm_round_number",
+    "student_assessment_expectations_view.pm_season",
+    "student_assessment_expectations_view.progress_goal_category",
+    "student_assessment_expectations_view.progress_goal_cohort_level",
+    "student_assessment_expectations_view.region_name",
+    "student_assessment_expectations_view.response_type_code",
+    "student_assessment_goals_view.abbreviation",
+    "student_assessment_goals_view.academic_year",
+    "student_assessment_goals_view.administration_period",
+    "student_assessment_goals_view.grade_level",
+    "student_assessment_goals_view.region_name",
+    "student_assessment_goals_view.sum_region_students_needed",
+    "student_assessment_goals_view.sum_school_students_needed",
+    "student_assessment_scores_view.abbreviation",
+    "student_assessment_scores_view.academic_year",
+    "student_assessment_scores_view.administration_period",
+    "student_assessment_scores_view.assessment_type",
+    "student_assessment_scores_view.avg_scale_score",
+    "student_assessment_scores_view.bucket",
+    "student_assessment_scores_view.count_students",
+    "student_assessment_scores_view.enrollment_status",
+    "student_assessment_scores_view.grade_level",
+    "student_assessment_scores_view.graduation_year",
+    "student_assessment_scores_view.homeroom_name",
+    "student_assessment_scores_view.identifier",
+    "student_assessment_scores_view.is_504",
+    "student_assessment_scores_view.is_sipps",
+    "student_assessment_scores_view.is_tutoring",
+    "student_assessment_scores_view.pct_students_by_growth_since_first_period",
+    "student_assessment_scores_view.proficiency_level",
+    "student_assessment_scores_view.proficiency_level_growth_since_first_period",
+    "student_assessment_scores_view.region_name",
+    "student_assessment_scores_view.response_type",
+    "student_assessment_scores_view.response_type_code",
+    "student_assessment_scores_view.staff_head_of_school_full_name",
+    "student_assessment_scores_view.state",
+    "student_assessment_scores_view.test_type"
+  ],
+  "target": "production",
+  "checked_at": "2026-12-21T15:25:42+00:00",
+  "validated": false,
+  "confidence_line": "Not validated: 17 of 60 sampled combinations differ with no rule explaining them.",
+  "seconds": 896.7,
+  "gb_billed": 1008.04,
+  "steps_reached": 7,
+  "formulas_to_reconfirm": [
+    "BAN 1 - Rate",
+    "BAN 2 - Rate",
+    "BAN 3 - Rate",
+    "BAN 4 - Rate",
+    "BAN 5 - Rate",
+    "BAN 7 - Rate",
+    "Bars",
+    "Repeat Misses",
+    "Trend",
+    "Distinct count of Schedule Student Number",
+    "Distinct count of Student Number",
+    "% Participation",
+    "% of Total Distinct count of Schedule Student Number",
+    "% Participation",
+    "% Participation",
+    "% Participation",
+    "% Participation",
+    "N Admin Season Region GL At Above Expected",
+    "Standard Calculation Measure Level Growth End vs Start Cat Course Section",
+    "Distinct count of Schedule Student Number",
+    "Count of Schedule Student Number",
+    "N Admin Season School GL At Above Expected",
+    "Distinct count of Schedule Student Number",
+    "Distinct count of Schedule Student Number",
+    "Avg Scores by Standard - Grade",
+    "Avg Scores by Standard - Region-Level",
+    "Avg Scores by Standard - School-Level",
+    "Avg Scores by Standard - Classroom-Level",
+    "Students per window, measure and level (roster)",
+    "N Admin Season Region GL All",
+    "N Admin Season Region GL At Above",
+    "N Admin Season Region GL BL WB",
+    "N Admin Season School GL All",
+    "N Admin Season School GL At Above",
+    "N Admin Season School GL BL WB"
+  ],
+  "sheets": {
+    "Region Overview PM - Student Count": {
+      "default": {
+        "match": "<10",
+        "differ": 0,
+        "dashboard_only": 0,
+        "cube_only": 0,
+        "zero_vs_blank": 0,
+        "no_dashboard_rows": false,
+        "no_cube_rows": false
+      },
+      "filters": {
+        "Region": 0,
+        "Grade Level ": 0,
+        "Academic Year": "<10",
+        "504": 0,
+        "School Name": 0,
+        "NJ Student Tier": 0,
+        "Tutoring NJ": 0
+      },
+      "cube_gaps": [
+        "Model Type",
+        "Enroll Status",
+        "Expected Round Selection",
+        "Has IEP",
+        "MTSS Enrollment",
+        "SIPPS",
+        "ML"
+      ],
+      "unexplained": 0,
+      "clusters": 0
+    },
+    "Region Overview PM Aim - BAN 3": {
+      "default": {
+        "match": "<10",
+        "differ": 0,
+        "dashboard_only": 0,
+        "cube_only": 0,
+        "zero_vs_blank": 0,
+        "no_dashboard_rows": false,
+        "no_cube_rows": false
+      },
+      "filters": {
+        "Grade Level ": 0,
+        "Academic Year": "<10",
+        "Expected Test (copy)": 0,
+        "School  ": 0,
+        "Region": 0,
+        "NJ Student Tier": 0,
+        "Aimline Cohort Level": 0,
+        "Granularity Options": "<10",
+        "504": "<10"
+      },
+      "cube_gaps": [
+        "Model Type",
+        "Enroll Status",
+        "Expected Round Selection",
+        "SIPPS",
+        "ML",
+        "Advisory",
+        "GT",
+        "Has IEP",
+        "MTSS Enrollment"
+      ],
+      "unexplained": 0,
+      "clusters": 0
+    },
+    "Region Overview BM - Composite Performance by School": {
+      "default": {
+        "match": 40,
+        "differ": 40,
+        "dashboard_only": 0,
+        "cube_only": 0,
+        "zero_vs_blank": 0,
+        "no_dashboard_rows": false,
+        "no_cube_rows": false
+      },
+      "filters": {
+        "Academic Year": 22,
+        "NJ Student Tier": "<10",
+        "Region": "<10",
+        "School Name": "<10",
+        "Grade Level ": "<10",
+        "Expected Test": "<10",
+        "504": 34,
+        "Tutoring NJ": "<10",
+        "HOS": "<10"
+      },
+      "cube_gaps": [
+        "LEP",
+        "Measure Standard",
+        "Model Type",
+        "Enroll Status",
+        "GT",
+        "Has IEP",
+        "MTSS Enrollment",
+        "School Level",
+        "SIPPS"
+      ],
+      "unexplained": "<10",
+      "clusters": 1
+    },
+    "Region Overview PM Aim - BAN 7": {
+      "default": {
+        "match": "<10",
+        "differ": 0,
+        "dashboard_only": 0,
+        "cube_only": 0,
+        "zero_vs_blank": 0,
+        "no_dashboard_rows": false,
+        "no_cube_rows": false
+      },
+      "filters": {
+        "Grade Level ": 0,
+        "Region": 0,
+        "Expected Test (copy)": 0,
+        "Granularity Options": 0,
+        "School  ": 0,
+        "Aimline Cohort Level": 0,
+        "NJ Student Tier": 0,
+        "Academic Year": "<10",
+        "504": "<10"
+      },
+      "cube_gaps": [
+        "Model Type",
+        "Enroll Status",
+        "Expected Round Selection",
+        "SIPPS",
+        "ML",
+        "Advisory",
+        "GT",
+        "Has IEP",
+        "MTSS Enrollment"
+      ],
+      "unexplained": 0,
+      "clusters": 0
+    },
+    "Region Overview PM Aim - BAN 1": {
+      "default": {
+        "match": "<10",
+        "differ": 0,
+        "dashboard_only": 0,
+        "cube_only": 0,
+        "zero_vs_blank": 0,
+        "no_dashboard_rows": false,
+        "no_cube_rows": false
+      },
+      "filters": {
+        "Grade Level ": 0,
+        "Region": 0,
+        "Expected Test (copy)": 0,
+        "School  ": 0,
+        "Aimline Cohort Level": 0,
+        "Granularity Options": 0,
+        "NJ Student Tier": 0,
+        "504": "<10",
+        "Academic Year": "<10"
+      },
+      "cube_gaps": [
+        "Model Type",
+        "Enroll Status",
+        "Expected Round Selection",
+        "SIPPS",
+        "ML",
+        "Advisory",
+        "GT",
+        "Has IEP",
+        "MTSS Enrollment"
+      ],
+      "unexplained": 0,
+      "clusters": 0
+    },
+    "Region Overview PM Aim - Repeat Misses": {
+      "default": {
+        "match": "<10",
+        "differ": 0,
+        "dashboard_only": 0,
+        "cube_only": 0,
+        "zero_vs_blank": 0,
+        "no_dashboard_rows": false,
+        "no_cube_rows": false
+      },
+      "filters": {
+        "Expected Test (copy)": 0,
+        "School  ": 0,
+        "Grade Level ": 0,
+        "Region": 0,
+        "NJ Student Tier": 0,
+        "Aimline Cohort Level": 0,
+        "Academic Year": "<10",
+        "504": "<10"
+      },
+      "cube_gaps": [
+        "Model Type",
+        "Enroll Status",
+        "Expected Round Selection",
+        "SIPPS",
+        "ML",
+        "Advisory",
+        "GT",
+        "Has IEP",
+        "MTSS Enrollment"
+      ],
+      "unexplained": 0,
+      "clusters": 0
+    },
+    "Region Overview PM Aim - BAN 2": {
+      "default": {
+        "match": "<10",
+        "differ": 0,
+        "dashboard_only": 0,
+        "cube_only": 0,
+        "zero_vs_blank": 0,
+        "no_dashboard_rows": false,
+        "no_cube_rows": false
+      },
+      "filters": {
+        "Granularity Options": 0,
+        "Grade Level ": 0,
+        "Expected Test (copy)": 0,
+        "School  ": 0,
+        "Region": 0,
+        "Aimline Cohort Level": 0,
+        "NJ Student Tier": 0,
+        "Academic Year": "<10",
+        "504": "<10"
+      },
+      "cube_gaps": [
+        "Model Type",
+        "Enroll Status",
+        "Expected Round Selection",
+        "SIPPS",
+        "ML",
+        "Advisory",
+        "GT",
+        "Has IEP",
+        "MTSS Enrollment"
+      ],
+      "unexplained": 0,
+      "clusters": 0
+    },
+    "Region Overview PM Aim - Bars": {
+      "default": {
+        "match": 108,
+        "differ": 0,
+        "dashboard_only": 0,
+        "cube_only": 0,
+        "zero_vs_blank": 0,
+        "no_dashboard_rows": false,
+        "no_cube_rows": false
+      },
+      "filters": {
+        "Granularity Options": 0,
+        "Grade Level ": 0,
+        "Expected Test (copy)": 0,
+        "Region": 0,
+        "School  ": 0,
+        "NJ Student Tier": 0,
+        "Academic Year": "<10",
+        "Aimline Cohort Level": 0,
+        "504": 32
+      },
+      "cube_gaps": [
+        "Model Type",
+        "Enroll Status",
+        "Expected Round Selection",
+        "SIPPS",
+        "ML",
+        "Advisory",
+        "GT",
+        "Has IEP",
+        "MTSS Enrollment"
+      ],
+      "unexplained": 0,
+      "clusters": 0
+    },
+    "Region Overview PM Aim - BAN 5": {
+      "default": {
+        "match": 0,
+        "differ": "<10",
+        "dashboard_only": 0,
+        "cube_only": 0,
+        "zero_vs_blank": 0,
+        "no_dashboard_rows": false,
+        "no_cube_rows": false
+      },
+      "filters": {
+        "Academic Year": "<10",
+        "Grade Level ": "<10",
+        "Expected Test (copy)": "<10",
+        "Granularity Options": "<10",
+        "504": "<10",
+        "School  ": "<10",
+        "Region": "<10",
+        "Aimline Cohort Level": "<10",
+        "NJ Student Tier": "<10"
+      },
+      "cube_gaps": [
+        "Model Type",
+        "Enroll Status",
+        "Expected Round Selection",
+        "SIPPS",
+        "ML",
+        "Advisory",
+        "GT",
+        "Has IEP",
+        "MTSS Enrollment"
+      ],
+      "unexplained": "<10",
+      "clusters": 1
+    },
+    "Region Overview PM Aim - Trend": {
+      "default": {
+        "match": 34,
+        "differ": 0,
+        "dashboard_only": 0,
+        "cube_only": 0,
+        "zero_vs_blank": 0,
+        "no_dashboard_rows": false,
+        "no_cube_rows": false
+      },
+      "filters": {
+        "Grade Level ": 0,
+        "Granularity Options": 0,
+        "School  ": 0,
+        "Region": 0,
+        "NJ Student Tier": 0,
+        "Aimline Cohort Level": 0,
+        "Expected Test": 0,
+        "Academic Year": "<10",
+        "504": 60
+      },
+      "cube_gaps": [
+        "Model Type",
+        "Enroll Status",
+        "Expected Round Selection",
+        "SIPPS",
+        "ML",
+        "Advisory",
+        "GT",
+        "Has IEP",
+        "MTSS Enrollment"
+      ],
+      "unexplained": 0,
+      "clusters": 0
+    },
+    "School Overview BM - Participation for School": {
+      "default": {
+        "match": "<10",
+        "differ": 0,
+        "dashboard_only": 0,
+        "cube_only": 0,
+        "zero_vs_blank": 0,
+        "no_dashboard_rows": false,
+        "no_cube_rows": false
+      },
+      "filters": {
+        "504": 0,
+        "Expected Test (copy)": 0,
+        "Grade Level ": 0,
+        "NJ Student Tier": 0,
+        "School Name": "<10",
+        "Academic Year": "<10"
+      },
+      "cube_gaps": [
+        "Model Type",
+        "Enroll Status",
+        "LEP",
+        "GT",
+        "Has IEP",
+        "MTSS Enrollment",
+        "HOS",
+        "SIPPS"
+      ],
+      "unexplained": 0,
+      "clusters": 0
+    },
+    "Region Overview PM Aim - BAN 4": {
+      "default": {
+        "match": "<10",
+        "differ": 0,
+        "dashboard_only": 0,
+        "cube_only": 0,
+        "zero_vs_blank": 0,
+        "no_dashboard_rows": false,
+        "no_cube_rows": false
+      },
+      "filters": {
+        "Grade Level ": 0,
+        "Granularity Options": 0,
+        "Expected Test (copy)": 0,
+        "Region": 0,
+        "School  ": 0,
+        "Aimline Cohort Level": 0,
+        "Academic Year": "<10",
+        "NJ Student Tier": 0,
+        "504": "<10"
+      },
+      "cube_gaps": [
+        "Model Type",
+        "Enroll Status",
+        "Expected Round Selection",
+        "SIPPS",
+        "ML",
+        "Advisory",
+        "GT",
+        "Has IEP",
+        "MTSS Enrollment"
+      ],
+      "unexplained": 0,
+      "clusters": 0
+    },
+    "Region Overview BM - Admin Benchmark Student Mobility Report - Region": {
+      "default": {
+        "match": "<10",
+        "differ": 0,
+        "dashboard_only": 0,
+        "cube_only": 0,
+        "zero_vs_blank": 0,
+        "no_dashboard_rows": false,
+        "no_cube_rows": false
+      },
+      "filters": {
+        "Academic Year": 0,
+        "Region": 0
+      },
+      "cube_gaps": ["Assessment Type", "Model Type", "Benchmark Season"],
+      "unexplained": 0,
+      "clusters": 0
+    },
+    "Region Overview BM - Admin Benchmark Student Mobility Report - School": {
+      "default": {
+        "match": 20,
+        "differ": 0,
+        "dashboard_only": 0,
+        "cube_only": 0,
+        "zero_vs_blank": 0,
+        "no_dashboard_rows": false,
+        "no_cube_rows": false
+      },
+      "filters": {
+        "Academic Year": 0,
+        "Region": 0,
+        "School  ": 0
+      },
+      "cube_gaps": ["Assessment Type", "Model Type", "Benchmark Season"],
+      "unexplained": 0,
+      "clusters": 0
+    },
+    "LP - Composite Over Time": {
+      "default": {
+        "match": "<10",
+        "differ": 14,
+        "dashboard_only": 0,
+        "cube_only": 0,
+        "zero_vs_blank": 0,
+        "no_dashboard_rows": false,
+        "no_cube_rows": false
+      },
+      "filters": {
+        "Academic Year": 22,
+        "Region": "<10",
+        "Grade Level ": 10,
+        "School Name": "<10"
+      },
+      "cube_gaps": [
+        "School Level",
+        "Measure Standard Grouping",
+        "Enroll Status",
+        "Measure Standard",
+        "Model Type"
+      ],
+      "unexplained": "<10",
+      "clusters": 1
+    },
+    "LP - Composite Cohort Over Time": {
+      "default": {
+        "match": 79,
+        "differ": 65,
+        "dashboard_only": 0,
+        "cube_only": 0,
+        "zero_vs_blank": 0,
+        "no_dashboard_rows": false,
+        "no_cube_rows": false
+      },
+      "filters": {
+        "Academic Year": 36,
+        "Region": "<10",
+        "School Name": "<10"
+      },
+      "cube_gaps": ["Enroll Status", "Measure Standard", "Model Type"],
+      "unexplained": 10,
+      "clusters": 1
+    },
+    "LP - Participation Rates by School (Benchmark windows)": {
+      "default": {
+        "match": 89,
+        "differ": "<10",
+        "dashboard_only": 0,
+        "cube_only": 0,
+        "zero_vs_blank": 0,
+        "no_dashboard_rows": false,
+        "no_cube_rows": false
+      },
+      "filters": {
+        "Academic Year": "<10",
+        "Region": "<10",
+        "Is SIPPS": "<10"
+      },
+      "cube_gaps": [
+        "Enroll Status",
+        "Participation Group",
+        "Expected Round Selection"
+      ],
+      "unexplained": "<10",
+      "clusters": 1
+    },
+    "LP - Average Scores (Region-Level)": {
+      "default": {
+        "match": 392,
+        "differ": 42,
+        "dashboard_only": 0,
+        "cube_only": 0,
+        "zero_vs_blank": 0,
+        "no_dashboard_rows": false,
+        "no_cube_rows": false
+      },
+      "filters": {
+        "Region": 24,
+        "School": 357,
+        "Expected Grade Level": 24,
+        "Expected Measure Standard": 24,
+        "Expected Test": 24,
+        "Is SIPPS": 24
+      },
+      "cube_gaps": [
+        "Grade Level (group)",
+        "Expected Round",
+        "Model Type",
+        "Measure Names"
+      ],
+      "unexplained": 24,
+      "clusters": 2
+    },
+    "LP - Participation Rates by Region (Benchmark windows)": {
+      "default": {
+        "match": "<10",
+        "differ": 0,
+        "dashboard_only": 0,
+        "cube_only": 0,
+        "zero_vs_blank": 0,
+        "no_dashboard_rows": false,
+        "no_cube_rows": false
+      },
+      "filters": {
+        "Region": 0,
+        "Academic Year": "<10",
+        "Is SIPPS": 0,
+        "Grade Level": 0
+      },
+      "cube_gaps": [
+        "Enroll Status",
+        "Participation Group",
+        "Expected Round Selection"
+      ],
+      "unexplained": 0,
+      "clusters": 0
+    },
+    "School Overview BM - Composite Performance Growth by Teacher (BOY to MOY)": {
+      "default": {
+        "match": 0,
+        "differ": 0,
+        "dashboard_only": 20,
+        "cube_only": 0,
+        "zero_vs_blank": "<10",
+        "no_dashboard_rows": false,
+        "no_cube_rows": true
+      },
+      "filters": {
+        "Academic Year": 59,
+        "School Name": 45,
+        "Section": "<10",
+        "504": "<10",
+        "Grade Level ": "<10",
+        "HOS": "<10",
+        "NJ Student Tier": "<10"
+      },
+      "cube_gaps": [
+        "LEP",
+        "Measure Standard",
+        "Model Type",
+        "Enroll Status",
+        "GT",
+        "Has IEP",
+        "MTSS Enrollment",
+        "SIPPS"
+      ],
+      "unexplained": "<10",
+      "clusters": 1
+    },
+    "LP - Average Scores (Grade)": {
+      "default": {
+        "match": 201,
+        "differ": 17,
+        "dashboard_only": 0,
+        "cube_only": 0,
+        "zero_vs_blank": 0,
+        "no_dashboard_rows": false,
+        "no_cube_rows": false
+      },
+      "filters": {
+        "Region": 127,
+        "Expected Test": "<10",
+        "School": 398,
+        "Expected Grade Level": "<10",
+        "Expected Measure Standard": "<10",
+        "Is SIPPS": "<10"
+      },
+      "cube_gaps": [
+        "Grade Level (group)",
+        "Expected Round",
+        "Model Type",
+        "Measure Names"
+      ],
+      "unexplained": "<10",
+      "clusters": 2
+    },
+    "Region Overview BM - Composite Performance Growth by School (BOY to MOY)": {
+      "default": {
+        "match": 0,
+        "differ": 0,
+        "dashboard_only": 20,
+        "cube_only": 0,
+        "zero_vs_blank": 0,
+        "no_dashboard_rows": false,
+        "no_cube_rows": true
+      },
+      "filters": {
+        "School Name": 0,
+        "Grade Level ": 0,
+        "Region": 0,
+        "504": 0,
+        "Tutoring NJ": 0,
+        "Academic Year": 175,
+        "HOS": 0,
+        "Is SIPPS": 0,
+        "NJ Student Tier": 0
+      },
+      "cube_gaps": [
+        "PM Student",
+        "LEP",
+        "Measure Standard",
+        "Model Type",
+        "Enroll Status",
+        "GT",
+        "Has IEP",
+        "MTSS Enrollment",
+        "School Level",
+        "SIPPS"
+      ],
+      "unexplained": 0,
+      "clusters": 0
+    },
+    "Region Overview BM - Demographics": {
+      "default": {
+        "match": 40,
+        "differ": 40,
+        "dashboard_only": 0,
+        "cube_only": 0,
+        "zero_vs_blank": 0,
+        "no_dashboard_rows": false,
+        "no_cube_rows": false
+      },
+      "filters": {
+        "Academic Year": 26,
+        "School Name": "<10",
+        "Region": "<10",
+        "Tutoring NJ": "<10",
+        "Expected Test": "<10",
+        "Grade Level ": "<10",
+        "Is SIPPS": "<10"
+      },
+      "cube_gaps": [
+        "Standard mClass Measure Level",
+        "Measure (copy)",
+        "Admin Window",
+        "Grade Level",
+        "SIPPS",
+        "Region Overview BM - Hierarchy Column #3",
+        "Region Overview BM - Hierarchy Demographics Column",
+        "Enroll Status",
+        "GT",
+        "Measure Standard",
+        "Model Type",
+        "MTSS Enrollment",
+        "School Level"
+      ],
+      "unexplained": "<10",
+      "clusters": 1
+    },
+    "LP - Average Scores (School-Level)": {
+      "default": {
+        "match": 936,
+        "differ": 92,
+        "dashboard_only": 0,
+        "cube_only": 0,
+        "zero_vs_blank": 0,
+        "no_dashboard_rows": false,
+        "no_cube_rows": false
+      },
+      "filters": {
+        "Region": 43,
+        "Expected Grade Level": 43,
+        "School": 43,
+        "Expected Test": 43,
+        "Expected Measure Standard": 43,
+        "Is SIPPS": 43
+      },
+      "cube_gaps": [
+        "Grade Level (group)",
+        "Expected Round",
+        "Model Type",
+        "Measure Names"
+      ],
+      "unexplained": 43,
+      "clusters": 2
+    },
+    "School Overview BM - Performance": {
+      "default": {
+        "match": 15,
+        "differ": "<10",
+        "dashboard_only": 0,
+        "cube_only": 0,
+        "zero_vs_blank": 0,
+        "no_dashboard_rows": false,
+        "no_cube_rows": false
+      },
+      "filters": {
+        "Academic Year": 0,
+        "School Name": "<10",
+        "Grade Level ": 0,
+        "Expected Test (copy)": 0,
+        "Section": 0,
+        "504": 0,
+        "NJ Student Tier": 0,
+        "HOS": 0,
+        "Measure Standard Level": 0
+      },
+      "cube_gaps": [
+        "Measure (copy)",
+        "Admin Window",
+        "SIPPS",
+        "School Overview - Benchmark Column #1",
+        "School Overview - Benchmark Column #2",
+        "School Overview - Benchmark Column #3",
+        "School Overview - Benchmark Column #4",
+        "Enroll Status",
+        "GT",
+        "Has IEP",
+        "LEP",
+        "Measure Standard",
+        "Model Type",
+        "MTSS Enrollment"
+      ],
+      "unexplained": 0,
+      "clusters": 0
+    },
+    "LP - Participation Rates by School (current PM round)": {
+      "default": {
+        "match": 90,
+        "differ": 0,
+        "dashboard_only": 0,
+        "cube_only": 0,
+        "zero_vs_blank": 0,
+        "no_dashboard_rows": false,
+        "no_cube_rows": false
+      },
+      "filters": {
+        "Region": 0,
+        "Is SIPPS": 0,
+        "Academic Year": 80
+      },
+      "cube_gaps": [
+        "Enroll Status",
+        "Participation Group",
+        "Expected Round Selection"
+      ],
+      "unexplained": 0,
+      "clusters": 0
+    },
+    "LP - Participation Rates by Region (current PM round)": {
+      "default": {
+        "match": "<10",
+        "differ": 0,
+        "dashboard_only": 0,
+        "cube_only": 0,
+        "zero_vs_blank": 0,
+        "no_dashboard_rows": false,
+        "no_cube_rows": false
+      },
+      "filters": {
+        "Region": 0,
+        "Grade Level": 0,
+        "Is SIPPS": 0,
+        "Academic Year": "<10"
+      },
+      "cube_gaps": [
+        "Enroll Status",
+        "Participation Group",
+        "Expected Round Selection"
+      ],
+      "unexplained": 0,
+      "clusters": 0
+    },
+    "LP - Average Scores (Classroom-Level)": {
+      "default": {
+        "match": 3446,
+        "differ": 160,
+        "dashboard_only": 69,
+        "cube_only": 288,
+        "zero_vs_blank": 39,
+        "no_dashboard_rows": false,
+        "no_cube_rows": false
+      },
+      "filters": {
+        "Region": 389,
+        "School": 389,
+        "Expected Grade Level": 389,
+        "Expected Test": 389,
+        "Expected Measure Standard": 389,
+        "Is SIPPS": 389
+      },
+      "cube_gaps": [
+        "Grade Level (group)",
+        "Expected Round",
+        "Model Type",
+        "Measure Names"
+      ],
+      "unexplained": 389,
+      "clusters": 3
+    },
+    "LP - Report Card Audit": {
+      "default": {
+        "match": "<10",
+        "differ": 33,
+        "dashboard_only": "<10",
+        "cube_only": 0,
+        "zero_vs_blank": 0,
+        "no_dashboard_rows": false,
+        "no_cube_rows": false
+      },
+      "filters": {
+        "Grade Level": 0,
+        "School": 14,
+        "Region": 0,
+        "Academic Year": 28
+      },
+      "cube_gaps": [
+        "Composite Level",
+        "Quarter",
+        "Expected Test (copy)",
+        "Student",
+        "Student Name",
+        "Enroll Status",
+        "Model Type"
+      ],
+      "unexplained": 0,
+      "clusters": 0
+    },
+    "Region Overview BM - Admin Benchmark Student Mobility Report - School (students At or Above Benchmark)": {
+      "default": {
+        "match": 17,
+        "differ": "<10",
+        "dashboard_only": 0,
+        "cube_only": 0,
+        "zero_vs_blank": 0,
+        "no_dashboard_rows": false,
+        "no_cube_rows": false
+      },
+      "filters": {
+        "Academic Year": 64,
+        "School  ": "<10",
+        "Region": 29
+      },
+      "cube_gaps": ["Assessment Type", "Model Type", "Benchmark Season"],
+      "unexplained": "<10",
+      "clusters": 1
+    },
+    "Region Overview BM - Admin Benchmark Student Mobility Report - Region (students tested)": {
+      "default": {
+        "match": "<10",
+        "differ": "<10",
+        "dashboard_only": 0,
+        "cube_only": 0,
+        "zero_vs_blank": 0,
+        "no_dashboard_rows": false,
+        "no_cube_rows": false
+      },
+      "filters": {
+        "Academic Year": 45,
+        "Region": 29
+      },
+      "cube_gaps": ["Assessment Type", "Model Type", "Benchmark Season"],
+      "unexplained": "<10",
+      "clusters": 1
+    },
+    "Region Overview BM - Admin Benchmark Student Mobility Report - Region (students At or Above Benchmark)": {
+      "default": {
+        "match": "<10",
+        "differ": "<10",
+        "dashboard_only": 0,
+        "cube_only": 0,
+        "zero_vs_blank": 0,
+        "no_dashboard_rows": false,
+        "no_cube_rows": false
+      },
+      "filters": {
+        "Academic Year": 36,
+        "Region": 18
+      },
+      "cube_gaps": ["Assessment Type", "Model Type", "Benchmark Season"],
+      "unexplained": "<10",
+      "clusters": 1
+    },
+    "Region Overview BM - Admin Benchmark Student Mobility Report - School (students tested)": {
+      "default": {
+        "match": 12,
+        "differ": "<10",
+        "dashboard_only": 0,
+        "cube_only": 0,
+        "zero_vs_blank": 0,
+        "no_dashboard_rows": false,
+        "no_cube_rows": false
+      },
+      "filters": {
+        "Academic Year": 76,
+        "School  ": "<10",
+        "Region": 50
+      },
+      "cube_gaps": ["Assessment Type", "Model Type", "Benchmark Season"],
+      "unexplained": "<10",
+      "clusters": 1
+    },
+    "Region Overview BM - Admin Benchmark Student Mobility Report - Region (students Below or Well Below Benchmark)": {
+      "default": {
+        "match": "<10",
+        "differ": "<10",
+        "dashboard_only": 0,
+        "cube_only": 0,
+        "zero_vs_blank": 0,
+        "no_dashboard_rows": false,
+        "no_cube_rows": false
+      },
+      "filters": {
+        "Region": 28,
+        "Academic Year": 44
+      },
+      "cube_gaps": ["Assessment Type", "Model Type", "Benchmark Season"],
+      "unexplained": "<10",
+      "clusters": 1
+    },
+    "Region Overview BM - Admin Benchmark Student Mobility Report - School (students Below or Well Below Benchmark)": {
+      "default": {
+        "match": 12,
+        "differ": "<10",
+        "dashboard_only": 0,
+        "cube_only": 0,
+        "zero_vs_blank": 0,
+        "no_dashboard_rows": false,
+        "no_cube_rows": false
+      },
+      "filters": {
+        "Academic Year": 75,
+        "School  ": "<10",
+        "Region": 37
+      },
+      "cube_gaps": ["Assessment Type", "Model Type", "Benchmark Season"],
+      "unexplained": "<10",
+      "clusters": 1
+    }
+  },
+  "served": [
+    {
+      "sheet": "LP - Average Scores (Classroom-Level)",
+      "differing": 0,
+      "lag_explains": false
+    },
+    {
+      "sheet": "LP - Average Scores (Grade)",
+      "differing": 0,
+      "lag_explains": false
+    },
+    {
+      "sheet": "LP - Average Scores (Region-Level)",
+      "differing": 0,
+      "lag_explains": false
+    },
+    {
+      "sheet": "LP - Average Scores (School-Level)",
+      "differing": 0,
+      "lag_explains": false
+    },
+    {
+      "sheet": "LP - Composite Cohort Over Time",
+      "differing": 0,
+      "lag_explains": false
+    },
+    {
+      "sheet": "LP - Composite Over Time",
+      "differing": 0,
+      "lag_explains": false
+    },
+    {
+      "sheet": "LP - Participation Rates by Region (Benchmark windows)",
+      "differing": 0,
+      "lag_explains": false
+    },
+    {
+      "sheet": "LP - Participation Rates by Region (current PM round)",
+      "differing": 0,
+      "lag_explains": false
+    },
+    {
+      "sheet": "LP - Participation Rates by School (Benchmark windows)",
+      "differing": 0,
+      "lag_explains": false
+    },
+    {
+      "sheet": "LP - Participation Rates by School (current PM round)",
+      "differing": 0,
+      "lag_explains": false
+    },
+    {
+      "sheet": "LP - Report Card Audit",
+      "differing": 0,
+      "lag_explains": false
+    },
+    {
+      "sheet": "Region Overview BM - Admin Benchmark Student Mobility Report - Region",
+      "differing": 0,
+      "lag_explains": false
+    },
+    {
+      "sheet": "Region Overview BM - Admin Benchmark Student Mobility Report - Region (students At or Above Benchmark)",
+      "differing": 0,
+      "lag_explains": false
+    },
+    {
+      "sheet": "Region Overview BM - Admin Benchmark Student Mobility Report - Region (students Below or Well Below Benchmark)",
+      "differing": 0,
+      "lag_explains": false
+    },
+    {
+      "sheet": "Region Overview BM - Admin Benchmark Student Mobility Report - Region (students tested)",
+      "differing": 0,
+      "lag_explains": false
+    },
+    {
+      "sheet": "Region Overview BM - Admin Benchmark Student Mobility Report - School",
+      "differing": 0,
+      "lag_explains": false
+    },
+    {
+      "sheet": "Region Overview BM - Admin Benchmark Student Mobility Report - School (students At or Above Benchmark)",
+      "differing": 0,
+      "lag_explains": false
+    },
+    {
+      "sheet": "Region Overview BM - Admin Benchmark Student Mobility Report - School (students Below or Well Below Benchmark)",
+      "differing": 0,
+      "lag_explains": false
+    },
+    {
+      "sheet": "Region Overview BM - Admin Benchmark Student Mobility Report - School (students tested)",
+      "differing": 0,
+      "lag_explains": false
+    },
+    {
+      "sheet": "Region Overview BM - Composite Performance Growth by School (BOY to MOY)",
+      "differing": 0,
+      "lag_explains": false
+    },
+    {
+      "sheet": "Region Overview BM - Composite Performance by School",
+      "differing": 0,
+      "lag_explains": false
+    },
+    {
+      "sheet": "Region Overview BM - Demographics",
+      "differing": 0,
+      "lag_explains": false
+    },
+    {
+      "sheet": "Region Overview PM - Student Count",
+      "differing": 0,
+      "lag_explains": false
+    },
+    {
+      "sheet": "Region Overview PM Aim - BAN 1",
+      "differing": 0,
+      "lag_explains": false
+    },
+    {
+      "sheet": "Region Overview PM Aim - BAN 2",
+      "differing": 0,
+      "lag_explains": false
+    },
+    {
+      "sheet": "Region Overview PM Aim - BAN 3",
+      "differing": 0,
+      "lag_explains": false
+    },
+    {
+      "sheet": "Region Overview PM Aim - BAN 4",
+      "differing": 0,
+      "lag_explains": false
+    },
+    {
+      "sheet": "Region Overview PM Aim - BAN 5",
+      "differing": 0,
+      "lag_explains": false
+    },
+    {
+      "sheet": "Region Overview PM Aim - BAN 7",
+      "differing": 0,
+      "lag_explains": false
+    },
+    {
+      "sheet": "Region Overview PM Aim - Bars",
+      "differing": 0,
+      "lag_explains": false
+    },
+    {
+      "sheet": "Region Overview PM Aim - Repeat Misses",
+      "differing": 0,
+      "lag_explains": false
+    },
+    {
+      "sheet": "Region Overview PM Aim - Trend",
+      "differing": 0,
+      "lag_explains": false
+    },
+    {
+      "sheet": "School Overview BM - Composite Performance Growth by Teacher (BOY to MOY)",
+      "differing": 0,
+      "lag_explains": false
+    },
+    {
+      "sheet": "School Overview BM - Participation for School",
+      "differing": 0,
+      "lag_explains": false
+    },
+    {
+      "sheet": "School Overview BM - Performance",
+      "differing": 0,
+      "lag_explains": false
+    }
+  ],
+  "combinations": {
+    "checked": 60,
+    "redrawn": 27,
+    "too_small": 0,
+    "differing": 17,
+    "exhaustive": false
+  },
+  "rules": [
+    {
+      "id": "growth-missing-assessment",
+      "students": 9794,
+      "in_range": true,
+      "cells_explained": 69
+    },
+    {
+      "id": "partial-sitting-no-date",
+      "students": 146,
+      "in_range": false,
+      "cells_explained": 38
+    },
+    {
+      "id": "report-card-no-data",
+      "students": 435,
+      "in_range": true,
+      "cells_explained": 38
+    },
+    {
+      "id": "roster-benchmark-scores",
+      "students": 349,
+      "in_range": true,
+      "cells_explained": 159
+    }
+  ],
+  "matching": {
+    "checked": 30,
+    "hidden": "<10"
+  },
+  "not_checked": [
+    {
+      "where": "LP - Average Scores (Classroom-Level)",
+      "why": "error"
+    },
+    {
+      "where": "LP - Average Scores (Classroom-Level)",
+      "why": "error"
+    },
+    {
+      "where": "LP - Average Scores (Classroom-Level)",
+      "why": "error"
+    },
+    {
+      "where": "LP - Average Scores (Classroom-Level)",
+      "why": "error"
+    },
+    {
+      "where": "LP - Average Scores (Classroom-Level)",
+      "why": "error"
+    },
+    {
+      "where": "LP - Average Scores (Classroom-Level)",
+      "why": "error"
+    },
+    {
+      "where": "LP - Average Scores (Classroom-Level)",
+      "why": "error"
+    },
+    {
+      "where": "LP - Average Scores (Classroom-Level)",
+      "why": "error"
+    },
+    {
+      "where": "LP - Average Scores (Grade)",
+      "why": "error"
+    },
+    {
+      "where": "LP - Average Scores (Grade)",
+      "why": "error"
+    },
+    {
+      "where": "LP - Average Scores (Grade)",
+      "why": "error"
+    },
+    {
+      "where": "LP - Average Scores (Grade)",
+      "why": "error"
+    },
+    {
+      "where": "LP - Average Scores (Grade)",
+      "why": "error"
+    },
+    {
+      "where": "LP - Average Scores (Grade)",
+      "why": "error"
+    },
+    {
+      "where": "LP - Average Scores (Grade)",
+      "why": "error"
+    },
+    {
+      "where": "LP - Average Scores (Grade)",
+      "why": "error"
+    },
+    {
+      "where": "LP - Average Scores (Region-Level)",
+      "why": "error"
+    },
+    {
+      "where": "LP - Average Scores (Region-Level)",
+      "why": "error"
+    },
+    {
+      "where": "LP - Average Scores (Region-Level)",
+      "why": "error"
+    },
+    {
+      "where": "LP - Average Scores (Region-Level)",
+      "why": "error"
+    },
+    {
+      "where": "LP - Average Scores (Region-Level)",
+      "why": "error"
+    },
+    {
+      "where": "LP - Average Scores (Region-Level)",
+      "why": "error"
+    },
+    {
+      "where": "LP - Average Scores (Region-Level)",
+      "why": "error"
+    },
+    {
+      "where": "LP - Average Scores (Region-Level)",
+      "why": "error"
+    },
+    {
+      "where": "LP - Average Scores (School-Level)",
+      "why": "error"
+    },
+    {
+      "where": "LP - Average Scores (School-Level)",
+      "why": "error"
+    },
+    {
+      "where": "LP - Average Scores (School-Level)",
+      "why": "error"
+    },
+    {
+      "where": "LP - Average Scores (School-Level)",
+      "why": "error"
+    },
+    {
+      "where": "LP - Average Scores (School-Level)",
+      "why": "error"
+    },
+    {
+      "where": "LP - Average Scores (School-Level)",
+      "why": "error"
+    },
+    {
+      "where": "LP - Average Scores (School-Level)",
+      "why": "error"
+    },
+    {
+      "where": "LP - Average Scores (School-Level)",
+      "why": "error"
+    },
+    {
+      "where": "LP - Composite Cohort Over Time",
+      "why": "error"
+    },
+    {
+      "where": "LP - Composite Cohort Over Time",
+      "why": "error"
+    },
+    {
+      "where": "LP - Composite Cohort Over Time",
+      "why": "error"
+    },
+    {
+      "where": "LP - Composite Cohort Over Time",
+      "why": "error"
+    },
+    {
+      "where": "LP - Composite Cohort Over Time",
+      "why": "error"
+    },
+    {
+      "where": "LP - Composite Over Time",
+      "why": "error"
+    },
+    {
+      "where": "LP - Composite Over Time",
+      "why": "error"
+    },
+    {
+      "where": "LP - Composite Over Time",
+      "why": "error"
+    },
+    {
+      "where": "LP - Composite Over Time",
+      "why": "error"
+    },
+    {
+      "where": "LP - Composite Over Time",
+      "why": "error"
+    },
+    {
+      "where": "LP - Composite Over Time",
+      "why": "error"
+    },
+    {
+      "where": "LP - Composite Over Time",
+      "why": "error"
+    },
+    {
+      "where": "LP - Composite Over Time",
+      "why": "error"
+    },
+    {
+      "where": "LP - Participation Rates by Region (Benchmark windows)",
+      "why": "error"
+    },
+    {
+      "where": "LP - Participation Rates by Region (Benchmark windows)",
+      "why": "error"
+    },
+    {
+      "where": "LP - Participation Rates by Region (Benchmark windows)",
+      "why": "error"
+    },
+    {
+      "where": "LP - Participation Rates by Region (Benchmark windows)",
+      "why": "error"
+    },
+    {
+      "where": "LP - Participation Rates by Region (Benchmark windows)",
+      "why": "error"
+    },
+    {
+      "where": "LP - Participation Rates by Region (Benchmark windows)",
+      "why": "error"
+    },
+    {
+      "where": "LP - Participation Rates by Region (current PM round)",
+      "why": "error"
+    },
+    {
+      "where": "LP - Participation Rates by Region (current PM round)",
+      "why": "error"
+    },
+    {
+      "where": "LP - Participation Rates by Region (current PM round)",
+      "why": "error"
+    },
+    {
+      "where": "LP - Participation Rates by Region (current PM round)",
+      "why": "error"
+    },
+    {
+      "where": "LP - Participation Rates by Region (current PM round)",
+      "why": "error"
+    },
+    {
+      "where": "LP - Participation Rates by Region (current PM round)",
+      "why": "error"
+    },
+    {
+      "where": "LP - Participation Rates by School (Benchmark windows)",
+      "why": "error"
+    },
+    {
+      "where": "LP - Participation Rates by School (Benchmark windows)",
+      "why": "error"
+    },
+    {
+      "where": "LP - Participation Rates by School (Benchmark windows)",
+      "why": "error"
+    },
+    {
+      "where": "LP - Participation Rates by School (Benchmark windows)",
+      "why": "error"
+    },
+    {
+      "where": "LP - Participation Rates by School (Benchmark windows)",
+      "why": "error"
+    },
+    {
+      "where": "LP - Participation Rates by School (Benchmark windows)",
+      "why": "error"
+    },
+    {
+      "where": "LP - Participation Rates by School (Benchmark windows)",
+      "why": "error"
+    },
+    {
+      "where": "LP - Participation Rates by School (current PM round)",
+      "why": "error"
+    },
+    {
+      "where": "LP - Participation Rates by School (current PM round)",
+      "why": "error"
+    },
+    {
+      "where": "LP - Participation Rates by School (current PM round)",
+      "why": "error"
+    },
+    {
+      "where": "LP - Participation Rates by School (current PM round)",
+      "why": "error"
+    },
+    {
+      "where": "LP - Participation Rates by School (current PM round)",
+      "why": "error"
+    },
+    {
+      "where": "LP - Participation Rates by School (current PM round)",
+      "why": "error"
+    },
+    {
+      "where": "LP - Participation Rates by School (current PM round)",
+      "why": "error"
+    },
+    {
+      "where": "LP - Report Card Audit",
+      "why": "error"
+    },
+    {
+      "where": "LP - Report Card Audit",
+      "why": "error"
+    },
+    {
+      "where": "LP - Report Card Audit",
+      "why": "error"
+    },
+    {
+      "where": "LP - Report Card Audit",
+      "why": "error"
+    },
+    {
+      "where": "LP - Report Card Audit",
+      "why": "error"
+    },
+    {
+      "where": "LP - Report Card Audit",
+      "why": "error"
+    },
+    {
+      "where": "LP - Report Card Audit",
+      "why": "error"
+    },
+    {
+      "where": "LP - Report Card Audit",
+      "why": "error"
+    },
+    {
+      "where": "LP - Report Card Audit",
+      "why": "error"
+    },
+    {
+      "where": "LP - Report Card Audit",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview BM - Admin Benchmark Student Mobility Report - Region",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview BM - Admin Benchmark Student Mobility Report - Region",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview BM - Admin Benchmark Student Mobility Report - Region",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview BM - Admin Benchmark Student Mobility Report - Region",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview BM - Admin Benchmark Student Mobility Report - Region",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview BM - Admin Benchmark Student Mobility Report - Region (students At or Above Benchmark)",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview BM - Admin Benchmark Student Mobility Report - Region (students At or Above Benchmark)",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview BM - Admin Benchmark Student Mobility Report - Region (students At or Above Benchmark)",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview BM - Admin Benchmark Student Mobility Report - Region (students At or Above Benchmark)",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview BM - Admin Benchmark Student Mobility Report - Region (students At or Above Benchmark)",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview BM - Admin Benchmark Student Mobility Report - Region (students Below or Well Below Benchmark)",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview BM - Admin Benchmark Student Mobility Report - Region (students Below or Well Below Benchmark)",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview BM - Admin Benchmark Student Mobility Report - Region (students Below or Well Below Benchmark)",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview BM - Admin Benchmark Student Mobility Report - Region (students Below or Well Below Benchmark)",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview BM - Admin Benchmark Student Mobility Report - Region (students Below or Well Below Benchmark)",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview BM - Admin Benchmark Student Mobility Report - Region (students tested)",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview BM - Admin Benchmark Student Mobility Report - Region (students tested)",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview BM - Admin Benchmark Student Mobility Report - Region (students tested)",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview BM - Admin Benchmark Student Mobility Report - Region (students tested)",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview BM - Admin Benchmark Student Mobility Report - Region (students tested)",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview BM - Admin Benchmark Student Mobility Report - School",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview BM - Admin Benchmark Student Mobility Report - School",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview BM - Admin Benchmark Student Mobility Report - School",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview BM - Admin Benchmark Student Mobility Report - School",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview BM - Admin Benchmark Student Mobility Report - School",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview BM - Admin Benchmark Student Mobility Report - School",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview BM - Admin Benchmark Student Mobility Report - School (students At or Above Benchmark)",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview BM - Admin Benchmark Student Mobility Report - School (students At or Above Benchmark)",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview BM - Admin Benchmark Student Mobility Report - School (students At or Above Benchmark)",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview BM - Admin Benchmark Student Mobility Report - School (students At or Above Benchmark)",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview BM - Admin Benchmark Student Mobility Report - School (students At or Above Benchmark)",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview BM - Admin Benchmark Student Mobility Report - School (students At or Above Benchmark)",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview BM - Admin Benchmark Student Mobility Report - School (students Below or Well Below Benchmark)",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview BM - Admin Benchmark Student Mobility Report - School (students Below or Well Below Benchmark)",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview BM - Admin Benchmark Student Mobility Report - School (students Below or Well Below Benchmark)",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview BM - Admin Benchmark Student Mobility Report - School (students Below or Well Below Benchmark)",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview BM - Admin Benchmark Student Mobility Report - School (students Below or Well Below Benchmark)",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview BM - Admin Benchmark Student Mobility Report - School (students Below or Well Below Benchmark)",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview BM - Admin Benchmark Student Mobility Report - School (students tested)",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview BM - Admin Benchmark Student Mobility Report - School (students tested)",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview BM - Admin Benchmark Student Mobility Report - School (students tested)",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview BM - Admin Benchmark Student Mobility Report - School (students tested)",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview BM - Admin Benchmark Student Mobility Report - School (students tested)",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview BM - Admin Benchmark Student Mobility Report - School (students tested)",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview BM - Composite Performance Growth by School (BOY to MOY)",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview BM - Composite Performance Growth by School (BOY to MOY)",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview BM - Composite Performance Growth by School (BOY to MOY)",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview BM - Composite Performance Growth by School (BOY to MOY)",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview BM - Composite Performance Growth by School (BOY to MOY)",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview BM - Composite Performance Growth by School (BOY to MOY)",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview BM - Composite Performance Growth by School (BOY to MOY)",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview BM - Composite Performance Growth by School (BOY to MOY)",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview BM - Composite Performance Growth by School (BOY to MOY)",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview BM - Composite Performance Growth by School (BOY to MOY)",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview BM - Composite Performance Growth by School (BOY to MOY)",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview BM - Composite Performance Growth by School (BOY to MOY)",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview BM - Composite Performance Growth by School (BOY to MOY)",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview BM - Composite Performance Growth by School (BOY to MOY)",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview BM - Composite Performance Growth by School (BOY to MOY)",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview BM - Composite Performance Growth by School (BOY to MOY)",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview BM - Composite Performance Growth by School (BOY to MOY)",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview BM - Composite Performance Growth by School (BOY to MOY)",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview BM - Composite Performance Growth by School (BOY to MOY)",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview BM - Composite Performance by School",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview BM - Composite Performance by School",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview BM - Composite Performance by School",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview BM - Composite Performance by School",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview BM - Composite Performance by School",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview BM - Composite Performance by School",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview BM - Composite Performance by School",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview BM - Composite Performance by School",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview BM - Composite Performance by School",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview BM - Composite Performance by School",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview BM - Composite Performance by School",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview BM - Composite Performance by School",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview BM - Composite Performance by School",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview BM - Composite Performance by School",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview BM - Composite Performance by School",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview BM - Composite Performance by School",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview BM - Composite Performance by School",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview BM - Composite Performance by School",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview BM - Demographics",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview BM - Demographics",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview BM - Demographics",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview BM - Demographics",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview BM - Demographics",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview BM - Demographics",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview BM - Demographics",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview BM - Demographics",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview BM - Demographics",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview BM - Demographics",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview BM - Demographics",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview BM - Demographics",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview BM - Demographics",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview BM - Demographics",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview BM - Demographics",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview BM - Demographics",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview BM - Demographics",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview BM - Demographics",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview PM - Student Count",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview PM - Student Count",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview PM - Student Count",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview PM - Student Count",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview PM - Student Count",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview PM - Student Count",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview PM - Student Count",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview PM - Student Count",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview PM - Student Count",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview PM - Student Count",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview PM - Student Count",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview PM - Student Count",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview PM Aim - BAN 1",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview PM Aim - BAN 1",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview PM Aim - BAN 1",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview PM Aim - BAN 1",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview PM Aim - BAN 1",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview PM Aim - BAN 1",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview PM Aim - BAN 1",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview PM Aim - BAN 1",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview PM Aim - BAN 1",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview PM Aim - BAN 1",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview PM Aim - BAN 1",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview PM Aim - BAN 1",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview PM Aim - BAN 1",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview PM Aim - BAN 1",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview PM Aim - BAN 2",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview PM Aim - BAN 2",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview PM Aim - BAN 2",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview PM Aim - BAN 2",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview PM Aim - BAN 2",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview PM Aim - BAN 2",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview PM Aim - BAN 2",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview PM Aim - BAN 2",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview PM Aim - BAN 2",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview PM Aim - BAN 2",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview PM Aim - BAN 2",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview PM Aim - BAN 2",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview PM Aim - BAN 2",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview PM Aim - BAN 2",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview PM Aim - BAN 3",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview PM Aim - BAN 3",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview PM Aim - BAN 3",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview PM Aim - BAN 3",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview PM Aim - BAN 3",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview PM Aim - BAN 3",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview PM Aim - BAN 3",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview PM Aim - BAN 3",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview PM Aim - BAN 3",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview PM Aim - BAN 3",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview PM Aim - BAN 3",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview PM Aim - BAN 3",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview PM Aim - BAN 3",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview PM Aim - BAN 3",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview PM Aim - BAN 4",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview PM Aim - BAN 4",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview PM Aim - BAN 4",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview PM Aim - BAN 4",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview PM Aim - BAN 4",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview PM Aim - BAN 4",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview PM Aim - BAN 4",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview PM Aim - BAN 4",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview PM Aim - BAN 4",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview PM Aim - BAN 4",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview PM Aim - BAN 4",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview PM Aim - BAN 4",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview PM Aim - BAN 4",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview PM Aim - BAN 4",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview PM Aim - BAN 5",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview PM Aim - BAN 5",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview PM Aim - BAN 5",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview PM Aim - BAN 5",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview PM Aim - BAN 5",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview PM Aim - BAN 5",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview PM Aim - BAN 5",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview PM Aim - BAN 5",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview PM Aim - BAN 5",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview PM Aim - BAN 5",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview PM Aim - BAN 5",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview PM Aim - BAN 5",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview PM Aim - BAN 5",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview PM Aim - BAN 5",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview PM Aim - BAN 7",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview PM Aim - BAN 7",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview PM Aim - BAN 7",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview PM Aim - BAN 7",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview PM Aim - BAN 7",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview PM Aim - BAN 7",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview PM Aim - BAN 7",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview PM Aim - BAN 7",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview PM Aim - BAN 7",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview PM Aim - BAN 7",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview PM Aim - BAN 7",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview PM Aim - BAN 7",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview PM Aim - BAN 7",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview PM Aim - BAN 7",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview PM Aim - Bars",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview PM Aim - Bars",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview PM Aim - Bars",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview PM Aim - Bars",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview PM Aim - Bars",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview PM Aim - Bars",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview PM Aim - Bars",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview PM Aim - Bars",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview PM Aim - Bars",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview PM Aim - Bars",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview PM Aim - Bars",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview PM Aim - Bars",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview PM Aim - Repeat Misses",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview PM Aim - Repeat Misses",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview PM Aim - Repeat Misses",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview PM Aim - Repeat Misses",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview PM Aim - Repeat Misses",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview PM Aim - Repeat Misses",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview PM Aim - Repeat Misses",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview PM Aim - Repeat Misses",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview PM Aim - Repeat Misses",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview PM Aim - Repeat Misses",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview PM Aim - Repeat Misses",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview PM Aim - Repeat Misses",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview PM Aim - Repeat Misses",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview PM Aim - Trend",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview PM Aim - Trend",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview PM Aim - Trend",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview PM Aim - Trend",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview PM Aim - Trend",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview PM Aim - Trend",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview PM Aim - Trend",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview PM Aim - Trend",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview PM Aim - Trend",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview PM Aim - Trend",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview PM Aim - Trend",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview PM Aim - Trend",
+      "why": "error"
+    },
+    {
+      "where": "Region Overview PM Aim - Trend",
+      "why": "error"
+    },
+    {
+      "where": "School Overview BM - Composite Performance Growth by Teacher (BOY to MOY)",
+      "why": "error"
+    },
+    {
+      "where": "School Overview BM - Composite Performance Growth by Teacher (BOY to MOY)",
+      "why": "error"
+    },
+    {
+      "where": "School Overview BM - Composite Performance Growth by Teacher (BOY to MOY)",
+      "why": "error"
+    },
+    {
+      "where": "School Overview BM - Composite Performance Growth by Teacher (BOY to MOY)",
+      "why": "error"
+    },
+    {
+      "where": "School Overview BM - Composite Performance Growth by Teacher (BOY to MOY)",
+      "why": "error"
+    },
+    {
+      "where": "School Overview BM - Composite Performance Growth by Teacher (BOY to MOY)",
+      "why": "error"
+    },
+    {
+      "where": "School Overview BM - Composite Performance Growth by Teacher (BOY to MOY)",
+      "why": "error"
+    },
+    {
+      "where": "School Overview BM - Composite Performance Growth by Teacher (BOY to MOY)",
+      "why": "error"
+    },
+    {
+      "where": "School Overview BM - Composite Performance Growth by Teacher (BOY to MOY)",
+      "why": "error"
+    },
+    {
+      "where": "School Overview BM - Composite Performance Growth by Teacher (BOY to MOY)",
+      "why": "error"
+    },
+    {
+      "where": "School Overview BM - Composite Performance Growth by Teacher (BOY to MOY)",
+      "why": "error"
+    },
+    {
+      "where": "School Overview BM - Composite Performance Growth by Teacher (BOY to MOY)",
+      "why": "error"
+    },
+    {
+      "where": "School Overview BM - Composite Performance Growth by Teacher (BOY to MOY)",
+      "why": "error"
+    },
+    {
+      "where": "School Overview BM - Participation for School",
+      "why": "error"
+    },
+    {
+      "where": "School Overview BM - Participation for School",
+      "why": "error"
+    },
+    {
+      "where": "School Overview BM - Participation for School",
+      "why": "error"
+    },
+    {
+      "where": "School Overview BM - Participation for School",
+      "why": "error"
+    },
+    {
+      "where": "School Overview BM - Participation for School",
+      "why": "error"
+    },
+    {
+      "where": "School Overview BM - Participation for School",
+      "why": "error"
+    },
+    {
+      "where": "School Overview BM - Participation for School",
+      "why": "error"
+    },
+    {
+      "where": "School Overview BM - Participation for School",
+      "why": "error"
+    },
+    {
+      "where": "School Overview BM - Participation for School",
+      "why": "error"
+    },
+    {
+      "where": "School Overview BM - Participation for School",
+      "why": "error"
+    },
+    {
+      "where": "School Overview BM - Participation for School",
+      "why": "error"
+    },
+    {
+      "where": "School Overview BM - Participation for School",
+      "why": "error"
+    },
+    {
+      "where": "School Overview BM - Performance",
+      "why": "error"
+    },
+    {
+      "where": "School Overview BM - Performance",
+      "why": "error"
+    },
+    {
+      "where": "School Overview BM - Performance",
+      "why": "error"
+    },
+    {
+      "where": "School Overview BM - Performance",
+      "why": "error"
+    },
+    {
+      "where": "School Overview BM - Performance",
+      "why": "error"
+    },
+    {
+      "where": "School Overview BM - Performance",
+      "why": "error"
+    },
+    {
+      "where": "School Overview BM - Performance",
+      "why": "error"
+    },
+    {
+      "where": "School Overview BM - Performance",
+      "why": "error"
+    },
+    {
+      "where": "School Overview BM - Performance",
+      "why": "error"
+    },
+    {
+      "where": "School Overview BM - Performance",
+      "why": "error"
+    },
+    {
+      "where": "School Overview BM - Performance",
+      "why": "error"
+    },
+    {
+      "where": "School Overview BM - Performance",
+      "why": "error"
+    },
+    {
+      "where": "School Overview BM - Performance",
+      "why": "error"
+    },
+    {
+      "where": "School Overview BM - Performance",
+      "why": "error"
+    },
+    {
+      "where": "School Overview BM - Performance",
+      "why": "error"
+    },
+    {
+      "where": "School Overview BM - Performance",
+      "why": "error"
+    },
+    {
+      "where": "School Overview BM - Performance",
+      "why": "error"
+    },
+    {
+      "where": "School Overview BM - Performance",
+      "why": "error"
+    },
+    {
+      "where": "School Overview BM - Performance",
+      "why": "error"
+    },
+    {
+      "where": "School Overview BM - Performance",
+      "why": "error"
+    }
+  ],
+  "entries": {
+    "Region Overview PM Aim - BAN 1": {
+      "checked_on": "2026-12-24",
+      "state": "fail",
+      "reasons": ["filter_values", "rule_out_of_range"],
+      "measures": ["student_assessment_expectations_view.pct_aimline_meeting"],
+      "sliced_by": [
+        "Academic Year",
+        "Grade Level ",
+        "Granularity Options",
+        "Expected Test (copy)",
+        "Region",
+        "School  ",
+        "504",
+        "NJ Student Tier",
+        "Aimline Cohort Level"
+      ],
+      "missing_in_cube": [
+        "Model Type",
+        "Enroll Status",
+        "Expected Round Selection",
+        "SIPPS",
+        "ML",
+        "Advisory",
+        "GT",
+        "Has IEP",
+        "MTSS Enrollment"
+      ],
+      "rules_fingerprint": "8734ff393b33e38f",
+      "fingerprints": {
+        "student_assessment_expectations_view.pct_aimline_meeting": "e6e3ca5c27356ce2"
+      },
+      "mart_fingerprints": {
+        "student_assessment_expectations_view.pct_aimline_meeting": "33d451b49edcac653e01668096d1dba665495a77"
+      }
+    },
+    "Region Overview PM Aim - BAN 2": {
+      "checked_on": "2026-12-24",
+      "state": "fail",
+      "reasons": ["filter_values", "rule_out_of_range"],
+      "measures": ["student_assessment_expectations_view.pct_aimline_below"],
+      "sliced_by": [
+        "Academic Year",
+        "Grade Level ",
+        "Granularity Options",
+        "Expected Test (copy)",
+        "Region",
+        "School  ",
+        "504",
+        "NJ Student Tier",
+        "Aimline Cohort Level"
+      ],
+      "missing_in_cube": [
+        "Model Type",
+        "Enroll Status",
+        "Expected Round Selection",
+        "SIPPS",
+        "ML",
+        "Advisory",
+        "GT",
+        "Has IEP",
+        "MTSS Enrollment"
+      ],
+      "rules_fingerprint": "8734ff393b33e38f",
+      "fingerprints": {
+        "student_assessment_expectations_view.pct_aimline_below": "fe8ca4d3da55ed83"
+      },
+      "mart_fingerprints": {
+        "student_assessment_expectations_view.pct_aimline_below": "33d451b49edcac653e01668096d1dba665495a77"
+      }
+    },
+    "Region Overview PM Aim - BAN 3": {
+      "checked_on": "2026-12-24",
+      "state": "fail",
+      "reasons": [
+        "filter_values",
+        "combinations",
+        "hidden_at_student_level",
+        "rule_out_of_range"
+      ],
+      "measures": [
+        "student_assessment_expectations_view.pct_aimline_two_rounds_below"
+      ],
+      "sliced_by": [
+        "Academic Year",
+        "Grade Level ",
+        "Granularity Options",
+        "Expected Test (copy)",
+        "Region",
+        "School  ",
+        "504",
+        "NJ Student Tier",
+        "Aimline Cohort Level"
+      ],
+      "missing_in_cube": [
+        "Model Type",
+        "Enroll Status",
+        "Expected Round Selection",
+        "SIPPS",
+        "ML",
+        "Advisory",
+        "GT",
+        "Has IEP",
+        "MTSS Enrollment"
+      ],
+      "rules_fingerprint": "8734ff393b33e38f",
+      "fingerprints": {
+        "student_assessment_expectations_view.pct_aimline_two_rounds_below": "d996fee48bdc7ce8"
+      },
+      "mart_fingerprints": {
+        "student_assessment_expectations_view.pct_aimline_two_rounds_below": "33d451b49edcac653e01668096d1dba665495a77"
+      }
+    },
+    "Region Overview PM Aim - BAN 4": {
+      "checked_on": "2026-12-24",
+      "state": "fail",
+      "reasons": ["filter_values", "rule_out_of_range"],
+      "measures": [
+        "student_assessment_expectations_view.pct_aimline_meeting_not_yet_benchmark"
+      ],
+      "sliced_by": [
+        "Academic Year",
+        "Grade Level ",
+        "Granularity Options",
+        "Expected Test (copy)",
+        "Region",
+        "School  ",
+        "504",
+        "NJ Student Tier",
+        "Aimline Cohort Level"
+      ],
+      "missing_in_cube": [
+        "Model Type",
+        "Enroll Status",
+        "Expected Round Selection",
+        "SIPPS",
+        "ML",
+        "Advisory",
+        "GT",
+        "Has IEP",
+        "MTSS Enrollment"
+      ],
+      "rules_fingerprint": "8734ff393b33e38f",
+      "fingerprints": {
+        "student_assessment_expectations_view.pct_aimline_meeting_not_yet_benchmark": "04c6162b779a2253"
+      },
+      "mart_fingerprints": {
+        "student_assessment_expectations_view.pct_aimline_meeting_not_yet_benchmark": "33d451b49edcac653e01668096d1dba665495a77"
+      }
+    },
+    "Region Overview PM Aim - BAN 7": {
+      "checked_on": "2026-12-24",
+      "state": "fail",
+      "reasons": ["filter_values", "rule_out_of_range"],
+      "measures": [
+        "student_assessment_expectations_view.pct_aimline_not_tested"
+      ],
+      "sliced_by": [
+        "Academic Year",
+        "Grade Level ",
+        "Granularity Options",
+        "Expected Test (copy)",
+        "Region",
+        "School  ",
+        "504",
+        "NJ Student Tier",
+        "Aimline Cohort Level"
+      ],
+      "missing_in_cube": [
+        "Model Type",
+        "Enroll Status",
+        "Expected Round Selection",
+        "SIPPS",
+        "ML",
+        "Advisory",
+        "GT",
+        "Has IEP",
+        "MTSS Enrollment"
+      ],
+      "rules_fingerprint": "8734ff393b33e38f",
+      "fingerprints": {
+        "student_assessment_expectations_view.pct_aimline_not_tested": "7bdf66f65843d356"
+      },
+      "mart_fingerprints": {
+        "student_assessment_expectations_view.pct_aimline_not_tested": "33d451b49edcac653e01668096d1dba665495a77"
+      }
+    },
+    "Region Overview PM Aim - Bars": {
+      "checked_on": "2026-12-24",
+      "state": "fail",
+      "reasons": ["filter_values", "rule_out_of_range"],
+      "measures": [
+        "student_assessment_expectations_view.count_aimline_students"
+      ],
+      "sliced_by": [
+        "student_assessment_expectations_view.progress_goal_category",
+        "student_assessment_expectations_view.abbreviation",
+        "Academic Year",
+        "Grade Level ",
+        "Granularity Options",
+        "Expected Test (copy)",
+        "Region",
+        "School  ",
+        "504",
+        "NJ Student Tier",
+        "Aimline Cohort Level"
+      ],
+      "missing_in_cube": [
+        "Model Type",
+        "Enroll Status",
+        "Expected Round Selection",
+        "SIPPS",
+        "ML",
+        "Advisory",
+        "GT",
+        "Has IEP",
+        "MTSS Enrollment"
+      ],
+      "rules_fingerprint": "8734ff393b33e38f",
+      "fingerprints": {
+        "student_assessment_expectations_view.count_aimline_students": "97eb8a164dcff8ca"
+      },
+      "mart_fingerprints": {
+        "student_assessment_expectations_view.count_aimline_students": "33d451b49edcac653e01668096d1dba665495a77"
+      }
+    },
+    "Region Overview PM Aim - Repeat Misses": {
+      "checked_on": "2026-12-24",
+      "state": "fail",
+      "reasons": ["filter_values", "rule_out_of_range"],
+      "measures": [
+        "student_assessment_expectations_view.pct_aimline_two_rounds_below"
+      ],
+      "sliced_by": [
+        "student_assessment_expectations_view.response_type_code",
+        "Academic Year",
+        "Grade Level ",
+        "Expected Test (copy)",
+        "Region",
+        "School  ",
+        "504",
+        "NJ Student Tier",
+        "Aimline Cohort Level"
+      ],
+      "missing_in_cube": [
+        "Model Type",
+        "Enroll Status",
+        "Expected Round Selection",
+        "SIPPS",
+        "ML",
+        "Advisory",
+        "GT",
+        "Has IEP",
+        "MTSS Enrollment",
+        "AL Repeat Miss Share"
+      ],
+      "rules_fingerprint": "8734ff393b33e38f",
+      "fingerprints": {
+        "student_assessment_expectations_view.pct_aimline_two_rounds_below": "d996fee48bdc7ce8"
+      },
+      "mart_fingerprints": {
+        "student_assessment_expectations_view.pct_aimline_two_rounds_below": "33d451b49edcac653e01668096d1dba665495a77"
+      }
+    },
+    "Region Overview PM Aim - Trend": {
+      "checked_on": "2026-12-24",
+      "state": "fail",
+      "reasons": ["filter_values", "rule_out_of_range"],
+      "measures": [
+        "student_assessment_expectations_view.count_aimline_students"
+      ],
+      "sliced_by": [
+        "student_assessment_expectations_view.progress_goal_category",
+        "student_assessment_expectations_view.pm_round_number",
+        "Academic Year",
+        "Grade Level ",
+        "Granularity Options",
+        "Region",
+        "School  ",
+        "504",
+        "NJ Student Tier",
+        "Aimline Cohort Level",
+        "Expected Test"
+      ],
+      "missing_in_cube": [
+        "Model Type",
+        "Enroll Status",
+        "Expected Round Selection",
+        "SIPPS",
+        "ML",
+        "Advisory",
+        "GT",
+        "Has IEP",
+        "MTSS Enrollment",
+        "Category Status",
+        "Expected Test (copy)"
+      ],
+      "rules_fingerprint": "8734ff393b33e38f",
+      "fingerprints": {
+        "student_assessment_expectations_view.count_aimline_students": "97eb8a164dcff8ca"
+      },
+      "mart_fingerprints": {
+        "student_assessment_expectations_view.count_aimline_students": "33d451b49edcac653e01668096d1dba665495a77"
+      }
+    },
+    "Region Overview PM - Student Count": {
+      "checked_on": "2026-12-24",
+      "state": "pass",
+      "reasons": [],
+      "measures": ["student_assessment_expectations_view.count_pm_expected"],
+      "sliced_by": [
+        "Academic Year",
+        "Region",
+        "Grade Level ",
+        "School Name",
+        "504",
+        "NJ Student Tier",
+        "Tutoring NJ"
+      ],
+      "missing_in_cube": [
+        "Model Type",
+        "Enroll Status",
+        "Expected Round Selection",
+        "Has IEP",
+        "MTSS Enrollment",
+        "SIPPS",
+        "ML",
+        "Grade Level"
+      ],
+      "rules_fingerprint": "8734ff393b33e38f",
+      "fingerprints": {
+        "student_assessment_expectations_view.count_pm_expected": "18857d0e021dda29"
+      },
+      "mart_fingerprints": {
+        "student_assessment_expectations_view.count_pm_expected": "33d451b49edcac653e01668096d1dba665495a77"
+      }
+    },
+    "School Overview BM - Participation for School": {
+      "checked_on": "2026-12-24",
+      "state": "pass",
+      "reasons": [],
+      "measures": ["student_assessment_expectations_view.pct_tested"],
+      "sliced_by": [
+        "student_assessment_expectations_view.administration_period",
+        "Academic Year",
+        "School Name",
+        "Expected Test (copy)",
+        "Grade Level ",
+        "504",
+        "NJ Student Tier"
+      ],
+      "missing_in_cube": [
+        "Model Type",
+        "Enroll Status",
+        "LEP",
+        "GT",
+        "Has IEP",
+        "MTSS Enrollment",
+        "HOS",
+        "SIPPS",
+        "Grade Level"
+      ],
+      "rules_fingerprint": "35e99eea77909302",
+      "fingerprints": {
+        "student_assessment_expectations_view.pct_tested": "811e49ea202d3640"
+      },
+      "mart_fingerprints": {
+        "student_assessment_expectations_view.pct_tested": "33d451b49edcac653e01668096d1dba665495a77"
+      }
+    },
+    "LP - Participation Rates by Region (Benchmark windows)": {
+      "checked_on": "2026-12-24",
+      "state": "fail",
+      "reasons": ["hidden_at_student_level"],
+      "measures": ["student_assessment_expectations_view.pct_tested"],
+      "sliced_by": [
+        "student_assessment_expectations_view.region_name",
+        "Academic Year",
+        "Region",
+        "Is SIPPS",
+        "Grade Level"
+      ],
+      "missing_in_cube": [
+        "Enroll Status",
+        "Participation Group",
+        "Expected Round Selection"
+      ],
+      "rules_fingerprint": "29b22d0aa3566b40",
+      "fingerprints": {
+        "student_assessment_expectations_view.pct_tested": "811e49ea202d3640"
+      },
+      "mart_fingerprints": {
+        "student_assessment_expectations_view.pct_tested": "33d451b49edcac653e01668096d1dba665495a77"
+      }
+    },
+    "LP - Participation Rates by School (Benchmark windows)": {
+      "checked_on": "2026-12-24",
+      "state": "fail",
+      "reasons": ["filter_values", "hidden_at_student_level"],
+      "measures": ["student_assessment_expectations_view.pct_tested"],
+      "sliced_by": [
+        "student_assessment_expectations_view.abbreviation",
+        "student_assessment_expectations_view.grade_level",
+        "Academic Year",
+        "Region",
+        "Is SIPPS"
+      ],
+      "missing_in_cube": [
+        "Enroll Status",
+        "Participation Group",
+        "Expected Round Selection",
+        "LP - Column #1",
+        "LP - Column #2"
+      ],
+      "rules_fingerprint": "29b22d0aa3566b40",
+      "fingerprints": {
+        "student_assessment_expectations_view.pct_tested": "811e49ea202d3640"
+      },
+      "mart_fingerprints": {
+        "student_assessment_expectations_view.pct_tested": "33d451b49edcac653e01668096d1dba665495a77"
+      }
+    },
+    "LP - Participation Rates by Region (current PM round)": {
+      "checked_on": "2026-12-24",
+      "state": "pass",
+      "reasons": [],
+      "measures": ["student_assessment_expectations_view.pct_pm_tested"],
+      "sliced_by": [
+        "student_assessment_expectations_view.region_name",
+        "Academic Year",
+        "Region",
+        "Is SIPPS",
+        "Grade Level"
+      ],
+      "missing_in_cube": [
+        "Enroll Status",
+        "Participation Group",
+        "Expected Round Selection"
+      ],
+      "rules_fingerprint": "35e9d34dc50a9156",
+      "fingerprints": {
+        "student_assessment_expectations_view.pct_pm_tested": "1247a9c2bd1c6d35"
+      },
+      "mart_fingerprints": {
+        "student_assessment_expectations_view.pct_pm_tested": "33d451b49edcac653e01668096d1dba665495a77"
+      }
+    },
+    "LP - Participation Rates by School (current PM round)": {
+      "checked_on": "2026-12-24",
+      "state": "pass",
+      "reasons": [],
+      "measures": ["student_assessment_expectations_view.pct_pm_tested"],
+      "sliced_by": [
+        "student_assessment_expectations_view.abbreviation",
+        "student_assessment_expectations_view.grade_level",
+        "Academic Year",
+        "Region",
+        "Is SIPPS"
+      ],
+      "missing_in_cube": [
+        "Enroll Status",
+        "Participation Group",
+        "Expected Round Selection",
+        "LP - Column #1",
+        "LP - Column #2"
+      ],
+      "rules_fingerprint": "35e9d34dc50a9156",
+      "fingerprints": {
+        "student_assessment_expectations_view.pct_pm_tested": "1247a9c2bd1c6d35"
+      },
+      "mart_fingerprints": {
+        "student_assessment_expectations_view.pct_pm_tested": "33d451b49edcac653e01668096d1dba665495a77"
+      }
+    },
+    "Region Overview BM - Admin Benchmark Student Mobility Report - Region": {
+      "checked_on": "2026-12-22",
+      "state": "pass",
+      "reasons": [],
+      "measures": ["student_assessment_goals_view.sum_region_students_needed"],
+      "sliced_by": [
+        "student_assessment_goals_view.region_name",
+        "student_assessment_goals_view.administration_period",
+        "student_assessment_goals_view.grade_level",
+        "Academic Year",
+        "Region"
+      ],
+      "missing_in_cube": [
+        "Assessment Type",
+        "Model Type",
+        "Benchmark Season",
+        "Measure Names",
+        "Admin Benchmark Tracker Selector"
+      ],
+      "fingerprints": {
+        "student_assessment_goals_view.sum_region_students_needed": "f6b0ad2f8455d317"
+      },
+      "mart_fingerprints": {
+        "student_assessment_goals_view.sum_region_students_needed": "ba82f6b4a266e8fd8ded11c2489597a148de5e10"
+      }
+    },
+    "Region Overview BM - Admin Benchmark Student Mobility Report - School": {
+      "checked_on": "2026-12-22",
+      "state": "pass",
+      "reasons": [],
+      "measures": ["student_assessment_goals_view.sum_school_students_needed"],
+      "sliced_by": [
+        "student_assessment_goals_view.abbreviation",
+        "student_assessment_goals_view.administration_period",
+        "student_assessment_goals_view.grade_level",
+        "Academic Year",
+        "Region",
+        "School  "
+      ],
+      "missing_in_cube": [
+        "Assessment Type",
+        "Model Type",
+        "Benchmark Season",
+        "Measure Names",
+        "Admin Benchmark Tracker Selector"
+      ],
+      "fingerprints": {
+        "student_assessment_goals_view.sum_school_students_needed": "bdf8af9953a1e424"
+      },
+      "mart_fingerprints": {
+        "student_assessment_goals_view.sum_school_students_needed": "ba82f6b4a266e8fd8ded11c2489597a148de5e10"
+      }
+    }
+  }
+}

@@ -1,0 +1,4769 @@
+key: lit_dashboard
+workbook: 72b16a4a-b3a9-47e5-bdff-ae641d9ee9e6
+views:
+  - student_assessment_expectations_view
+  - student_assessment_scores_view
+  - student_assessment_goals_view
+owner_role: Teaching & Learning
+# trunk-ignore(gitleaks/asana-client-id): an Asana task id, not a secret
+asana_task: "1213823922716082"
+raw_members:
+  student_assessment_expectations_view: student_assessment_expectations_view.assessment_expectation_key
+  student_assessment_scores_view: student_assessment_scores_view.assessment_score_key
+# A run limits the scores fact to the check's academic year once each sheet's
+# default cells show the limit changes nothing (see compare.prune).
+prune:
+  - {
+      table: kipptaf_marts.fct_assessment_scores_enrollment_scoped,
+      column: assessment_date_key,
+    }
+sheets:
+  - name: Region Overview PM Aim - BAN 1
+    measure: pct_aimline_meeting
+    # Model Type, Enroll Status and Expected Round Selection have no Cube
+    # member that takes the same values, so their published defaults are fixed
+    # logic on each side: the SQL's WHERE, and the Cube query's filters.
+    cube_query:
+      measures: [student_assessment_expectations_view.pct_aimline_meeting]
+      filters:
+        - member: student_assessment_expectations_view.enrollment_status
+          operator: equals
+          values: [Currently Enrolled]
+        - member: student_assessment_expectations_view.is_current_administration
+          operator: equals
+          values: ["true"]
+    sql: |-
+      SELECT 'all' AS __all{dims},
+        COUNT(DISTINCT IF(aimline_category IN ('Meeting Aimline, Not Yet at Benchmark', 'Meeting Aimline, Meeting Benchmark'), student_number, NULL))
+          / NULLIF(COUNT(DISTINCT student_number), 0) AS value
+      FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
+      WHERE model_type = 'Aimline' AND enroll_status = 0
+        AND expected_round_selection = 'Current' AND {where}
+      GROUP BY __all{dims}
+    keys: []
+    decimals: 1
+    percent: true
+    export_names: { value: BAN 1 - Rate }
+    filters:
+      - {
+          caption: Academic Year,
+          column: academic_year,
+          member: student_assessment_expectations_view.academic_year,
+          values: ["2026"],
+        }
+      - {
+          caption: "Grade Level ",
+          column: grade_level,
+          member: student_assessment_expectations_view.grade_level,
+          values: ["3", "4", "5", "6", "7", "8"],
+        }
+      - {
+          caption: Granularity Options,
+          column: expected_measure_standard,
+          member: student_assessment_expectations_view.response_type_code,
+          values: [Reading Accuracy (ORF-Accu)],
+        }
+      - {
+          caption: Expected Test (copy),
+          column: expected_test,
+          member: student_assessment_expectations_view.pm_season,
+          values: [BOY->MOY, MOY->EOY],
+        }
+      - {
+          caption: Region,
+          column: region,
+          member: student_assessment_expectations_view.region_name,
+        }
+      - {
+          caption: "School  ",
+          column: school,
+          member: student_assessment_expectations_view.abbreviation,
+        }
+      - {
+          caption: "504",
+          column: is_504,
+          member: student_assessment_expectations_view.is_504,
+        }
+      - {
+          caption: NJ Student Tier,
+          column: nj_student_tier,
+          member: student_assessment_expectations_view.bucket,
+        }
+      - {
+          caption: Aimline Cohort Level,
+          column: aimline_cohort_level,
+          member: student_assessment_expectations_view.progress_goal_cohort_level,
+        }
+      - { caption: Model Type, column: model_type, member: null }
+      - { caption: Enroll Status, column: enroll_status, member: null }
+      - {
+          caption: Expected Round Selection,
+          column: expected_round_selection,
+          member: null,
+        }
+      - { caption: SIPPS, column: null, member: null }
+      - { caption: ML, column: null, member: null }
+      - { caption: Advisory, column: advisory, member: null }
+      - { caption: GT, column: gifted_and_talented, member: null }
+      - { caption: Has IEP, column: iep_status, member: null }
+      - { caption: MTSS Enrollment, column: mtss_enrollment, member: null }
+    formulas:
+      - number: BAN 1 - Rate
+        dashboard: >-
+          Aimline students whose measure standard reads either Meeting Aimline
+          category, over aimline students expected in the current round.
+        cube: >-
+          pct_aimline_meeting: distinct students the aimline method expects
+          whose progress_goal_category reads either Meeting Aimline category,
+          over count_aimline_students.
+        confirmed_on: 2026-12-22
+        workbook_published: "2026-12-22T10:11:51+00:00"
+        member_fingerprints:
+          student_assessment_expectations_view.pct_aimline_meeting: 4ceec942002ffe8e
+        workbook_fingerprint: e5febebf25a7e9bd
+    rows_sql: |-
+      SELECT student_number{dims}, aimline_category AS value_1
+      FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
+      WHERE model_type = 'Aimline' AND enroll_status = 0
+        AND expected_round_selection = 'Current' AND {where} AND student_number IS NOT NULL
+    student_column: student_number
+    cube_rows_query:
+      dimensions:
+        - student_assessment_expectations_view.lea_student_identifier
+        - student_assessment_expectations_view.progress_goal_category
+      filters:
+        - member: student_assessment_expectations_view.enrollment_status
+          operator: equals
+          values: [Currently Enrolled]
+        - member: student_assessment_expectations_view.is_current_administration
+          operator: equals
+          values: ["true"]
+        - member: student_assessment_expectations_view.is_progress_goal_expected
+          operator: equals
+          values: ["true"]
+    student_member: student_assessment_expectations_view.lea_student_identifier
+
+  - name: Region Overview PM Aim - BAN 2
+    measure: pct_aimline_below
+    # Model Type, Enroll Status and Expected Round Selection have no Cube
+    # member that takes the same values, so their published defaults are fixed
+    # logic on each side: the SQL's WHERE, and the Cube query's filters.
+    cube_query:
+      measures: [student_assessment_expectations_view.pct_aimline_below]
+      filters:
+        - member: student_assessment_expectations_view.enrollment_status
+          operator: equals
+          values: [Currently Enrolled]
+        - member: student_assessment_expectations_view.is_current_administration
+          operator: equals
+          values: ["true"]
+    sql: |-
+      SELECT 'all' AS __all{dims},
+        COUNT(DISTINCT IF(aimline_category = 'Below Aimline', student_number, NULL))
+          / NULLIF(COUNT(DISTINCT student_number), 0) AS value
+      FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
+      WHERE model_type = 'Aimline' AND enroll_status = 0
+        AND expected_round_selection = 'Current' AND {where}
+      GROUP BY __all{dims}
+    keys: []
+    decimals: 1
+    percent: true
+    export_names: { value: BAN 2 - Rate }
+    filters:
+      - {
+          caption: Academic Year,
+          column: academic_year,
+          member: student_assessment_expectations_view.academic_year,
+          values: ["2026"],
+        }
+      - {
+          caption: "Grade Level ",
+          column: grade_level,
+          member: student_assessment_expectations_view.grade_level,
+          values: ["3", "4", "5", "6", "7", "8"],
+        }
+      - {
+          caption: Granularity Options,
+          column: expected_measure_standard,
+          member: student_assessment_expectations_view.response_type_code,
+          values: [Reading Accuracy (ORF-Accu)],
+        }
+      - {
+          caption: Expected Test (copy),
+          column: expected_test,
+          member: student_assessment_expectations_view.pm_season,
+          values: [BOY->MOY, MOY->EOY],
+        }
+      - {
+          caption: Region,
+          column: region,
+          member: student_assessment_expectations_view.region_name,
+        }
+      - {
+          caption: "School  ",
+          column: school,
+          member: student_assessment_expectations_view.abbreviation,
+        }
+      - {
+          caption: "504",
+          column: is_504,
+          member: student_assessment_expectations_view.is_504,
+        }
+      - {
+          caption: NJ Student Tier,
+          column: nj_student_tier,
+          member: student_assessment_expectations_view.bucket,
+        }
+      - {
+          caption: Aimline Cohort Level,
+          column: aimline_cohort_level,
+          member: student_assessment_expectations_view.progress_goal_cohort_level,
+        }
+      - { caption: Model Type, column: model_type, member: null }
+      - { caption: Enroll Status, column: enroll_status, member: null }
+      - {
+          caption: Expected Round Selection,
+          column: expected_round_selection,
+          member: null,
+        }
+      - { caption: SIPPS, column: null, member: null }
+      - { caption: ML, column: null, member: null }
+      - { caption: Advisory, column: advisory, member: null }
+      - { caption: GT, column: gifted_and_talented, member: null }
+      - { caption: Has IEP, column: iep_status, member: null }
+      - { caption: MTSS Enrollment, column: mtss_enrollment, member: null }
+    formulas:
+      - number: BAN 2 - Rate
+        dashboard: >-
+          Aimline students whose measure standard reads Below Aimline, over
+          aimline students expected in the current round.
+        cube: >-
+          pct_aimline_below: count_aimline_below over count_aimline_students.
+        confirmed_on: 2026-12-22
+        workbook_published: "2026-12-22T10:11:51+00:00"
+        member_fingerprints:
+          student_assessment_expectations_view.pct_aimline_below: 034da371eda4c99e
+        workbook_fingerprint: dc11cd08118b2d8a
+    rows_sql: |-
+      SELECT student_number{dims}, aimline_category AS value_1
+      FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
+      WHERE model_type = 'Aimline' AND enroll_status = 0
+        AND expected_round_selection = 'Current' AND {where} AND student_number IS NOT NULL
+    student_column: student_number
+    cube_rows_query:
+      dimensions:
+        - student_assessment_expectations_view.lea_student_identifier
+        - student_assessment_expectations_view.progress_goal_category
+      filters:
+        - member: student_assessment_expectations_view.enrollment_status
+          operator: equals
+          values: [Currently Enrolled]
+        - member: student_assessment_expectations_view.is_current_administration
+          operator: equals
+          values: ["true"]
+        - member: student_assessment_expectations_view.is_progress_goal_expected
+          operator: equals
+          values: ["true"]
+    student_member: student_assessment_expectations_view.lea_student_identifier
+
+  - name: Region Overview PM Aim - BAN 3
+    measure: pct_aimline_two_rounds_below
+    # Model Type, Enroll Status and Expected Round Selection have no Cube
+    # member that takes the same values, so their published defaults are fixed
+    # logic on each side: the SQL's WHERE, and the Cube query's filters.
+    cube_query:
+      measures:
+        [student_assessment_expectations_view.pct_aimline_two_rounds_below]
+      filters:
+        - member: student_assessment_expectations_view.enrollment_status
+          operator: equals
+          values: [Currently Enrolled]
+        - member: student_assessment_expectations_view.is_current_administration
+          operator: equals
+          values: ["true"]
+    sql: |-
+      SELECT 'all' AS __all{dims},
+        COUNT(DISTINCT IF(missed_aimline_consecutive = 1, student_number, NULL))
+          / NULLIF(COUNT(DISTINCT student_number), 0) AS value
+      FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
+      WHERE model_type = 'Aimline' AND enroll_status = 0
+        AND expected_round_selection = 'Current' AND {where}
+      GROUP BY __all{dims}
+    keys: []
+    decimals: 1
+    percent: true
+    export_names: { value: BAN 3 - Rate }
+    filters:
+      - {
+          caption: Academic Year,
+          column: academic_year,
+          member: student_assessment_expectations_view.academic_year,
+          values: ["2026"],
+        }
+      - {
+          caption: "Grade Level ",
+          column: grade_level,
+          member: student_assessment_expectations_view.grade_level,
+          values: ["3", "4", "5", "6", "7", "8"],
+        }
+      - {
+          caption: Granularity Options,
+          column: expected_measure_standard,
+          member: student_assessment_expectations_view.response_type_code,
+          values: [Reading Accuracy (ORF-Accu)],
+        }
+      - {
+          caption: Expected Test (copy),
+          column: expected_test,
+          member: student_assessment_expectations_view.pm_season,
+          values: [BOY->MOY, MOY->EOY],
+        }
+      - {
+          caption: Region,
+          column: region,
+          member: student_assessment_expectations_view.region_name,
+        }
+      - {
+          caption: "School  ",
+          column: school,
+          member: student_assessment_expectations_view.abbreviation,
+        }
+      - {
+          caption: "504",
+          column: is_504,
+          member: student_assessment_expectations_view.is_504,
+        }
+      - {
+          caption: NJ Student Tier,
+          column: nj_student_tier,
+          member: student_assessment_expectations_view.bucket,
+        }
+      - {
+          caption: Aimline Cohort Level,
+          column: aimline_cohort_level,
+          member: student_assessment_expectations_view.progress_goal_cohort_level,
+        }
+      - { caption: Model Type, column: model_type, member: null }
+      - { caption: Enroll Status, column: enroll_status, member: null }
+      - {
+          caption: Expected Round Selection,
+          column: expected_round_selection,
+          member: null,
+        }
+      - { caption: SIPPS, column: null, member: null }
+      - { caption: ML, column: null, member: null }
+      - { caption: Advisory, column: advisory, member: null }
+      - { caption: GT, column: gifted_and_talented, member: null }
+      - { caption: Has IEP, column: iep_status, member: null }
+      - { caption: MTSS Enrollment, column: mtss_enrollment, member: null }
+    formulas:
+      - number: BAN 3 - Rate
+        dashboard: >-
+          Aimline students who missed the aimline two rounds in a row
+          (missed_aimline_consecutive = 1), over aimline students expected in
+          the current round.
+        cube: >-
+          pct_aimline_two_rounds_below: count_aimline_two_rounds_below
+          (measure-standard rows) over count_aimline_students.
+        confirmed_on: 2026-12-22
+        workbook_published: "2026-12-22T10:11:51+00:00"
+        member_fingerprints:
+          student_assessment_expectations_view.pct_aimline_two_rounds_below: 0b07f67f1400774f
+        workbook_fingerprint: abd2c73b9fbaddf6
+    rows_sql: |-
+      SELECT student_number{dims}, CAST(missed_aimline_consecutive = 1 AS STRING) AS value_1
+      FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
+      WHERE model_type = 'Aimline' AND enroll_status = 0
+        AND expected_round_selection = 'Current' AND {where} AND student_number IS NOT NULL
+    student_column: student_number
+    cube_rows_query:
+      dimensions:
+        - student_assessment_expectations_view.lea_student_identifier
+        - student_assessment_expectations_view.is_two_rounds_below_progress_goal
+      filters:
+        - member: student_assessment_expectations_view.enrollment_status
+          operator: equals
+          values: [Currently Enrolled]
+        - member: student_assessment_expectations_view.is_current_administration
+          operator: equals
+          values: ["true"]
+        - member: student_assessment_expectations_view.is_progress_goal_expected
+          operator: equals
+          values: ["true"]
+    student_member: student_assessment_expectations_view.lea_student_identifier
+
+  - name: Region Overview PM Aim - BAN 4
+    measure: pct_aimline_meeting_not_yet_benchmark
+    # Model Type, Enroll Status and Expected Round Selection have no Cube
+    # member that takes the same values, so their published defaults are fixed
+    # logic on each side: the SQL's WHERE, and the Cube query's filters.
+    cube_query:
+      measures:
+        [
+          student_assessment_expectations_view.pct_aimline_meeting_not_yet_benchmark,
+        ]
+      filters:
+        - member: student_assessment_expectations_view.enrollment_status
+          operator: equals
+          values: [Currently Enrolled]
+        - member: student_assessment_expectations_view.is_current_administration
+          operator: equals
+          values: ["true"]
+    sql: |-
+      SELECT 'all' AS __all{dims},
+        COUNT(DISTINCT IF(aimline_category = 'Meeting Aimline, Not Yet at Benchmark', student_number, NULL))
+          / NULLIF(COUNT(DISTINCT student_number), 0) AS value
+      FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
+      WHERE model_type = 'Aimline' AND enroll_status = 0
+        AND expected_round_selection = 'Current' AND {where}
+      GROUP BY __all{dims}
+    keys: []
+    decimals: 1
+    percent: true
+    export_names: { value: BAN 4 - Rate }
+    filters:
+      - {
+          caption: Academic Year,
+          column: academic_year,
+          member: student_assessment_expectations_view.academic_year,
+          values: ["2026"],
+        }
+      - {
+          caption: "Grade Level ",
+          column: grade_level,
+          member: student_assessment_expectations_view.grade_level,
+          values: ["3", "4", "5", "6", "7", "8"],
+        }
+      - {
+          caption: Granularity Options,
+          column: expected_measure_standard,
+          member: student_assessment_expectations_view.response_type_code,
+          values: [Reading Accuracy (ORF-Accu)],
+        }
+      - {
+          caption: Expected Test (copy),
+          column: expected_test,
+          member: student_assessment_expectations_view.pm_season,
+          values: [BOY->MOY, MOY->EOY],
+        }
+      - {
+          caption: Region,
+          column: region,
+          member: student_assessment_expectations_view.region_name,
+        }
+      - {
+          caption: "School  ",
+          column: school,
+          member: student_assessment_expectations_view.abbreviation,
+        }
+      - {
+          caption: "504",
+          column: is_504,
+          member: student_assessment_expectations_view.is_504,
+        }
+      - {
+          caption: NJ Student Tier,
+          column: nj_student_tier,
+          member: student_assessment_expectations_view.bucket,
+        }
+      - {
+          caption: Aimline Cohort Level,
+          column: aimline_cohort_level,
+          member: student_assessment_expectations_view.progress_goal_cohort_level,
+        }
+      - { caption: Model Type, column: model_type, member: null }
+      - { caption: Enroll Status, column: enroll_status, member: null }
+      - {
+          caption: Expected Round Selection,
+          column: expected_round_selection,
+          member: null,
+        }
+      - { caption: SIPPS, column: null, member: null }
+      - { caption: ML, column: null, member: null }
+      - { caption: Advisory, column: advisory, member: null }
+      - { caption: GT, column: gifted_and_talented, member: null }
+      - { caption: Has IEP, column: iep_status, member: null }
+      - { caption: MTSS Enrollment, column: mtss_enrollment, member: null }
+    formulas:
+      - number: BAN 4 - Rate
+        dashboard: >-
+          Aimline students whose measure standard reads Meeting Aimline, Not Yet
+          at Benchmark, over aimline students expected in the current round.
+        cube: >-
+          pct_aimline_meeting_not_yet_benchmark:
+          count_aimline_meeting_not_yet_benchmark over count_aimline_students.
+        confirmed_on: 2026-12-22
+        workbook_published: "2026-12-22T10:11:51+00:00"
+        member_fingerprints:
+          student_assessment_expectations_view.pct_aimline_meeting_not_yet_benchmark: 23cb1d711febae32
+        workbook_fingerprint: b7133784dfe65d45
+    rows_sql: |-
+      SELECT student_number{dims}, aimline_category AS value_1
+      FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
+      WHERE model_type = 'Aimline' AND enroll_status = 0
+        AND expected_round_selection = 'Current' AND {where} AND student_number IS NOT NULL
+    student_column: student_number
+    cube_rows_query:
+      dimensions:
+        - student_assessment_expectations_view.lea_student_identifier
+        - student_assessment_expectations_view.progress_goal_category
+      filters:
+        - member: student_assessment_expectations_view.enrollment_status
+          operator: equals
+          values: [Currently Enrolled]
+        - member: student_assessment_expectations_view.is_current_administration
+          operator: equals
+          values: ["true"]
+        - member: student_assessment_expectations_view.is_progress_goal_expected
+          operator: equals
+          values: ["true"]
+    student_member: student_assessment_expectations_view.lea_student_identifier
+
+  - name: Region Overview PM Aim - BAN 5
+    measure: pct_aimline_round_incomplete
+    # Model Type, Enroll Status and Expected Round Selection have no Cube
+    # member that takes the same values, so their published defaults are fixed
+    # logic on each side: the SQL's WHERE, and the Cube query's filters.
+    cube_query:
+      measures:
+        [student_assessment_expectations_view.pct_aimline_round_incomplete]
+      filters:
+        - member: student_assessment_expectations_view.enrollment_status
+          operator: equals
+          values: [Currently Enrolled]
+        - member: student_assessment_expectations_view.is_current_administration
+          operator: equals
+          values: ["true"]
+    sql: |-
+      SELECT 'all' AS __all{dims},
+        COUNT(DISTINCT IF(round_test_status = 'Round Incomplete' AND measure_test_status = 'Tested', student_number, NULL))
+          / NULLIF(COUNT(DISTINCT student_number), 0) AS value
+      FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
+      WHERE model_type = 'Aimline' AND enroll_status = 0
+        AND expected_round_selection = 'Current' AND {where}
+      GROUP BY __all{dims}
+    keys: []
+    decimals: 1
+    percent: true
+    export_names: { value: BAN 5 - Rate }
+    filters:
+      - {
+          caption: Academic Year,
+          column: academic_year,
+          member: student_assessment_expectations_view.academic_year,
+          values: ["2026"],
+        }
+      - {
+          caption: "Grade Level ",
+          column: grade_level,
+          member: student_assessment_expectations_view.grade_level,
+          values: ["3", "4", "5", "6", "7", "8"],
+        }
+      - {
+          caption: Granularity Options,
+          column: expected_measure_standard,
+          member: student_assessment_expectations_view.response_type_code,
+          values: [Reading Accuracy (ORF-Accu)],
+        }
+      - {
+          caption: Expected Test (copy),
+          column: expected_test,
+          member: student_assessment_expectations_view.pm_season,
+          values: [BOY->MOY, MOY->EOY],
+        }
+      - {
+          caption: Region,
+          column: region,
+          member: student_assessment_expectations_view.region_name,
+        }
+      - {
+          caption: "School  ",
+          column: school,
+          member: student_assessment_expectations_view.abbreviation,
+        }
+      - {
+          caption: "504",
+          column: is_504,
+          member: student_assessment_expectations_view.is_504,
+        }
+      - {
+          caption: NJ Student Tier,
+          column: nj_student_tier,
+          member: student_assessment_expectations_view.bucket,
+        }
+      - {
+          caption: Aimline Cohort Level,
+          column: aimline_cohort_level,
+          member: student_assessment_expectations_view.progress_goal_cohort_level,
+        }
+      - { caption: Model Type, column: model_type, member: null }
+      - { caption: Enroll Status, column: enroll_status, member: null }
+      - {
+          caption: Expected Round Selection,
+          column: expected_round_selection,
+          member: null,
+        }
+      - { caption: SIPPS, column: null, member: null }
+      - { caption: ML, column: null, member: null }
+      - { caption: Advisory, column: advisory, member: null }
+      - { caption: GT, column: gifted_and_talented, member: null }
+      - { caption: Has IEP, column: iep_status, member: null }
+      - { caption: MTSS Enrollment, column: mtss_enrollment, member: null }
+    formulas:
+      - number: BAN 5 - Rate
+        dashboard: >-
+          Aimline students who tested the measure standard but have not finished
+          the round, over aimline students expected in the current round.
+        cube: >-
+          pct_aimline_round_incomplete: count_aimline_round_incomplete over
+          count_aimline_students. With response_type_code filtered to 1 measure
+          standard (the Granularity Options filter), the numerator is the
+          aimline students who sat that measure standard in a round that reads
+          Round Incomplete, as the tile counts at Measure Standard.
+        confirmed_on: draft
+        workbook_published: "2026-12-17T10:13:53+00:00"
+        member_fingerprints:
+          student_assessment_expectations_view.pct_aimline_round_incomplete: ""
+    rows_sql: |-
+      SELECT student_number{dims}
+      FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
+      WHERE model_type = 'Aimline' AND enroll_status = 0
+        AND expected_round_selection = 'Current' AND {where} AND student_number IS NOT NULL
+    student_column: student_number
+    cube_rows_query:
+      dimensions:
+        - student_assessment_expectations_view.lea_student_identifier
+      filters:
+        - member: student_assessment_expectations_view.enrollment_status
+          operator: equals
+          values: [Currently Enrolled]
+        - member: student_assessment_expectations_view.is_current_administration
+          operator: equals
+          values: ["true"]
+        - member: student_assessment_expectations_view.is_progress_goal_expected
+          operator: equals
+          values: ["true"]
+    student_member: student_assessment_expectations_view.lea_student_identifier
+
+  - name: Region Overview PM Aim - BAN 7
+    measure: pct_aimline_not_tested
+    # Model Type, Enroll Status and Expected Round Selection have no Cube
+    # member that takes the same values, so their published defaults are fixed
+    # logic on each side: the SQL's WHERE, and the Cube query's filters.
+    cube_query:
+      measures: [student_assessment_expectations_view.pct_aimline_not_tested]
+      filters:
+        - member: student_assessment_expectations_view.enrollment_status
+          operator: equals
+          values: [Currently Enrolled]
+        - member: student_assessment_expectations_view.is_current_administration
+          operator: equals
+          values: ["true"]
+    sql: |-
+      SELECT 'all' AS __all{dims},
+        COUNT(DISTINCT IF(aimline_category = 'Not Tested', student_number, NULL))
+          / NULLIF(COUNT(DISTINCT student_number), 0) AS value
+      FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
+      WHERE model_type = 'Aimline' AND enroll_status = 0
+        AND expected_round_selection = 'Current' AND {where}
+      GROUP BY __all{dims}
+    keys: []
+    decimals: 1
+    percent: true
+    export_names: { value: BAN 7 - Rate }
+    filters:
+      - {
+          caption: Academic Year,
+          column: academic_year,
+          member: student_assessment_expectations_view.academic_year,
+          values: ["2026"],
+        }
+      - {
+          caption: "Grade Level ",
+          column: grade_level,
+          member: student_assessment_expectations_view.grade_level,
+          values: ["3", "4", "5", "6", "7", "8"],
+        }
+      - {
+          caption: Granularity Options,
+          column: expected_measure_standard,
+          member: student_assessment_expectations_view.response_type_code,
+          values: [Reading Accuracy (ORF-Accu)],
+        }
+      - {
+          caption: Expected Test (copy),
+          column: expected_test,
+          member: student_assessment_expectations_view.pm_season,
+          values: [BOY->MOY, MOY->EOY],
+        }
+      - {
+          caption: Region,
+          column: region,
+          member: student_assessment_expectations_view.region_name,
+        }
+      - {
+          caption: "School  ",
+          column: school,
+          member: student_assessment_expectations_view.abbreviation,
+        }
+      - {
+          caption: "504",
+          column: is_504,
+          member: student_assessment_expectations_view.is_504,
+        }
+      - {
+          caption: NJ Student Tier,
+          column: nj_student_tier,
+          member: student_assessment_expectations_view.bucket,
+        }
+      - {
+          caption: Aimline Cohort Level,
+          column: aimline_cohort_level,
+          member: student_assessment_expectations_view.progress_goal_cohort_level,
+        }
+      - { caption: Model Type, column: model_type, member: null }
+      - { caption: Enroll Status, column: enroll_status, member: null }
+      - {
+          caption: Expected Round Selection,
+          column: expected_round_selection,
+          member: null,
+        }
+      - { caption: SIPPS, column: null, member: null }
+      - { caption: ML, column: null, member: null }
+      - { caption: Advisory, column: advisory, member: null }
+      - { caption: GT, column: gifted_and_talented, member: null }
+      - { caption: Has IEP, column: iep_status, member: null }
+      - { caption: MTSS Enrollment, column: mtss_enrollment, member: null }
+    formulas:
+      - number: BAN 7 - Rate
+        dashboard: >-
+          Aimline students whose measure standard reads Not Tested, over aimline
+          students expected in the current round.
+        cube: >-
+          pct_aimline_not_tested: count_aimline_not_tested over
+          count_aimline_students.
+        confirmed_on: 2026-12-22
+        workbook_published: "2026-12-22T10:11:51+00:00"
+        member_fingerprints:
+          student_assessment_expectations_view.pct_aimline_not_tested: a8f626d070701219
+        workbook_fingerprint: aa86e6a73215765d
+    rows_sql: |-
+      SELECT student_number{dims}, aimline_category AS value_1
+      FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
+      WHERE model_type = 'Aimline' AND enroll_status = 0
+        AND expected_round_selection = 'Current' AND {where} AND student_number IS NOT NULL
+    student_column: student_number
+    cube_rows_query:
+      dimensions:
+        - student_assessment_expectations_view.lea_student_identifier
+        - student_assessment_expectations_view.progress_goal_category
+      filters:
+        - member: student_assessment_expectations_view.enrollment_status
+          operator: equals
+          values: [Currently Enrolled]
+        - member: student_assessment_expectations_view.is_current_administration
+          operator: equals
+          values: ["true"]
+        - member: student_assessment_expectations_view.is_progress_goal_expected
+          operator: equals
+          values: ["true"]
+    student_member: student_assessment_expectations_view.lea_student_identifier
+
+  - name: Region Overview PM Aim - Bars
+    measure: count_aimline_students
+    cube_query:
+      measures: [student_assessment_expectations_view.count_aimline_students]
+      dimensions:
+        - student_assessment_expectations_view.progress_goal_category
+        - student_assessment_expectations_view.abbreviation
+      filters:
+        - member: student_assessment_expectations_view.enrollment_status
+          operator: equals
+          values: [Currently Enrolled]
+        - member: student_assessment_expectations_view.is_current_administration
+          operator: equals
+          values: ["true"]
+    sql: |-
+      SELECT aimline_category, school{dims},
+        COUNT(DISTINCT student_number) AS value
+      FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
+      WHERE model_type = 'Aimline' AND enroll_status = 0
+        AND expected_round_selection = 'Current' AND {where}
+      GROUP BY aimline_category, school{dims}
+    keys: [aimline_category, school]
+    decimals: 0
+    percent: false
+    export_names:
+      aimline_category: Category Status
+      school: School (AIM)
+      value: Distinct count of Student Number
+    filters:
+      - {
+          caption: Academic Year,
+          column: academic_year,
+          member: student_assessment_expectations_view.academic_year,
+          values: ["2026"],
+        }
+      - {
+          caption: "Grade Level ",
+          column: grade_level,
+          member: student_assessment_expectations_view.grade_level,
+          values: ["3", "4", "5", "6", "7", "8"],
+        }
+      - {
+          caption: Granularity Options,
+          column: expected_measure_standard,
+          member: student_assessment_expectations_view.response_type_code,
+          values: [Reading Accuracy (ORF-Accu)],
+        }
+      - {
+          caption: Expected Test (copy),
+          column: expected_test,
+          member: student_assessment_expectations_view.pm_season,
+          values: [BOY->MOY, MOY->EOY],
+        }
+      - {
+          caption: Region,
+          column: region,
+          member: student_assessment_expectations_view.region_name,
+        }
+      - {
+          caption: "School  ",
+          column: school,
+          member: student_assessment_expectations_view.abbreviation,
+        }
+      - {
+          caption: "504",
+          column: is_504,
+          member: student_assessment_expectations_view.is_504,
+        }
+      - {
+          caption: NJ Student Tier,
+          column: nj_student_tier,
+          member: student_assessment_expectations_view.bucket,
+        }
+      - {
+          caption: Aimline Cohort Level,
+          column: aimline_cohort_level,
+          member: student_assessment_expectations_view.progress_goal_cohort_level,
+        }
+      - { caption: Model Type, column: model_type, member: null }
+      - { caption: Enroll Status, column: enroll_status, member: null }
+      - {
+          caption: Expected Round Selection,
+          column: expected_round_selection,
+          member: null,
+        }
+      - { caption: SIPPS, column: null, member: null }
+      - { caption: ML, column: null, member: null }
+      - { caption: Advisory, column: advisory, member: null }
+      - { caption: GT, column: gifted_and_talented, member: null }
+      - { caption: Has IEP, column: iep_status, member: null }
+      - { caption: MTSS Enrollment, column: mtss_enrollment, member: null }
+    formulas:
+      - number: Bars
+        dashboard: >-
+          Aimline students expected in the current round, per aimline category
+          of the measure standard and school.
+        cube: >-
+          count_aimline_students grouped by progress_goal_category and
+          abbreviation.
+        confirmed_on: 2026-12-22
+        workbook_published: "2026-12-22T10:11:51+00:00"
+        member_fingerprints:
+          student_assessment_expectations_view.count_aimline_students: b99319b1fbd5b79f
+        workbook_fingerprint: 349d415eba0b9ac1
+    rows_sql: |-
+      SELECT aimline_category, school, student_number{dims}
+      FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
+      WHERE model_type = 'Aimline' AND enroll_status = 0
+        AND expected_round_selection = 'Current' AND {where} AND student_number IS NOT NULL
+    student_column: student_number
+    cube_rows_query:
+      dimensions:
+        - student_assessment_expectations_view.progress_goal_category
+        - student_assessment_expectations_view.abbreviation
+        - student_assessment_expectations_view.lea_student_identifier
+      filters:
+        - member: student_assessment_expectations_view.enrollment_status
+          operator: equals
+          values: [Currently Enrolled]
+        - member: student_assessment_expectations_view.is_current_administration
+          operator: equals
+          values: ["true"]
+        - member: student_assessment_expectations_view.is_progress_goal_expected
+          operator: equals
+          values: ["true"]
+    student_member: student_assessment_expectations_view.lea_student_identifier
+
+  - name: Region Overview PM Aim - Repeat Misses
+    measure: pct_aimline_two_rounds_below
+    cube_query:
+      measures:
+        [student_assessment_expectations_view.pct_aimline_two_rounds_below]
+      dimensions:
+        - student_assessment_expectations_view.response_type_code
+      filters:
+        - member: student_assessment_expectations_view.enrollment_status
+          operator: equals
+          values: [Currently Enrolled]
+        - member: student_assessment_expectations_view.is_current_administration
+          operator: equals
+          values: ["true"]
+        - member: student_assessment_expectations_view.response_type_code
+          operator: set
+        - member: student_assessment_expectations_view.pct_aimline_two_rounds_below
+          operator: gte
+          values: ["0.01"]
+    sql: |-
+      SELECT expected_measure_standard{dims},
+        COUNT(DISTINCT IF(missed_aimline_consecutive = 1, student_number, NULL)) / NULLIF(COUNT(DISTINCT student_number), 0) AS value
+      FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
+      WHERE model_type = 'Aimline' AND enroll_status = 0
+        AND expected_round_selection = 'Current' AND {where}
+      GROUP BY expected_measure_standard{dims}
+      HAVING value >= 0.01
+    keys: [expected_measure_standard]
+    decimals: 2
+    percent: true
+    export_names:
+      expected_measure_standard: Expected Measure Standard
+      value: AL Repeat Miss Share
+    filters:
+      - {
+          caption: Academic Year,
+          column: academic_year,
+          member: student_assessment_expectations_view.academic_year,
+          values: ["2026"],
+        }
+      - {
+          caption: "Grade Level ",
+          column: grade_level,
+          member: student_assessment_expectations_view.grade_level,
+          values: ["3", "4", "5", "6", "7", "8"],
+        }
+      - {
+          caption: Expected Test (copy),
+          column: expected_test,
+          member: student_assessment_expectations_view.pm_season,
+          values: [BOY->MOY, MOY->EOY],
+        }
+      - {
+          caption: Region,
+          column: region,
+          member: student_assessment_expectations_view.region_name,
+        }
+      - {
+          caption: "School  ",
+          column: school,
+          member: student_assessment_expectations_view.abbreviation,
+        }
+      - {
+          caption: "504",
+          column: is_504,
+          member: student_assessment_expectations_view.is_504,
+        }
+      - {
+          caption: NJ Student Tier,
+          column: nj_student_tier,
+          member: student_assessment_expectations_view.bucket,
+        }
+      - {
+          caption: Aimline Cohort Level,
+          column: aimline_cohort_level,
+          member: student_assessment_expectations_view.progress_goal_cohort_level,
+        }
+      - { caption: Model Type, column: model_type, member: null }
+      - { caption: Enroll Status, column: enroll_status, member: null }
+      - {
+          caption: Expected Round Selection,
+          column: expected_round_selection,
+          member: null,
+        }
+      - { caption: SIPPS, column: null, member: null }
+      - { caption: ML, column: null, member: null }
+      - { caption: Advisory, column: advisory, member: null }
+      - { caption: GT, column: gifted_and_talented, member: null }
+      - { caption: Has IEP, column: iep_status, member: null }
+      - { caption: MTSS Enrollment, column: mtss_enrollment, member: null }
+    formulas:
+      - number: Repeat Misses
+        dashboard: >-
+          Per measure standard, aimline students below the aimline this round
+          and the one before, over aimline students expected; standards at 1% or
+          more.
+        cube: >-
+          pct_aimline_two_rounds_below per response_type_code, standards at 1%
+          or more.
+        confirmed_on: 2026-12-22
+        workbook_published: "2026-12-22T10:11:51+00:00"
+        member_fingerprints:
+          student_assessment_expectations_view.pct_aimline_two_rounds_below: 0b07f67f1400774f
+        workbook_fingerprint: 2bc8b7c669fe2dfd
+    rows_sql: |-
+      SELECT expected_measure_standard, student_number{dims}, CAST(missed_aimline_consecutive = 1 AS STRING) AS value_1
+      FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
+      WHERE model_type = 'Aimline' AND enroll_status = 0
+        AND expected_round_selection = 'Current' AND {where} AND student_number IS NOT NULL
+    student_column: student_number
+    cube_rows_query:
+      dimensions:
+        - student_assessment_expectations_view.response_type_code
+        - student_assessment_expectations_view.lea_student_identifier
+        - student_assessment_expectations_view.is_two_rounds_below_progress_goal
+      filters:
+        - member: student_assessment_expectations_view.enrollment_status
+          operator: equals
+          values: [Currently Enrolled]
+        - member: student_assessment_expectations_view.is_current_administration
+          operator: equals
+          values: ["true"]
+        - member: student_assessment_expectations_view.is_progress_goal_expected
+          operator: equals
+          values: ["true"]
+    student_member: student_assessment_expectations_view.lea_student_identifier
+
+  - name: Region Overview PM Aim - Trend
+    measure: count_aimline_students
+    cube_query:
+      measures: [student_assessment_expectations_view.count_aimline_students]
+      dimensions:
+        - student_assessment_expectations_view.progress_goal_category
+        - student_assessment_expectations_view.pm_round_number
+      filters:
+        - member: student_assessment_expectations_view.enrollment_status
+          operator: equals
+          values: [Currently Enrolled]
+    sql: |-
+      SELECT aimline_category, expected_round_number{dims},
+        COUNT(DISTINCT student_number) AS value
+      FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
+      WHERE model_type = 'Aimline' AND enroll_status = 0 AND {where}
+      GROUP BY aimline_category, expected_round_number{dims}
+    keys: [aimline_category, expected_round_number]
+    decimals: 0
+    percent: false
+    zero_is_blank: true
+    export_names:
+      aimline_category: Category Status
+      expected_round_number: Expected Round
+      value: Distinct count of Student Number
+    filters:
+      - {
+          caption: Academic Year,
+          column: academic_year,
+          member: student_assessment_expectations_view.academic_year,
+          values: ["2026"],
+        }
+      - {
+          caption: "Grade Level ",
+          column: grade_level,
+          member: student_assessment_expectations_view.grade_level,
+          values: ["3", "4", "5", "6", "7", "8"],
+        }
+      - {
+          caption: Granularity Options,
+          column: expected_measure_standard,
+          member: student_assessment_expectations_view.response_type_code,
+          values: [Reading Accuracy (ORF-Accu)],
+        }
+      - {
+          caption: Region,
+          column: region,
+          member: student_assessment_expectations_view.region_name,
+        }
+      - {
+          caption: "School  ",
+          column: school,
+          member: student_assessment_expectations_view.abbreviation,
+        }
+      - {
+          caption: "504",
+          column: is_504,
+          member: student_assessment_expectations_view.is_504,
+        }
+      - {
+          caption: NJ Student Tier,
+          column: nj_student_tier,
+          member: student_assessment_expectations_view.bucket,
+        }
+      - {
+          caption: Aimline Cohort Level,
+          column: aimline_cohort_level,
+          member: student_assessment_expectations_view.progress_goal_cohort_level,
+        }
+      - { caption: Model Type, column: model_type, member: null }
+      - { caption: Enroll Status, column: enroll_status, member: null }
+      - {
+          caption: Expected Round Selection,
+          column: expected_round_selection,
+          member: null,
+        }
+      - { caption: SIPPS, column: null, member: null }
+      - { caption: ML, column: null, member: null }
+      - { caption: Advisory, column: advisory, member: null }
+      - { caption: GT, column: gifted_and_talented, member: null }
+      - { caption: Has IEP, column: iep_status, member: null }
+      - { caption: MTSS Enrollment, column: mtss_enrollment, member: null }
+      - {
+          caption: Expected Test,
+          column: expected_test,
+          member: student_assessment_expectations_view.pm_season,
+          values: [BOY->MOY],
+        }
+    formulas:
+      - number: Trend
+        dashboard: >-
+          Aimline students expected in each round of the season, per aimline
+          category of the measure standard.
+        cube: >-
+          count_aimline_students grouped by progress_goal_category and
+          pm_round_number.
+        confirmed_on: 2026-12-22
+        workbook_published: "2026-12-22T10:11:51+00:00"
+        member_fingerprints:
+          student_assessment_expectations_view.count_aimline_students: b99319b1fbd5b79f
+        workbook_fingerprint: 2d2f5cb7d91705bd
+    rows_sql: |-
+      SELECT aimline_category, expected_round_number, student_number{dims}
+      FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
+      WHERE model_type = 'Aimline' AND enroll_status = 0 AND {where} AND student_number IS NOT NULL
+    student_column: student_number
+    cube_rows_query:
+      dimensions:
+        - student_assessment_expectations_view.progress_goal_category
+        - student_assessment_expectations_view.pm_round_number
+        - student_assessment_expectations_view.lea_student_identifier
+      filters:
+        - member: student_assessment_expectations_view.enrollment_status
+          operator: equals
+          values: [Currently Enrolled]
+        - member: student_assessment_expectations_view.is_progress_goal_expected
+          operator: equals
+          values: ["true"]
+    student_member: student_assessment_expectations_view.lea_student_identifier
+
+  - name: Region Overview BM - Composite Performance by School
+    measure: count_students
+    cube_query:
+      measures: [student_assessment_scores_view.count_students]
+      dimensions:
+        - student_assessment_scores_view.abbreviation
+        - student_assessment_scores_view.administration_period
+        - student_assessment_scores_view.proficiency_level
+      filters:
+        - member: student_assessment_scores_view.assessment_type
+          operator: equals
+          values: [dibels]
+        - member: student_assessment_scores_view.test_type
+          operator: equals
+          values: [Benchmark]
+        - member: student_assessment_scores_view.response_type
+          operator: equals
+          values: [overall]
+        - member: student_assessment_scores_view.is_expected
+          operator: equals
+          values: ["true"]
+    sql: |-
+      SELECT school, expected_test, measure_standard_level{dims},
+        COUNT(DISTINCT schedule_student_number) AS value
+      FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
+      WHERE model_type = 'BM' AND measure_standard = 'Composite' AND {where}
+      GROUP BY school, expected_test, measure_standard_level{dims}
+    keys: [school, expected_test, measure_standard_level]
+    decimals: 0
+    percent: false
+    export_names:
+      school: School Name
+      expected_test: Admin Window
+      measure_standard_level: Measure Standard Grouping
+      value: Distinct count of Schedule Student Number
+    filters:
+      - {
+          caption: Academic Year,
+          column: academic_year,
+          member: student_assessment_scores_view.academic_year,
+          values: ["2026"],
+        }
+      - {
+          caption: Expected Test,
+          column: expected_test,
+          member: student_assessment_scores_view.administration_period,
+          values: [BOY->MOY, MOY->EOY, null],
+          exclude: true,
+        }
+      - {
+          caption: Region,
+          column: region,
+          member: student_assessment_scores_view.region_name,
+        }
+      - {
+          caption: School Name,
+          column: school,
+          member: student_assessment_scores_view.abbreviation,
+        }
+      - {
+          caption: "Grade Level ",
+          column: grade_level,
+          member: student_assessment_scores_view.grade_level,
+        }
+      - {
+          caption: "504",
+          column: is_504,
+          member: student_assessment_scores_view.is_504,
+        }
+      - {
+          caption: NJ Student Tier,
+          column: nj_student_tier,
+          member: student_assessment_scores_view.bucket,
+        }
+      - {
+          caption: Tutoring NJ,
+          column: tutoring_nj,
+          member: student_assessment_scores_view.is_tutoring,
+        }
+      - {
+          caption: HOS,
+          column: hos,
+          member: student_assessment_scores_view.staff_head_of_school_full_name,
+        }
+      - { caption: LEP, column: lep_status, member: null }
+      - { caption: Measure Standard, column: measure_standard, member: null }
+      - { caption: Model Type, column: model_type, member: null }
+      - { caption: Enroll Status, column: enroll_status, member: null }
+      - { caption: GT, column: gifted_and_talented, member: null }
+      - { caption: Has IEP, column: iep_status, member: null }
+      - { caption: MTSS Enrollment, column: mtss_enrollment, member: null }
+      - { caption: School Level, column: school_level, member: null }
+      - { caption: SIPPS, column: null, member: null }
+    formulas:
+      - number: Distinct count of Schedule Student Number
+        dashboard: >-
+          Distinct scheduled students with a Benchmark composite score at each
+          composite level, per school and window.
+        cube: >-
+          count_students on DIBELS Benchmark overall rows on the window's roster
+          (is_expected true), per abbreviation, administration_period and
+          proficiency_level.
+        confirmed_on: draft
+        workbook_published: "2026-12-17T10:13:53+00:00"
+        member_fingerprints:
+          student_assessment_scores_view.count_students: ""
+    rows_sql: |-
+      SELECT school, expected_test, measure_standard_level, schedule_student_number{dims}
+      FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
+      WHERE model_type = 'BM' AND measure_standard = 'Composite' AND {where} AND schedule_student_number IS NOT NULL
+    student_column: schedule_student_number
+    cube_rows_query:
+      dimensions:
+        - student_assessment_scores_view.abbreviation
+        - student_assessment_scores_view.administration_period
+        - student_assessment_scores_view.proficiency_level
+        - student_assessment_scores_view.lea_student_identifier
+      filters:
+        - member: student_assessment_scores_view.assessment_type
+          operator: equals
+          values: [dibels]
+        - member: student_assessment_scores_view.test_type
+          operator: equals
+          values: [Benchmark]
+        - member: student_assessment_scores_view.response_type
+          operator: equals
+          values: [overall]
+        - member: student_assessment_scores_view.is_expected
+          operator: equals
+          values: ["true"]
+    student_member: student_assessment_scores_view.lea_student_identifier
+
+  - name: Region Overview PM - Student Count
+    measure: count_pm_expected
+    cube_query:
+      measures: [student_assessment_expectations_view.count_pm_expected]
+      filters:
+        - member: student_assessment_expectations_view.enrollment_status
+          operator: equals
+          values: [Currently Enrolled]
+        - member: student_assessment_expectations_view.is_current_administration
+          operator: equals
+          values: ["true"]
+        - member: student_assessment_expectations_view.is_internal_expected
+          operator: equals
+          values: ["true"]
+        - member: student_assessment_expectations_view.is_iep
+          operator: set
+    sql: |-
+      SELECT 'all' AS __all{dims},
+        COUNT(DISTINCT student_number) AS value
+      FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
+      WHERE model_type = 'Internal' AND enroll_status = 0
+        AND expected_round_selection = 'Current' AND iep_status IN ('Has IEP', 'No IEP') AND {where}
+      GROUP BY __all{dims}
+    keys: []
+    decimals: 0
+    percent: false
+    export_names: { value: Distinct count of Student Number }
+    filters:
+      - {
+          caption: Academic Year,
+          column: academic_year,
+          member: student_assessment_expectations_view.academic_year,
+          values: ["2026"],
+        }
+      - {
+          caption: Region,
+          column: region,
+          member: student_assessment_expectations_view.region_name,
+          values: [Camden],
+        }
+      - {
+          caption: "Grade Level ",
+          column: grade_level,
+          member: student_assessment_expectations_view.grade_level,
+          values: ["0", "1", "2"],
+        }
+      - {
+          caption: School Name,
+          column: school,
+          member: student_assessment_expectations_view.abbreviation,
+        }
+      - {
+          caption: "504",
+          column: is_504,
+          member: student_assessment_expectations_view.is_504,
+        }
+      - {
+          caption: NJ Student Tier,
+          column: nj_student_tier,
+          member: student_assessment_expectations_view.bucket,
+        }
+      - {
+          caption: Tutoring NJ,
+          column: tutoring_nj,
+          member: student_assessment_expectations_view.is_tutoring,
+        }
+      - { caption: Model Type, column: model_type, member: null }
+      - { caption: Enroll Status, column: enroll_status, member: null }
+      - {
+          caption: Expected Round Selection,
+          column: expected_round_selection,
+          member: null,
+        }
+      - { caption: Has IEP, column: iep_status, member: null }
+      - { caption: MTSS Enrollment, column: mtss_enrollment, member: null }
+      - { caption: SIPPS, column: null, member: null }
+      - { caption: ML, column: null, member: null }
+    formulas:
+      - number: Distinct count of Student Number
+        dashboard: >-
+          Distinct Internal-method students expected in the current PM round.
+        cube: >-
+          count_pm_expected on Internal-method expectations in the current
+          administration.
+        confirmed_on: 2026-12-22
+        workbook_published: "2026-12-22T10:11:51+00:00"
+        member_fingerprints:
+          student_assessment_expectations_view.count_pm_expected: 2060f5277eba4ef1
+        workbook_fingerprint: 5a651c584572d657
+    rows_sql: |-
+      SELECT student_number{dims}
+      FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
+      WHERE model_type = 'Internal' AND enroll_status = 0
+        AND expected_round_selection = 'Current' AND iep_status IN ('Has IEP', 'No IEP') AND {where} AND student_number IS NOT NULL
+    student_column: student_number
+    cube_rows_query:
+      dimensions:
+        - student_assessment_expectations_view.lea_student_identifier
+      filters:
+        - member: student_assessment_expectations_view.enrollment_status
+          operator: equals
+          values: [Currently Enrolled]
+        - member: student_assessment_expectations_view.is_current_administration
+          operator: equals
+          values: ["true"]
+        - member: student_assessment_expectations_view.is_internal_expected
+          operator: equals
+          values: ["true"]
+        - member: student_assessment_expectations_view.is_iep
+          operator: set
+    student_member: student_assessment_expectations_view.lea_student_identifier
+
+  - name: School Overview BM - Participation for School
+    measure: pct_tested
+    cube_query:
+      measures: [student_assessment_expectations_view.pct_tested]
+      dimensions:
+        - student_assessment_expectations_view.administration_period
+      filters:
+        - member: student_assessment_expectations_view.enrollment_status
+          operator: equals
+          values: [Currently Enrolled]
+    sql: |-
+      SELECT expected_test{dims},
+        SUM(n_done) / NULLIF(SUM(n_all), 0) AS value
+      FROM (
+        SELECT expected_test{dims},
+          COUNT(DISTINCT IF(completed_test_round, schedule_student_number, NULL)) AS n_done,
+          COUNT(DISTINCT schedule_student_number) AS n_all
+        FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
+        WHERE model_type = 'BM' AND enroll_status = 0 AND {where}
+        GROUP BY expected_test{dims}
+      )
+      GROUP BY expected_test{dims}
+    keys: [expected_test]
+    decimals: 0
+    percent: true
+    export_names:
+      expected_test: Admin Window
+      value: "% Participation"
+    filters:
+      - {
+          caption: Academic Year,
+          column: academic_year,
+          member: student_assessment_expectations_view.academic_year,
+          values: ["2026"],
+        }
+      - {
+          caption: School Name,
+          column: school,
+          member: student_assessment_expectations_view.abbreviation,
+          values: [BOLD],
+        }
+      - {
+          caption: Expected Test (copy),
+          column: expected_test,
+          member: student_assessment_expectations_view.administration_period,
+          values: [BOY, EOY, MOY],
+        }
+      - {
+          caption: "Grade Level ",
+          column: grade_level,
+          member: student_assessment_expectations_view.grade_level,
+        }
+      - {
+          caption: "504",
+          column: is_504,
+          member: student_assessment_expectations_view.is_504,
+        }
+      - {
+          caption: NJ Student Tier,
+          column: nj_student_tier,
+          member: student_assessment_expectations_view.bucket,
+        }
+      - { caption: Model Type, column: model_type, member: null }
+      - { caption: Enroll Status, column: enroll_status, member: null }
+      - { caption: LEP, column: lep_status, member: null }
+      - { caption: GT, column: gifted_and_talented, member: null }
+      - { caption: Has IEP, column: iep_status, member: null }
+      - { caption: MTSS Enrollment, column: mtss_enrollment, member: null }
+      - { caption: HOS, column: hos, member: null }
+      - { caption: SIPPS, column: null, member: null }
+    formulas:
+      - number: "% Participation"
+        dashboard: >-
+          Scheduled students who completed the window, over scheduled students,
+          per Benchmark window, one school.
+        cube: >-
+          pct_tested: count_tested over count_expected per
+          administration_period, DIBELS Benchmark only.
+        confirmed_on: 2026-12-22
+        workbook_published: "2026-12-22T10:11:51+00:00"
+        member_fingerprints:
+          student_assessment_expectations_view.pct_tested: 9e010c10ddbab72e
+        workbook_fingerprint: 4a5866bc3f490739
+    rows_sql: |-
+      SELECT expected_test, schedule_student_number{dims},
+        IF(round_test_status = 'Fully Tested', 'Tested', round_test_status) AS value_1
+      FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
+      WHERE model_type = 'BM' AND enroll_status = 0 AND {where} AND schedule_student_number IS NOT NULL
+    student_column: schedule_student_number
+    cube_rows_query:
+      dimensions:
+        - student_assessment_expectations_view.administration_period
+        - student_assessment_expectations_view.lea_student_identifier
+        - student_assessment_expectations_view.round_status
+      filters:
+        - member: student_assessment_expectations_view.enrollment_status
+          operator: equals
+          values: [Currently Enrolled]
+    student_member: student_assessment_expectations_view.lea_student_identifier
+
+  - name:
+      Region Overview BM - Composite Performance Growth by School (BOY to MOY)
+    worksheet: Region Overview BM - Composite Performance Growth by School
+    measure: count_students_with_dibels_composite
+    # Cube has no share measure for these growth groups (#6974), so the sheet
+    # compares the count behind each share: the share is a group's count over
+    # the sum of the school's groups on both sides.
+    cube_query:
+      measures:
+        [student_assessment_scores_view.count_students_with_dibels_composite]
+      dimensions:
+        - student_assessment_scores_view.region_name
+        - student_assessment_scores_view.abbreviation
+        - student_assessment_scores_view.dibels_composite_growth_boy_to_moy
+    sql: |-
+      WITH s AS (
+        SELECT region, school{dims}, schedule_student_number,
+          AVG(IF(period = 'MOY', measure_standard_level_int, NULL)) OVER (PARTITION BY academic_year, schedule_student_number)
+          - AVG(IF(period = 'BOY', measure_standard_level_int, NULL)) OVER (PARTITION BY academic_year, schedule_student_number) AS d
+        FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
+        WHERE model_type = 'BM' AND measure_standard = 'Composite' AND {where}
+      ),
+      c AS (
+        SELECT region, school{dims}, schedule_student_number,
+          CASE WHEN d IS NULL THEN 'Missing Assessment' WHEN d >= 2 THEN '2+ Level Growth'
+            WHEN d = 1 THEN '1 Level Growth' WHEN d = 0 THEN 'No Change' ELSE '1+ Negative Growth' END AS growth
+        FROM s
+      )
+      SELECT region, school, growth{dims},
+        COUNT(DISTINCT schedule_student_number) AS value
+      FROM c
+      GROUP BY region, school, growth{dims}
+    keys: [region, school, growth]
+    decimals: 0
+    percent: false
+    export_names:
+      region: Region
+      school: School Name
+      growth: Composite Measure Level Growth at End vs Start Category
+      value: Distinct count of Schedule Student Number
+    export_aliases:
+      region: { CAM: Camden, NEW: Newark, MIA: Miami, PAT: Paterson }
+      growth:
+        {
+          Miss Assess: Missing Assessment,
+          "1 ▲": 1 Level Growth,
+          "2+ ▲": 2+ Level Growth,
+          "1+ ▼": 1+ Negative Growth,
+        }
+    parameters:
+      Select Start Window Parameter: BOY
+      Select End Window Parameter: MOY
+    filters:
+      - {
+          caption: Academic Year,
+          column: academic_year,
+          member: student_assessment_scores_view.academic_year,
+          values: ["2026"],
+        }
+      - {
+          caption: Region,
+          column: region,
+          member: student_assessment_scores_view.region_name,
+        }
+      - {
+          caption: School Name,
+          column: school,
+          member: student_assessment_scores_view.abbreviation,
+        }
+      - {
+          caption: "Grade Level ",
+          column: grade_level,
+          member: student_assessment_scores_view.grade_level,
+        }
+      - {
+          caption: "504",
+          column: is_504,
+          member: student_assessment_scores_view.is_504,
+        }
+      - {
+          caption: Is SIPPS,
+          column: is_sipps,
+          member: student_assessment_scores_view.is_sipps,
+        }
+      - {
+          caption: NJ Student Tier,
+          column: nj_student_tier,
+          member: student_assessment_scores_view.bucket,
+        }
+      - {
+          caption: Tutoring NJ,
+          column: tutoring_nj,
+          member: student_assessment_scores_view.is_tutoring,
+        }
+      - {
+          caption: HOS,
+          column: hos,
+          member: student_assessment_scores_view.staff_head_of_school_full_name,
+        }
+      - { caption: PM Student, column: null, member: null }
+      - { caption: LEP, column: lep_status, member: null }
+      - { caption: Measure Standard, column: measure_standard, member: null }
+      - { caption: Model Type, column: model_type, member: null }
+      - { caption: Enroll Status, column: enroll_status, member: null }
+      - { caption: GT, column: gifted_and_talented, member: null }
+      - { caption: Has IEP, column: iep_status, member: null }
+      - { caption: MTSS Enrollment, column: mtss_enrollment, member: null }
+      - { caption: School Level, column: school_level, member: null }
+      - { caption: SIPPS, column: null, member: null }
+    formulas:
+      - number: "% of Total Distinct count of Schedule Student Number"
+        dashboard: >-
+          Scheduled students per growth group (the student's average MOY minus
+          average BOY composite level in the year), at the school of each
+          composite row, Missing Assessment included. The sheet shows each
+          group's share of the school's students; the check compares the count
+          behind it.
+        cube: >-
+          count_students_with_dibels_composite (distinct students with a
+          rostered DIBELS Benchmark composite) per region_name, abbreviation and
+          dibels_composite_growth_boy_to_moy, computed once per student and
+          year, Missing Assessment included. A share is a group's count over the
+          sum of the school's groups.
+        confirmed_on: draft
+        workbook_published: "2026-12-17T10:13:53+00:00"
+        member_fingerprints:
+          student_assessment_scores_view.count_students_with_dibels_composite: ""
+    rows_sql: |-
+      WITH s AS (
+        SELECT region, school{dims}, schedule_student_number,
+          AVG(IF(period = 'MOY', measure_standard_level_int, NULL)) OVER (PARTITION BY academic_year, schedule_student_number)
+          - AVG(IF(period = 'BOY', measure_standard_level_int, NULL)) OVER (PARTITION BY academic_year, schedule_student_number) AS d
+        FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
+        WHERE model_type = 'BM' AND measure_standard = 'Composite' AND {where}
+      ),
+      c AS (
+        SELECT region, school{dims}, schedule_student_number,
+          CASE WHEN d IS NULL THEN 'Missing Assessment' WHEN d >= 2 THEN '2+ Level Growth'
+            WHEN d = 1 THEN '1 Level Growth' WHEN d = 0 THEN 'No Change' ELSE '1+ Negative Growth' END AS growth
+        FROM s
+      )
+      SELECT region, school, growth, schedule_student_number{dims} FROM c WHERE schedule_student_number IS NOT NULL
+    student_column: schedule_student_number
+    cube_rows_query:
+      dimensions:
+        - student_assessment_scores_view.region_name
+        - student_assessment_scores_view.abbreviation
+        - student_assessment_scores_view.dibels_composite_growth_boy_to_moy
+        - student_assessment_scores_view.lea_student_identifier
+      filters:
+        - member: student_assessment_scores_view.assessment_type
+          operator: equals
+          values: [dibels]
+        - member: student_assessment_scores_view.test_type
+          operator: equals
+          values: [Benchmark]
+        - member: student_assessment_scores_view.response_type
+          operator: equals
+          values: [overall]
+        - member: student_assessment_scores_view.is_expected
+          operator: equals
+          values: ["true"]
+    student_member: student_assessment_scores_view.lea_student_identifier
+
+  - name: LP - Participation Rates by Region (Benchmark windows)
+    worksheet: LP - Participation Rates by Region
+    measure: pct_tested
+    cube_query:
+      measures: [student_assessment_expectations_view.pct_tested]
+      dimensions:
+        - student_assessment_expectations_view.region_name
+      filters:
+        - member: student_assessment_expectations_view.enrollment_status
+          operator: equals
+          values: [Currently Enrolled]
+        - member: student_assessment_expectations_view.administration_period
+          operator: equals
+          values: [BOY]
+    sql: |-
+      SELECT region{dims},
+        SUM(n_done) / NULLIF(SUM(n_all), 0) AS value
+      FROM (
+        SELECT region{dims}, expected_test,
+          COUNT(DISTINCT IF(completed_test_round, schedule_student_number, NULL)) AS n_done,
+          COUNT(DISTINCT schedule_student_number) AS n_all
+        FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
+        WHERE enroll_status = 0 AND participation_group = 'Combo'
+          AND expected_round_selection = 'BOY' AND {where}
+        GROUP BY region{dims}, expected_test
+      )
+      GROUP BY region{dims}
+    keys: [region]
+    decimals: 0
+    percent: true
+    export_names:
+      region: Region
+      value: "% Participation"
+    export_aliases:
+      region: { CAM: Camden, NEW: Newark, MIA: Miami, PAT: Paterson }
+    parameters:
+      Expected Round Selection: BOY
+    filters:
+      - {
+          caption: Academic Year,
+          column: academic_year,
+          member: student_assessment_expectations_view.academic_year,
+          values: ["2026"],
+        }
+      - {
+          caption: Region,
+          column: region,
+          member: student_assessment_expectations_view.region_name,
+        }
+      - {
+          caption: Is SIPPS,
+          column: is_sipps,
+          member: student_assessment_expectations_view.is_sipps,
+        }
+      - { caption: Enroll Status, column: enroll_status, member: null }
+      - {
+          caption: Participation Group,
+          column: participation_group,
+          member: null,
+        }
+      - {
+          caption: Expected Round Selection,
+          column: expected_round_selection,
+          member: null,
+        }
+      - {
+          caption: Grade Level,
+          column: grade_level,
+          member: student_assessment_expectations_view.grade_level,
+        }
+    formulas:
+      - number: "% Participation"
+        dashboard: >-
+          Scheduled students who completed the round, over scheduled students,
+          summed across the window's expected tests; the BOY window.
+        cube: >-
+          pct_tested: count_tested over count_expected, DIBELS Benchmark only.
+        confirmed_on: 2026-12-22
+        workbook_published: "2026-12-22T10:11:51+00:00"
+        member_fingerprints:
+          student_assessment_expectations_view.pct_tested: 9e010c10ddbab72e
+        workbook_fingerprint: b71b1019104895b6
+    rows_sql: |-
+      SELECT region, schedule_student_number{dims},
+        IF(round_test_status = 'Fully Tested', 'Tested', round_test_status) AS value_1
+      FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
+      WHERE enroll_status = 0 AND participation_group = 'Combo'
+        AND expected_round_selection = 'BOY' AND {where} AND schedule_student_number IS NOT NULL
+    student_column: schedule_student_number
+    cube_rows_query:
+      dimensions:
+        - student_assessment_expectations_view.region_name
+        - student_assessment_expectations_view.lea_student_identifier
+        - student_assessment_expectations_view.round_status
+      filters:
+        - member: student_assessment_expectations_view.enrollment_status
+          operator: equals
+          values: [Currently Enrolled]
+        - member: student_assessment_expectations_view.administration_period
+          operator: equals
+          values: [BOY]
+    student_member: student_assessment_expectations_view.lea_student_identifier
+
+  - name: LP - Participation Rates by School (Benchmark windows)
+    worksheet: LP - Participation Rates by School
+    measure: pct_tested
+    cube_query:
+      measures: [student_assessment_expectations_view.pct_tested]
+      dimensions:
+        - student_assessment_expectations_view.abbreviation
+        - student_assessment_expectations_view.grade_level
+      filters:
+        - member: student_assessment_expectations_view.enrollment_status
+          operator: equals
+          values: [Currently Enrolled]
+        - member: student_assessment_expectations_view.administration_period
+          operator: equals
+          values: [BOY]
+    sql: |-
+      SELECT school, grade_level{dims},
+        SUM(n_done) / NULLIF(SUM(n_all), 0) AS value
+      FROM (
+        SELECT school, grade_level{dims}, expected_test,
+          COUNT(DISTINCT IF(completed_test_round, schedule_student_number, NULL)) AS n_done,
+          COUNT(DISTINCT schedule_student_number) AS n_all
+        FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
+        WHERE enroll_status = 0 AND participation_group = 'Combo'
+          AND expected_round_selection = 'BOY' AND {where}
+        GROUP BY school, grade_level{dims}, expected_test
+      )
+      GROUP BY school, grade_level{dims}
+    keys: [school, grade_level]
+    decimals: 0
+    percent: true
+    export_names:
+      school: "LP - Column #1"
+      grade_level: "LP - Column #2"
+      value: "% Participation"
+    export_aliases:
+      grade_level: { K: "0" }
+    parameters:
+      Expected Round Selection: BOY
+    filters:
+      - {
+          caption: Academic Year,
+          column: academic_year,
+          member: student_assessment_expectations_view.academic_year,
+          values: ["2026"],
+        }
+      - {
+          caption: Region,
+          column: region,
+          member: student_assessment_expectations_view.region_name,
+        }
+      - {
+          caption: Is SIPPS,
+          column: is_sipps,
+          member: student_assessment_expectations_view.is_sipps,
+        }
+      - { caption: Enroll Status, column: enroll_status, member: null }
+      - {
+          caption: Participation Group,
+          column: participation_group,
+          member: null,
+        }
+      - {
+          caption: Expected Round Selection,
+          column: expected_round_selection,
+          member: null,
+        }
+    formulas:
+      - number: "% Participation"
+        dashboard: >-
+          Scheduled students who completed the round, over scheduled students,
+          summed across the window's expected tests; the BOY window.
+        cube: >-
+          pct_tested: count_tested over count_expected, DIBELS Benchmark only.
+        confirmed_on: 2026-12-22
+        workbook_published: "2026-12-22T10:11:51+00:00"
+        member_fingerprints:
+          student_assessment_expectations_view.pct_tested: 9e010c10ddbab72e
+        workbook_fingerprint: 22206fdea6c96923
+    rows_sql: |-
+      SELECT school, grade_level, schedule_student_number{dims},
+        IF(round_test_status = 'Fully Tested', 'Tested', round_test_status) AS value_1
+      FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
+      WHERE enroll_status = 0 AND participation_group = 'Combo'
+        AND expected_round_selection = 'BOY' AND {where} AND schedule_student_number IS NOT NULL
+    student_column: schedule_student_number
+    cube_rows_query:
+      dimensions:
+        - student_assessment_expectations_view.abbreviation
+        - student_assessment_expectations_view.grade_level
+        - student_assessment_expectations_view.lea_student_identifier
+        - student_assessment_expectations_view.round_status
+      filters:
+        - member: student_assessment_expectations_view.enrollment_status
+          operator: equals
+          values: [Currently Enrolled]
+        - member: student_assessment_expectations_view.administration_period
+          operator: equals
+          values: [BOY]
+    student_member: student_assessment_expectations_view.lea_student_identifier
+
+  - name: LP - Participation Rates by Region (current PM round)
+    worksheet: LP - Participation Rates by Region
+    measure: pct_pm_tested
+    cube_query:
+      measures: [student_assessment_expectations_view.pct_pm_tested]
+      dimensions:
+        - student_assessment_expectations_view.region_name
+      filters:
+        - member: student_assessment_expectations_view.enrollment_status
+          operator: equals
+          values: [Currently Enrolled]
+        - member: student_assessment_expectations_view.is_current_administration
+          operator: equals
+          values: ["true"]
+        # Round rows only: a measure row reads Tested when that one measure was
+        # sat, but the dashboard counts a student who completed the round.
+        - member: student_assessment_expectations_view.response_type_code
+          operator: notSet
+    sql: |-
+      SELECT region{dims},
+        SUM(n_done) / NULLIF(SUM(n_all), 0) AS value
+      FROM (
+        SELECT region{dims}, expected_test,
+          COUNT(DISTINCT IF(completed_test_round, schedule_student_number, NULL)) AS n_done,
+          COUNT(DISTINCT schedule_student_number) AS n_all
+        FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
+        WHERE enroll_status = 0 AND participation_group = 'Combo'
+          AND expected_round_selection = 'Current' AND {where}
+        GROUP BY region{dims}, expected_test
+      )
+      GROUP BY region{dims}
+    keys: [region]
+    decimals: 0
+    percent: true
+    export_names:
+      region: Region
+      value: "% Participation"
+    export_aliases:
+      region: { CAM: Camden, NEW: Newark, MIA: Miami, PAT: Paterson }
+    filters:
+      - {
+          caption: Academic Year,
+          column: academic_year,
+          member: student_assessment_expectations_view.academic_year,
+          values: ["2026"],
+        }
+      - {
+          caption: Region,
+          column: region,
+          member: student_assessment_expectations_view.region_name,
+        }
+      - {
+          caption: Is SIPPS,
+          column: is_sipps,
+          member: student_assessment_expectations_view.is_sipps,
+        }
+      - { caption: Enroll Status, column: enroll_status, member: null }
+      - {
+          caption: Participation Group,
+          column: participation_group,
+          member: null,
+        }
+      - {
+          caption: Expected Round Selection,
+          column: expected_round_selection,
+          member: null,
+        }
+      - {
+          caption: Grade Level,
+          column: grade_level,
+          member: student_assessment_expectations_view.grade_level,
+        }
+    formulas:
+      - number: "% Participation"
+        dashboard: >-
+          Scheduled students who completed the round, over scheduled students,
+          summed across the round's expected tests; the current PM round.
+        cube: >-
+          pct_pm_tested: count_pm_tested over count_pm_expected, DIBELS Progress
+          Monitoring round rows only (response_type_code null).
+        confirmed_on: 2026-12-22
+        workbook_published: "2026-12-22T10:11:51+00:00"
+        member_fingerprints:
+          student_assessment_expectations_view.pct_pm_tested: 7339bb2cf4b536b3
+        workbook_fingerprint: b71b1019104895b6
+    rows_sql: |-
+      SELECT region, schedule_student_number{dims}
+      FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
+      WHERE enroll_status = 0 AND participation_group = 'Combo'
+        AND expected_round_selection = 'Current' AND {where} AND schedule_student_number IS NOT NULL
+    student_column: schedule_student_number
+    cube_rows_query:
+      dimensions:
+        - student_assessment_expectations_view.region_name
+        - student_assessment_expectations_view.lea_student_identifier
+      filters:
+        - member: student_assessment_expectations_view.enrollment_status
+          operator: equals
+          values: [Currently Enrolled]
+        - member: student_assessment_expectations_view.is_current_administration
+          operator: equals
+          values: ["true"]
+        # Round rows only: a measure row reads Tested when that one measure was
+        # sat, but the dashboard counts a student who completed the round.
+        - member: student_assessment_expectations_view.response_type_code
+          operator: notSet
+    student_member: student_assessment_expectations_view.lea_student_identifier
+
+  - name: LP - Participation Rates by School (current PM round)
+    worksheet: LP - Participation Rates by School
+    measure: pct_pm_tested
+    cube_query:
+      measures: [student_assessment_expectations_view.pct_pm_tested]
+      dimensions:
+        - student_assessment_expectations_view.abbreviation
+        - student_assessment_expectations_view.grade_level
+      filters:
+        - member: student_assessment_expectations_view.enrollment_status
+          operator: equals
+          values: [Currently Enrolled]
+        - member: student_assessment_expectations_view.is_current_administration
+          operator: equals
+          values: ["true"]
+        # Round rows only: a measure row reads Tested when that one measure was
+        # sat, but the dashboard counts a student who completed the round.
+        - member: student_assessment_expectations_view.response_type_code
+          operator: notSet
+    sql: |-
+      SELECT school, grade_level{dims},
+        SUM(n_done) / NULLIF(SUM(n_all), 0) AS value
+      FROM (
+        SELECT school, grade_level{dims}, expected_test,
+          COUNT(DISTINCT IF(completed_test_round, schedule_student_number, NULL)) AS n_done,
+          COUNT(DISTINCT schedule_student_number) AS n_all
+        FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
+        WHERE enroll_status = 0 AND participation_group = 'Combo'
+          AND expected_round_selection = 'Current' AND {where}
+        GROUP BY school, grade_level{dims}, expected_test
+      )
+      GROUP BY school, grade_level{dims}
+    keys: [school, grade_level]
+    decimals: 0
+    percent: true
+    export_names:
+      school: "LP - Column #1"
+      grade_level: "LP - Column #2"
+      value: "% Participation"
+    export_aliases:
+      grade_level: { K: "0" }
+    filters:
+      - {
+          caption: Academic Year,
+          column: academic_year,
+          member: student_assessment_expectations_view.academic_year,
+          values: ["2026"],
+        }
+      - {
+          caption: Region,
+          column: region,
+          member: student_assessment_expectations_view.region_name,
+        }
+      - {
+          caption: Is SIPPS,
+          column: is_sipps,
+          member: student_assessment_expectations_view.is_sipps,
+        }
+      - { caption: Enroll Status, column: enroll_status, member: null }
+      - {
+          caption: Participation Group,
+          column: participation_group,
+          member: null,
+        }
+      - {
+          caption: Expected Round Selection,
+          column: expected_round_selection,
+          member: null,
+        }
+    formulas:
+      - number: "% Participation"
+        dashboard: >-
+          Scheduled students who completed the round, over scheduled students,
+          summed across the round's expected tests; the current PM round.
+        cube: >-
+          pct_pm_tested: count_pm_tested over count_pm_expected, DIBELS Progress
+          Monitoring round rows only (response_type_code null).
+        confirmed_on: 2026-12-22
+        workbook_published: "2026-12-22T10:11:51+00:00"
+        member_fingerprints:
+          student_assessment_expectations_view.pct_pm_tested: 7339bb2cf4b536b3
+        workbook_fingerprint: 22206fdea6c96923
+    rows_sql: |-
+      SELECT school, grade_level, schedule_student_number{dims}
+      FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
+      WHERE enroll_status = 0 AND participation_group = 'Combo'
+        AND expected_round_selection = 'Current' AND {where} AND schedule_student_number IS NOT NULL
+    student_column: schedule_student_number
+    cube_rows_query:
+      dimensions:
+        - student_assessment_expectations_view.abbreviation
+        - student_assessment_expectations_view.grade_level
+        - student_assessment_expectations_view.lea_student_identifier
+      filters:
+        - member: student_assessment_expectations_view.enrollment_status
+          operator: equals
+          values: [Currently Enrolled]
+        - member: student_assessment_expectations_view.is_current_administration
+          operator: equals
+          values: ["true"]
+        # Round rows only: a measure row reads Tested when that one measure was
+        # sat, but the dashboard counts a student who completed the round.
+        - member: student_assessment_expectations_view.response_type_code
+          operator: notSet
+    student_member: student_assessment_expectations_view.lea_student_identifier
+
+  - name: Region Overview BM - Admin Benchmark Student Mobility Report - Region
+    measure: sum_region_students_needed
+    # Assessment Type and Model Type keep Benchmark rows, and Benchmark Season
+    # leaves out rows with no season: fixed logic on the dashboard side.
+    cube_query:
+      measures: [student_assessment_goals_view.sum_region_students_needed]
+      dimensions:
+        - student_assessment_goals_view.region_name
+        - student_assessment_goals_view.administration_period
+        - student_assessment_goals_view.grade_level
+    sql: |-
+      SELECT region, expected_test, grade_level{dims},
+        AVG(n_admin_season_region_gl_at_above_expected) AS value
+      FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
+      WHERE assessment_type = 'Benchmark' AND model_type = 'BM'
+        AND expected_test IS NOT NULL AND admin_goal_season IS NOT NULL
+        AND {where}
+      GROUP BY region, expected_test, grade_level{dims}
+    keys: [region, expected_test, grade_level]
+    decimals: 0
+    percent: false
+    export_names:
+      region: Region
+      expected_test: Admin Window
+      grade_level: "Grade Level "
+      value: N Admin Season Region GL At Above Expected
+    export_aliases:
+      region: { CAM: Camden, NEW: Newark, MIA: Miami, PAT: Paterson }
+      grade_level: { K: "0" }
+    filters:
+      - {
+          caption: Academic Year,
+          column: academic_year,
+          member: student_assessment_goals_view.academic_year,
+          values: ["2026"],
+        }
+      - {
+          caption: Region,
+          column: region,
+          member: student_assessment_goals_view.region_name,
+          values: [Camden],
+        }
+      - { caption: Assessment Type, column: assessment_type, member: null }
+      - { caption: Model Type, column: model_type, member: null }
+      - { caption: Benchmark Season, column: null, member: null }
+    formulas:
+      - number: N Admin Season Region GL At Above Expected
+        dashboard: >-
+          Students the region needs at or above benchmark by the goal season,
+          per grade and window, from the benchmark goals sheet.
+        cube: >-
+          sum_region_students_needed: the region's goal count of students needed
+          at or above benchmark, per grade and window.
+        confirmed_on: 2026-12-22
+        workbook_published: "2026-12-22T10:11:51+00:00"
+        member_fingerprints:
+          student_assessment_goals_view.sum_region_students_needed: 0d0101451c8a99d7
+        workbook_fingerprint: 0cc5d76ae3427e3c
+
+  - name:
+      School Overview BM - Composite Performance Growth by Teacher (BOY to MOY)
+    worksheet: School Overview BM - Composite Performance Growth by Teacher
+    measure: count_students_with_dibels_composite
+    cube_query:
+      measures:
+        - student_assessment_scores_view.count_students_with_dibels_composite
+      dimensions:
+        - student_assessment_scores_view.grade_level
+        - student_assessment_scores_view.identifier
+        - student_assessment_scores_view.dibels_composite_growth_boy_to_moy
+    sql: |-
+      WITH s AS (
+        SELECT grade_level, section_number{dims}, schedule_student_number,
+          AVG(IF(period = 'MOY' AND measure_standard = 'Composite', measure_standard_level_int, NULL)) OVER (PARTITION BY academic_year, schedule_student_number)
+          - AVG(IF(period = 'BOY' AND measure_standard = 'Composite', measure_standard_level_int, NULL)) OVER (PARTITION BY academic_year, schedule_student_number) AS d
+        FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
+        WHERE model_type = 'BM' AND {where}
+      ),
+      c AS (
+        SELECT grade_level, section_number{dims}, schedule_student_number,
+          CASE WHEN d IS NULL THEN 'Missing Assessment' WHEN d >= 2 THEN '2+ Level Growth'
+            WHEN d = 1 THEN '1 Level Growth' WHEN d = 0 THEN 'No Change' ELSE '1+ Negative Growth' END AS growth
+        FROM s
+      )
+      SELECT grade_level, section_number, growth{dims},
+        COUNT(DISTINCT schedule_student_number) AS value
+      FROM c
+      GROUP BY grade_level, section_number, growth{dims}
+    keys:
+      - grade_level
+      - section_number
+      - growth
+    decimals: 0
+    percent: false
+    export_names:
+      grade_level: "Grade Level "
+      section_number: Section
+      growth: Composite Measure Level Growth at End vs Start Category
+      value: Distinct count of Schedule Student Number
+    export_aliases:
+      grade_level:
+        K: "0"
+      section_number:
+        No Section: ""
+      growth:
+        Miss Assess: Missing Assessment
+        1 ▲: 1 Level Growth
+        2+ ▲: 2+ Level Growth
+        1+ ▼: 1+ Negative Growth
+    parameters:
+      Select Start Window Parameter: BOY
+      Select End Window Parameter: MOY
+    filters:
+      - caption: Academic Year
+        column: academic_year
+        member: student_assessment_scores_view.academic_year
+        values:
+          - "2026"
+      - caption: School Name
+        column: school
+        member: student_assessment_scores_view.abbreviation
+        values:
+          - BOLD
+      - caption: "Grade Level "
+        column: grade_level
+        member: student_assessment_scores_view.grade_level
+      - caption: Section
+        column: section_number
+        member: student_assessment_scores_view.identifier
+      - caption: "504"
+        column: is_504
+        member: student_assessment_scores_view.is_504
+      - caption: NJ Student Tier
+        column: nj_student_tier
+        member: student_assessment_scores_view.bucket
+      - caption: HOS
+        column: hos
+        member: student_assessment_scores_view.staff_head_of_school_full_name
+      - caption: LEP
+        column: lep_status
+        member: null
+      - caption: Measure Standard
+        column: measure_standard
+        member: null
+      - caption: Model Type
+        column: model_type
+        member: null
+      - caption: Enroll Status
+        column: enroll_status
+        member: null
+      - caption: GT
+        column: gifted_and_talented
+        member: null
+      - caption: Has IEP
+        column: iep_status
+        member: null
+      - caption: MTSS Enrollment
+        column: mtss_enrollment
+        member: null
+      - caption: SIPPS
+        column: null
+        member: null
+    formulas:
+      - number:
+          Standard Calculation Measure Level Growth End vs Start Cat Course
+          Section
+        dashboard:
+          Students per growth group (MOY minus BOY composite level) in each
+          grade and ELA section, over every scheduled student in that section,
+          Missing Assessment included. The bar's side of zero is display only
+          (see the Literacy Dashboard Fixes sort-field task); the check compares
+          the student count behind each bar.
+        cube:
+          count_students_with_dibels_composite (distinct students with a
+          rostered DIBELS Benchmark composite) per grade_level, identifier (the
+          ELA course section) and dibels_composite_growth_boy_to_moy, computed
+          once per student and year, Missing Assessment included.
+        confirmed_on: draft
+        workbook_published: "2026-12-17T10:13:53+00:00"
+        member_fingerprints:
+          student_assessment_scores_view.count_students_with_dibels_composite: ""
+    rows_sql: |-
+      WITH s AS (
+        SELECT grade_level, section_number{dims}, schedule_student_number,
+          AVG(IF(period = 'MOY' AND measure_standard = 'Composite', measure_standard_level_int, NULL)) OVER (PARTITION BY academic_year, schedule_student_number)
+          - AVG(IF(period = 'BOY' AND measure_standard = 'Composite', measure_standard_level_int, NULL)) OVER (PARTITION BY academic_year, schedule_student_number) AS d
+        FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
+        WHERE model_type = 'BM' AND {where}
+      ),
+      c AS (
+        SELECT grade_level, section_number{dims}, schedule_student_number,
+          CASE WHEN d IS NULL THEN 'Missing Assessment' WHEN d >= 2 THEN '2+ Level Growth'
+            WHEN d = 1 THEN '1 Level Growth' WHEN d = 0 THEN 'No Change' ELSE '1+ Negative Growth' END AS growth
+        FROM s
+      )
+      SELECT grade_level, section_number, growth, schedule_student_number{dims} FROM c WHERE schedule_student_number IS NOT NULL
+    student_column: schedule_student_number
+    cube_rows_query:
+      dimensions:
+        - student_assessment_scores_view.grade_level
+        - student_assessment_scores_view.identifier
+        - student_assessment_scores_view.dibels_composite_growth_boy_to_moy
+        - student_assessment_scores_view.lea_student_identifier
+      filters:
+        - member: student_assessment_scores_view.assessment_type
+          operator: equals
+          values:
+            - dibels
+        - member: student_assessment_scores_view.test_type
+          operator: equals
+          values:
+            - Benchmark
+        - member: student_assessment_scores_view.response_type
+          operator: equals
+          values:
+            - overall
+        - member: student_assessment_scores_view.is_expected
+          operator: equals
+          values:
+            - "true"
+    student_member: student_assessment_scores_view.lea_student_identifier
+
+  - name: LP - Composite Over Time
+    measure: count_students
+    cube_query:
+      measures:
+        - student_assessment_scores_view.count_students
+      dimensions:
+        - student_assessment_scores_view.academic_year
+        - student_assessment_scores_view.administration_period
+        - student_assessment_scores_view.proficiency_level
+      filters:
+        - member: student_assessment_scores_view.assessment_type
+          operator: equals
+          values:
+            - dibels
+        - member: student_assessment_scores_view.test_type
+          operator: equals
+          values:
+            - Benchmark
+        - member: student_assessment_scores_view.response_type
+          operator: equals
+          values:
+            - overall
+        - member: student_assessment_scores_view.is_expected
+          operator: equals
+          values:
+            - "true"
+    sql: |-
+      SELECT academic_year, expected_test, measure_standard_level{dims},
+        COUNT(DISTINCT schedule_student_number) AS value
+      FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
+      WHERE model_type = 'BM' AND measure_standard = 'Composite' AND {where}
+      GROUP BY academic_year, expected_test, measure_standard_level{dims}
+    keys:
+      - academic_year
+      - expected_test
+      - measure_standard_level
+    decimals: 0
+    percent: false
+    export_names:
+      academic_year: Academic Year
+      expected_test: Admin Window
+      measure_standard_level: Measure Standard Grouping
+      value: Distinct count of Schedule Student Number
+    export_aliases:
+      academic_year:
+        2020-2021: "2020"
+        2021-2022: "2021"
+        2022-2023: "2022"
+        2023-2024: "2023"
+        2024-2025: "2024"
+        2025-2026: "2025"
+        2026-2027: "2026"
+    filters:
+      - caption: Academic Year
+        column: academic_year
+        member: student_assessment_scores_view.academic_year
+        values:
+          - "2025"
+          - "2026"
+      - caption: Region
+        column: region
+        member: student_assessment_scores_view.region_name
+      - caption: School Name
+        column: school
+        member: student_assessment_scores_view.abbreviation
+      - caption: "Grade Level "
+        column: grade_level
+        member: student_assessment_scores_view.grade_level
+      - caption: School Level
+        column: school_level
+        member: null
+      - caption: Measure Standard Grouping
+        column: null
+        member: null
+      - caption: Enroll Status
+        column: enroll_status
+        member: null
+      - caption: Measure Standard
+        column: measure_standard
+        member: null
+      - caption: Model Type
+        column: model_type
+        member: null
+    formulas:
+      - number: Distinct count of Schedule Student Number
+        dashboard:
+          Distinct scheduled students at each Benchmark composite level, per
+          academic year and window. The bar shows them as a share of the
+          window's students; the check compares the count behind it.
+        cube:
+          count_students on DIBELS Benchmark overall rows on the window's roster
+          (is_expected true), per academic_year, administration_period and
+          proficiency_level.
+        confirmed_on: draft
+        workbook_published: "2026-12-17T10:13:53+00:00"
+        member_fingerprints:
+          student_assessment_scores_view.count_students: ""
+    rows_sql: |-
+      SELECT academic_year, expected_test, measure_standard_level, schedule_student_number{dims}
+      FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
+      WHERE model_type = 'BM' AND measure_standard = 'Composite' AND {where} AND schedule_student_number IS NOT NULL
+    student_column: schedule_student_number
+    cube_rows_query:
+      dimensions:
+        - student_assessment_scores_view.academic_year
+        - student_assessment_scores_view.administration_period
+        - student_assessment_scores_view.proficiency_level
+        - student_assessment_scores_view.lea_student_identifier
+      filters:
+        - member: student_assessment_scores_view.assessment_type
+          operator: equals
+          values:
+            - dibels
+        - member: student_assessment_scores_view.test_type
+          operator: equals
+          values:
+            - Benchmark
+        - member: student_assessment_scores_view.response_type
+          operator: equals
+          values:
+            - overall
+        - member: student_assessment_scores_view.is_expected
+          operator: equals
+          values:
+            - "true"
+    student_member: student_assessment_scores_view.lea_student_identifier
+
+  - name: LP - Composite Cohort Over Time
+    measure: count_students
+    cube_query:
+      measures:
+        - student_assessment_scores_view.count_students
+      dimensions:
+        - student_assessment_scores_view.academic_year
+        - student_assessment_scores_view.administration_period
+        - student_assessment_scores_view.graduation_year
+        - student_assessment_scores_view.proficiency_level
+      filters:
+        - member: student_assessment_scores_view.assessment_type
+          operator: equals
+          values:
+            - dibels
+        - member: student_assessment_scores_view.test_type
+          operator: equals
+          values:
+            - Benchmark
+        - member: student_assessment_scores_view.response_type
+          operator: equals
+          values:
+            - overall
+        - member: student_assessment_scores_view.is_expected
+          operator: equals
+          values:
+            - "true"
+    sql: |-
+      SELECT academic_year, expected_test, cohort, measure_standard_level{dims},
+        COUNT(DISTINCT schedule_student_number) AS value
+      FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
+      WHERE model_type = 'BM' AND measure_standard = 'Composite' AND {where}
+      GROUP BY academic_year, expected_test, cohort, measure_standard_level{dims}
+    keys:
+      - academic_year
+      - expected_test
+      - cohort
+      - measure_standard_level
+    decimals: 0
+    percent: false
+    export_names:
+      academic_year: Academic Year
+      expected_test: Admin Window
+      measure_standard_level: Measure Standard Grouping
+      value: Count of Schedule Student Number
+      cohort: Cohort
+    export_aliases:
+      academic_year:
+        2020-2021: "2020"
+        2021-2022: "2021"
+        2022-2023: "2022"
+        2023-2024: "2023"
+        2024-2025: "2024"
+        2025-2026: "2025"
+        2026-2027: "2026"
+    filters:
+      - caption: Academic Year
+        column: academic_year
+        member: student_assessment_scores_view.academic_year
+        values:
+          - "2025"
+          - "2026"
+      - caption: Region
+        column: region
+        member: student_assessment_scores_view.region_name
+      - caption: School Name
+        column: school
+        member: student_assessment_scores_view.abbreviation
+      - caption: Enroll Status
+        column: enroll_status
+        member: null
+      - caption: Measure Standard
+        column: measure_standard
+        member: null
+      - caption: Model Type
+        column: model_type
+        member: null
+    formulas:
+      - number: Count of Schedule Student Number
+        dashboard:
+          Scheduled students at each Benchmark composite level, per cohort
+          (graduation year), academic year and window. The bar shows them as a
+          share; the check compares the count behind it. The workbook's tooltip
+          counts rows, not distinct students.
+        cube:
+          count_students on DIBELS Benchmark overall rows on the window's roster
+          (is_expected true), per academic_year, administration_period,
+          graduation_year and proficiency_level.
+        confirmed_on: draft
+        workbook_published: "2026-12-17T10:13:53+00:00"
+        member_fingerprints:
+          student_assessment_scores_view.count_students: ""
+    rows_sql: |-
+      SELECT academic_year, expected_test, cohort, measure_standard_level, schedule_student_number{dims}
+      FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
+      WHERE model_type = 'BM' AND measure_standard = 'Composite' AND {where} AND schedule_student_number IS NOT NULL
+    student_column: schedule_student_number
+    cube_rows_query:
+      dimensions:
+        - student_assessment_scores_view.academic_year
+        - student_assessment_scores_view.administration_period
+        - student_assessment_scores_view.graduation_year
+        - student_assessment_scores_view.proficiency_level
+        - student_assessment_scores_view.lea_student_identifier
+      filters:
+        - member: student_assessment_scores_view.assessment_type
+          operator: equals
+          values:
+            - dibels
+        - member: student_assessment_scores_view.test_type
+          operator: equals
+          values:
+            - Benchmark
+        - member: student_assessment_scores_view.response_type
+          operator: equals
+          values:
+            - overall
+        - member: student_assessment_scores_view.is_expected
+          operator: equals
+          values:
+            - "true"
+    student_member: student_assessment_scores_view.lea_student_identifier
+
+  - name: Region Overview BM - Admin Benchmark Student Mobility Report - School
+    measure: sum_school_students_needed
+    cube_query:
+      measures:
+        - student_assessment_goals_view.sum_school_students_needed
+      dimensions:
+        - student_assessment_goals_view.abbreviation
+        - student_assessment_goals_view.administration_period
+        - student_assessment_goals_view.grade_level
+    sql: |-
+      SELECT school, expected_test, grade_level{dims},
+        AVG(n_admin_season_school_gl_at_above_expected) AS value
+      FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
+      WHERE assessment_type = 'Benchmark' AND model_type = 'BM'
+        AND expected_test IS NOT NULL AND admin_goal_season IS NOT NULL
+        AND {where}
+      GROUP BY school, expected_test, grade_level{dims}
+    keys:
+      - school
+      - expected_test
+      - grade_level
+    decimals: 0
+    percent: false
+    export_names:
+      school: "School  "
+      expected_test: Admin Window
+      grade_level: "Grade Level "
+      value: N Admin Season School GL At Above Expected
+    export_aliases:
+      grade_level:
+        K: "0"
+    filters:
+      - caption: Academic Year
+        column: academic_year
+        member: student_assessment_goals_view.academic_year
+        values:
+          - "2026"
+      - caption: Region
+        column: region
+        member: student_assessment_goals_view.region_name
+        values:
+          - Camden
+      - caption: "School  "
+        column: school
+        member: student_assessment_goals_view.abbreviation
+      - caption: Assessment Type
+        column: assessment_type
+        member: null
+      - caption: Model Type
+        column: model_type
+        member: null
+      - caption: Benchmark Season
+        column: null
+        member: null
+    formulas:
+      - number: N Admin Season School GL At Above Expected
+        dashboard:
+          Students the school needs at or above benchmark by the goal season,
+          per grade and window, from the benchmark goals sheet. Shown when the
+          tracker selector is School.
+        cube:
+          "sum_school_students_needed: the school's goal count of students
+          needed at or above benchmark, per grade and window."
+        confirmed_on: 2026-12-22
+        workbook_published: "2026-12-22T10:11:51+00:00"
+        member_fingerprints:
+          student_assessment_goals_view.sum_school_students_needed: 569509c623155ab4
+        workbook_fingerprint: a69b2472351cb19b
+    parameters:
+      Admin Benchmark Tracker Selector Parameter: School
+
+  - name: Region Overview BM - Demographics
+    measure: count_students
+    cube_query:
+      measures:
+        - student_assessment_scores_view.count_students
+      dimensions:
+        - student_assessment_scores_view.region_name
+        - student_assessment_scores_view.abbreviation
+        - student_assessment_scores_view.proficiency_level
+      filters:
+        - member: student_assessment_scores_view.assessment_type
+          operator: equals
+          values:
+            - dibels
+        - member: student_assessment_scores_view.test_type
+          operator: equals
+          values:
+            - Benchmark
+        - member: student_assessment_scores_view.response_type
+          operator: equals
+          values:
+            - overall
+        - member: student_assessment_scores_view.is_expected
+          operator: equals
+          values:
+            - "true"
+        - member: student_assessment_scores_view.proficiency_level
+          operator: set
+    sql: |-
+      SELECT region, school, measure_standard_level{dims},
+        COUNT(DISTINCT schedule_student_number) AS value
+      FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
+      WHERE model_type = 'BM' AND measure_standard = 'Composite' AND measure_standard_level IS NOT NULL AND {where}
+      GROUP BY region, school, measure_standard_level{dims}
+    keys:
+      - region
+      - school
+      - measure_standard_level
+    decimals: 0
+    percent: false
+    export_names:
+      region: "Region Overview BM - Hierarchy Column #1"
+      school: "Region Overview BM - Hierarchy Column #2"
+      measure_standard_level: Measure Standard Grouping
+      value: Distinct count of Schedule Student Number
+    export_aliases: {}
+    filters:
+      - caption: Academic Year
+        column: academic_year
+        member: student_assessment_scores_view.academic_year
+        values:
+          - "2026"
+      - caption: Expected Test
+        column: expected_test
+        member: student_assessment_scores_view.administration_period
+        values:
+          - BOY->MOY
+          - MOY->EOY
+          - null
+        exclude: true
+      - caption: Region
+        column: region
+        member: student_assessment_scores_view.region_name
+      - caption: School Name
+        column: school
+        member: student_assessment_scores_view.abbreviation
+      - caption: "Grade Level "
+        column: grade_level
+        member: student_assessment_scores_view.grade_level
+      - caption: Is SIPPS
+        column: is_sipps
+        member: student_assessment_scores_view.is_sipps
+      - caption: Tutoring NJ
+        column: tutoring_nj
+        member: student_assessment_scores_view.is_tutoring
+      - caption: Standard mClass Measure Level
+        column: null
+        member: null
+      - caption: Measure (copy)
+        column: null
+        member: null
+      - caption: Admin Window
+        column: null
+        member: null
+      - caption: Grade Level
+        column: null
+        member: null
+      - caption: SIPPS
+        column: null
+        member: null
+      - caption: "Region Overview BM - Hierarchy Column #3"
+        column: null
+        member: null
+      - caption: Region Overview BM - Hierarchy Demographics Column
+        column: null
+        member: null
+      - caption: Enroll Status
+        column: enroll_status
+        member: null
+      - caption: GT
+        column: gifted_and_talented
+        member: null
+      - caption: Measure Standard
+        column: measure_standard
+        member: null
+      - caption: Model Type
+        column: model_type
+        member: null
+      - caption: MTSS Enrollment
+        column: mtss_enrollment
+        member: null
+      - caption: School Level
+        column: school_level
+        member: null
+    formulas:
+      - number: Distinct count of Schedule Student Number
+        dashboard:
+          Distinct scheduled students at each Benchmark composite level, per
+          region and school, across the year's windows, at the published column
+          choices (Region, then School; demographics column All). The bar shows
+          them as a share; the check compares the count behind it.
+        cube:
+          count_students on DIBELS Benchmark overall rows on the window's roster
+          (is_expected true) with a composite level, per region_name,
+          abbreviation, proficiency_level.
+        confirmed_on: draft
+        workbook_published: "2026-12-17T10:13:53+00:00"
+        member_fingerprints:
+          student_assessment_scores_view.count_students: ""
+    rows_sql: |-
+      SELECT region, school, measure_standard_level, schedule_student_number{dims}
+      FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
+      WHERE model_type = 'BM' AND measure_standard = 'Composite' AND measure_standard_level IS NOT NULL AND {where} AND schedule_student_number IS NOT NULL
+    student_column: schedule_student_number
+    cube_rows_query:
+      dimensions:
+        - student_assessment_scores_view.region_name
+        - student_assessment_scores_view.abbreviation
+        - student_assessment_scores_view.proficiency_level
+        - student_assessment_scores_view.lea_student_identifier
+      filters:
+        - member: student_assessment_scores_view.assessment_type
+          operator: equals
+          values:
+            - dibels
+        - member: student_assessment_scores_view.test_type
+          operator: equals
+          values:
+            - Benchmark
+        - member: student_assessment_scores_view.response_type
+          operator: equals
+          values:
+            - overall
+        - member: student_assessment_scores_view.is_expected
+          operator: equals
+          values:
+            - "true"
+        - member: student_assessment_scores_view.proficiency_level
+          operator: set
+    student_member: student_assessment_scores_view.lea_student_identifier
+
+  - name: School Overview BM - Performance
+    measure: count_students
+    cube_query:
+      measures:
+        - student_assessment_scores_view.count_students
+      dimensions:
+        - student_assessment_scores_view.grade_level
+        - student_assessment_scores_view.administration_period
+        - student_assessment_scores_view.proficiency_level
+      filters:
+        - member: student_assessment_scores_view.assessment_type
+          operator: equals
+          values:
+            - dibels
+        - member: student_assessment_scores_view.test_type
+          operator: equals
+          values:
+            - Benchmark
+        - member: student_assessment_scores_view.response_type
+          operator: equals
+          values:
+            - overall
+        - member: student_assessment_scores_view.is_expected
+          operator: equals
+          values:
+            - "true"
+        - member: student_assessment_scores_view.proficiency_level
+          operator: set
+    sql: |-
+      SELECT grade_level, expected_test, measure_standard_level{dims},
+        COUNT(DISTINCT schedule_student_number) AS value
+      FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
+      WHERE model_type = 'BM' AND measure_standard = 'Composite' AND measure_standard_level IS NOT NULL AND {where}
+      GROUP BY grade_level, expected_test, measure_standard_level{dims}
+    keys:
+      - grade_level
+      - expected_test
+      - measure_standard_level
+    decimals: 0
+    percent: false
+    export_names:
+      grade_level: "Grade Level "
+      expected_test: Testing Window
+      measure_standard_level: Measure Standard Grouping
+      value: Distinct count of Schedule Student Number
+    export_aliases:
+      grade_level:
+        K: "0"
+    filters:
+      - caption: Academic Year
+        column: academic_year
+        member: student_assessment_scores_view.academic_year
+        values:
+          - "2026"
+      - caption: School Name
+        column: school
+        member: student_assessment_scores_view.abbreviation
+        values:
+          - BOLD
+      - caption: Expected Test (copy)
+        column: expected_test
+        member: student_assessment_scores_view.administration_period
+        values:
+          - BOY
+          - EOY
+          - MOY
+      - caption: "Grade Level "
+        column: grade_level
+        member: student_assessment_scores_view.grade_level
+      - caption: Section
+        column: section_number
+        member: student_assessment_scores_view.identifier
+      - caption: "504"
+        column: is_504
+        member: student_assessment_scores_view.is_504
+      - caption: NJ Student Tier
+        column: nj_student_tier
+        member: student_assessment_scores_view.bucket
+      - caption: HOS
+        column: hos
+        member: student_assessment_scores_view.staff_head_of_school_full_name
+      - caption: Measure Standard Level
+        column: measure_standard_level
+        member: student_assessment_scores_view.proficiency_level
+      - caption: Measure (copy)
+        column: null
+        member: null
+      - caption: Admin Window
+        column: null
+        member: null
+      - caption: SIPPS
+        column: null
+        member: null
+      - caption: "School Overview - Benchmark Column #1"
+        column: null
+        member: null
+      - caption: "School Overview - Benchmark Column #2"
+        column: null
+        member: null
+      - caption: "School Overview - Benchmark Column #3"
+        column: null
+        member: null
+      - caption: "School Overview - Benchmark Column #4"
+        column: null
+        member: null
+      - caption: Enroll Status
+        column: enroll_status
+        member: null
+      - caption: GT
+        column: gifted_and_talented
+        member: null
+      - caption: Has IEP
+        column: iep_status
+        member: null
+      - caption: LEP
+        column: lep_status
+        member: null
+      - caption: Measure Standard
+        column: measure_standard
+        member: null
+      - caption: Model Type
+        column: model_type
+        member: null
+      - caption: MTSS Enrollment
+        column: mtss_enrollment
+        member: null
+    formulas:
+      - number: Distinct count of Schedule Student Number
+        dashboard:
+          Distinct scheduled students at each Benchmark composite level, per
+          grade and window, one school, at the published column choices (Grade
+          Level, Measure, Admin). The bar shows them as a share; the check
+          compares the count behind it.
+        cube:
+          count_students on DIBELS Benchmark overall rows on the window's roster
+          (is_expected true) with a composite level, per grade_level,
+          administration_period, proficiency_level.
+        confirmed_on: draft
+        workbook_published: "2026-12-17T10:13:53+00:00"
+        member_fingerprints:
+          student_assessment_scores_view.count_students: ""
+    rows_sql: |-
+      SELECT grade_level, expected_test, measure_standard_level, schedule_student_number{dims}
+      FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
+      WHERE model_type = 'BM' AND measure_standard = 'Composite' AND measure_standard_level IS NOT NULL AND {where} AND schedule_student_number IS NOT NULL
+    student_column: schedule_student_number
+    cube_rows_query:
+      dimensions:
+        - student_assessment_scores_view.grade_level
+        - student_assessment_scores_view.administration_period
+        - student_assessment_scores_view.proficiency_level
+        - student_assessment_scores_view.lea_student_identifier
+      filters:
+        - member: student_assessment_scores_view.assessment_type
+          operator: equals
+          values:
+            - dibels
+        - member: student_assessment_scores_view.test_type
+          operator: equals
+          values:
+            - Benchmark
+        - member: student_assessment_scores_view.response_type
+          operator: equals
+          values:
+            - overall
+        - member: student_assessment_scores_view.is_expected
+          operator: equals
+          values:
+            - "true"
+        - member: student_assessment_scores_view.proficiency_level
+          operator: set
+    student_member: student_assessment_scores_view.lea_student_identifier
+
+  - name: LP - Average Scores (Grade)
+    worksheet: LP - Average Scores
+    measure: avg_scale_score
+    cube_query:
+      measures:
+        - student_assessment_scores_view.avg_scale_score
+      dimensions:
+        - student_assessment_scores_view.academic_year
+        - student_assessment_scores_view.state
+        - student_assessment_scores_view.administration_period
+        - student_assessment_scores_view.grade_level
+        - student_assessment_scores_view.response_type_code
+      filters:
+        - member: student_assessment_scores_view.assessment_type
+          operator: equals
+          values:
+            - dibels
+        - member: student_assessment_scores_view.test_type
+          operator: equals
+          values:
+            - Benchmark
+        - member: student_assessment_scores_view.response_type
+          operator: equals
+          values:
+            - standard
+        - member: student_assessment_scores_view.grade_level
+          operator: in
+          values:
+            - "0"
+            - "1"
+            - "2"
+        # The current and prior academic year only (the analyst's scope); move
+        # both years forward at rollover, here and in the SQL.
+        - member: student_assessment_scores_view.academic_year
+          operator: in
+          values:
+            - "2025"
+            - "2026"
+    sql: |-
+      WITH v AS (
+        -- A FIXED average: Tableau computes it before the sheet's filters, over every row of its grain.
+        SELECT academic_year, state, expected_test, expected_round_number, expected_grade_level, expected_measure_standard,
+          AVG(measure_standard_score) AS value
+        FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
+        GROUP BY academic_year, state, expected_test, expected_round_number, expected_grade_level, expected_measure_standard
+      ),
+      shown AS (
+        SELECT DISTINCT academic_year, state, expected_test, grade_level, expected_measure_standard, expected_round_number, expected_grade_level{dims}
+        FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
+        WHERE model_type = 'BM' AND grade_level IN (0, 1, 2) AND region IS NOT NULL AND academic_year IN (2025, 2026)
+          AND expected_measure_standard != 'Composite' AND {where}
+      )
+      SELECT shown.academic_year, shown.state, shown.expected_test, shown.grade_level, shown.expected_measure_standard{dims}, ANY_VALUE(v.value) AS value
+      FROM shown JOIN v USING (academic_year, state, expected_test, expected_round_number, expected_grade_level, expected_measure_standard)
+      GROUP BY academic_year, state, expected_test, grade_level, expected_measure_standard{dims}
+    keys:
+      - academic_year
+      - state
+      - expected_test
+      - grade_level
+      - expected_measure_standard
+    decimals: 0
+    percent: false
+    export_names:
+      academic_year: Academic Year
+      state: Region
+      expected_test: Expected Test
+      grade_level: Expected Grade Level
+      expected_measure_standard: Expected Measure Standard
+      value: Measure Values
+    export_aliases:
+      state:
+        NEW: NJ
+        CAM: NJ
+        PAT: NJ
+        MIA: FL
+      academic_year:
+        2020-2021: "2020"
+        2021-2022: "2021"
+        2022-2023: "2022"
+        2023-2024: "2023"
+        2024-2025: "2024"
+        2025-2026: "2025"
+        2026-2027: "2026"
+        2027-2028: "2027"
+        2028-2029: "2028"
+        2029-2030: "2029"
+      grade_level:
+        K: "0"
+    export_rows:
+      Measure Names: Avg Scores by Standard - Grade
+    filters:
+      - caption: Region
+        column: region
+        member: student_assessment_scores_view.region_name
+        values:
+          - null
+        exclude: true
+      - caption: School
+        column: school
+        member: student_assessment_scores_view.abbreviation
+      - caption: Expected Grade Level
+        column: grade_level
+        member: student_assessment_scores_view.grade_level
+      - caption: Expected Test
+        column: expected_test
+        member: student_assessment_scores_view.administration_period
+      - caption: Expected Measure Standard
+        column: expected_measure_standard
+        member: student_assessment_scores_view.response_type_code
+        values:
+          - Composite
+        exclude: true
+      - caption: Is SIPPS
+        column: is_sipps
+        member: student_assessment_scores_view.is_sipps
+      - caption: Grade Level (group)
+        column: null
+        member: null
+      - caption: Expected Round
+        column: null
+        member: null
+      - caption: Model Type
+        column: model_type
+        member: null
+      - caption: Measure Names
+        column: null
+        member: null
+    formulas:
+      - number: Avg Scores by Standard - Grade
+        dashboard:
+          Average DIBELS Benchmark measure score for the state (all of a state's
+          schools together), per academic year, window, grade and measure (a
+          FIXED average over the expected-test rows), grades K-2, Composite left
+          out.
+        cube:
+          avg_scale_score on DIBELS Benchmark standard rows (scale_score is the
+          measure score), per academic_year, state, administration_period,
+          grade_level and response_type_code.
+        confirmed_on: draft
+        workbook_published: "2026-12-18T10:13:16+00:00"
+        member_fingerprints:
+          student_assessment_scores_view.avg_scale_score: ""
+    rows_sql: |-
+      SELECT academic_year, state, expected_test, grade_level, expected_measure_standard, schedule_student_number{dims}
+      FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
+      WHERE model_type = 'BM' AND grade_level IN (0, 1, 2) AND region IS NOT NULL AND academic_year IN (2025, 2026)
+        AND expected_measure_standard != 'Composite' AND {where} AND measure_standard_score IS NOT NULL AND schedule_student_number IS NOT NULL
+    student_column: schedule_student_number
+    cube_rows_query:
+      dimensions:
+        - student_assessment_scores_view.academic_year
+        - student_assessment_scores_view.state
+        - student_assessment_scores_view.administration_period
+        - student_assessment_scores_view.grade_level
+        - student_assessment_scores_view.response_type_code
+        - student_assessment_scores_view.lea_student_identifier
+      filters:
+        - member: student_assessment_scores_view.assessment_type
+          operator: equals
+          values:
+            - dibels
+        - member: student_assessment_scores_view.test_type
+          operator: equals
+          values:
+            - Benchmark
+        - member: student_assessment_scores_view.response_type
+          operator: equals
+          values:
+            - standard
+        # A student counts in a cell only with a score there, as the
+        # dashboard's rows_sql requires; avg_scale_score skips nulls too.
+        - member: student_assessment_scores_view.scale_score
+          operator: set
+        - member: student_assessment_scores_view.grade_level
+          operator: in
+          values:
+            - "0"
+            - "1"
+            - "2"
+        # The current and prior academic year only (the analyst's scope); move
+        # both years forward at rollover, here and in the SQL.
+        - member: student_assessment_scores_view.academic_year
+          operator: in
+          values:
+            - "2025"
+            - "2026"
+    student_member: student_assessment_scores_view.lea_student_identifier
+
+  - name: LP - Average Scores (Region-Level)
+    worksheet: LP - Average Scores
+    measure: avg_scale_score
+    cube_query:
+      measures:
+        - student_assessment_scores_view.avg_scale_score
+      dimensions:
+        - student_assessment_scores_view.academic_year
+        - student_assessment_scores_view.region_name
+        - student_assessment_scores_view.administration_period
+        - student_assessment_scores_view.grade_level
+        - student_assessment_scores_view.response_type_code
+      filters:
+        - member: student_assessment_scores_view.assessment_type
+          operator: equals
+          values:
+            - dibels
+        - member: student_assessment_scores_view.test_type
+          operator: equals
+          values:
+            - Benchmark
+        - member: student_assessment_scores_view.response_type
+          operator: equals
+          values:
+            - standard
+        - member: student_assessment_scores_view.grade_level
+          operator: in
+          values:
+            - "0"
+            - "1"
+            - "2"
+        # The current and prior academic year only (the analyst's scope); move
+        # both years forward at rollover, here and in the SQL.
+        - member: student_assessment_scores_view.academic_year
+          operator: in
+          values:
+            - "2025"
+            - "2026"
+    sql: |-
+      WITH v AS (
+        -- A FIXED average: Tableau computes it before the sheet's filters, over every row of its grain.
+        SELECT academic_year, region, expected_test, expected_round_number, expected_grade_level, expected_measure_standard,
+          AVG(measure_standard_score) AS value
+        FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
+        GROUP BY academic_year, region, expected_test, expected_round_number, expected_grade_level, expected_measure_standard
+      ),
+      shown AS (
+        SELECT DISTINCT academic_year, region, expected_test, grade_level, expected_measure_standard, expected_round_number, expected_grade_level{dims}
+        FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
+        WHERE model_type = 'BM' AND grade_level IN (0, 1, 2) AND region IS NOT NULL AND academic_year IN (2025, 2026)
+          AND expected_measure_standard != 'Composite' AND {where}
+      )
+      SELECT shown.academic_year, shown.region, shown.expected_test, shown.grade_level, shown.expected_measure_standard{dims}, ANY_VALUE(v.value) AS value
+      FROM shown JOIN v USING (academic_year, region, expected_test, expected_round_number, expected_grade_level, expected_measure_standard)
+      GROUP BY academic_year, region, expected_test, grade_level, expected_measure_standard{dims}
+    keys:
+      - academic_year
+      - region
+      - expected_test
+      - grade_level
+      - expected_measure_standard
+    decimals: 0
+    percent: false
+    export_names:
+      academic_year: Academic Year
+      region: Region
+      expected_test: Expected Test
+      grade_level: Expected Grade Level
+      expected_measure_standard: Expected Measure Standard
+      value: Measure Values
+    export_aliases:
+      academic_year:
+        2020-2021: "2020"
+        2021-2022: "2021"
+        2022-2023: "2022"
+        2023-2024: "2023"
+        2024-2025: "2024"
+        2025-2026: "2025"
+        2026-2027: "2026"
+        2027-2028: "2027"
+        2028-2029: "2028"
+        2029-2030: "2029"
+      grade_level:
+        K: "0"
+      region:
+        CAM: Camden
+        NEW: Newark
+        MIA: Miami
+        PAT: Paterson
+    export_rows:
+      Measure Names: Avg Scores by Standard - Region-Level
+    filters:
+      - caption: Region
+        column: region
+        member: student_assessment_scores_view.region_name
+        values:
+          - null
+        exclude: true
+      - caption: School
+        column: school
+        member: student_assessment_scores_view.abbreviation
+      - caption: Expected Grade Level
+        column: grade_level
+        member: student_assessment_scores_view.grade_level
+      - caption: Expected Test
+        column: expected_test
+        member: student_assessment_scores_view.administration_period
+      - caption: Expected Measure Standard
+        column: expected_measure_standard
+        member: student_assessment_scores_view.response_type_code
+        values:
+          - Composite
+        exclude: true
+      - caption: Is SIPPS
+        column: is_sipps
+        member: student_assessment_scores_view.is_sipps
+      - caption: Grade Level (group)
+        column: null
+        member: null
+      - caption: Expected Round
+        column: null
+        member: null
+      - caption: Model Type
+        column: model_type
+        member: null
+      - caption: Measure Names
+        column: null
+        member: null
+    formulas:
+      - number: Avg Scores by Standard - Region-Level
+        dashboard:
+          Average DIBELS Benchmark measure score for the region, per academic
+          year, window, grade and measure (a FIXED average over the
+          expected-test rows), grades K-2, Composite left out.
+        cube:
+          avg_scale_score on DIBELS Benchmark standard rows (scale_score is the
+          measure score), per academic_year, region_name, administration_period,
+          grade_level and response_type_code.
+        confirmed_on: draft
+        workbook_published: "2026-12-18T10:13:16+00:00"
+        member_fingerprints:
+          student_assessment_scores_view.avg_scale_score: ""
+    rows_sql: |-
+      SELECT academic_year, region, expected_test, grade_level, expected_measure_standard, schedule_student_number{dims}
+      FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
+      WHERE model_type = 'BM' AND grade_level IN (0, 1, 2) AND region IS NOT NULL AND academic_year IN (2025, 2026)
+        AND expected_measure_standard != 'Composite' AND {where} AND measure_standard_score IS NOT NULL AND schedule_student_number IS NOT NULL
+    student_column: schedule_student_number
+    cube_rows_query:
+      dimensions:
+        - student_assessment_scores_view.academic_year
+        - student_assessment_scores_view.region_name
+        - student_assessment_scores_view.administration_period
+        - student_assessment_scores_view.grade_level
+        - student_assessment_scores_view.response_type_code
+        - student_assessment_scores_view.lea_student_identifier
+      filters:
+        - member: student_assessment_scores_view.assessment_type
+          operator: equals
+          values:
+            - dibels
+        - member: student_assessment_scores_view.test_type
+          operator: equals
+          values:
+            - Benchmark
+        - member: student_assessment_scores_view.response_type
+          operator: equals
+          values:
+            - standard
+        # A student counts in a cell only with a score there, as the
+        # dashboard's rows_sql requires; avg_scale_score skips nulls too.
+        - member: student_assessment_scores_view.scale_score
+          operator: set
+        - member: student_assessment_scores_view.grade_level
+          operator: in
+          values:
+            - "0"
+            - "1"
+            - "2"
+        # The current and prior academic year only (the analyst's scope); move
+        # both years forward at rollover, here and in the SQL.
+        - member: student_assessment_scores_view.academic_year
+          operator: in
+          values:
+            - "2025"
+            - "2026"
+    student_member: student_assessment_scores_view.lea_student_identifier
+
+  - name: LP - Average Scores (School-Level)
+    worksheet: LP - Average Scores
+    measure: avg_scale_score
+    cube_query:
+      measures:
+        - student_assessment_scores_view.avg_scale_score
+      dimensions:
+        - student_assessment_scores_view.academic_year
+        - student_assessment_scores_view.abbreviation
+        - student_assessment_scores_view.administration_period
+        - student_assessment_scores_view.grade_level
+        - student_assessment_scores_view.response_type_code
+      filters:
+        - member: student_assessment_scores_view.assessment_type
+          operator: equals
+          values:
+            - dibels
+        - member: student_assessment_scores_view.test_type
+          operator: equals
+          values:
+            - Benchmark
+        - member: student_assessment_scores_view.response_type
+          operator: equals
+          values:
+            - standard
+        - member: student_assessment_scores_view.grade_level
+          operator: in
+          values:
+            - "0"
+            - "1"
+            - "2"
+        # The current and prior academic year only (the analyst's scope); move
+        # both years forward at rollover, here and in the SQL.
+        - member: student_assessment_scores_view.academic_year
+          operator: in
+          values:
+            - "2025"
+            - "2026"
+    sql: |-
+      WITH v AS (
+        -- A FIXED average: Tableau computes it before the sheet's filters, over every row of its grain.
+        SELECT academic_year, school, expected_test, expected_round_number, expected_grade_level, expected_measure_standard,
+          AVG(measure_standard_score) AS value
+        FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
+        GROUP BY academic_year, school, expected_test, expected_round_number, expected_grade_level, expected_measure_standard
+      ),
+      shown AS (
+        SELECT DISTINCT academic_year, school, expected_test, grade_level, expected_measure_standard, expected_round_number, expected_grade_level{dims}
+        FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
+        WHERE model_type = 'BM' AND grade_level IN (0, 1, 2) AND region IS NOT NULL AND academic_year IN (2025, 2026)
+          AND expected_measure_standard != 'Composite' AND {where}
+      )
+      SELECT shown.academic_year, shown.school, shown.expected_test, shown.grade_level, shown.expected_measure_standard{dims}, ANY_VALUE(v.value) AS value
+      FROM shown JOIN v USING (academic_year, school, expected_test, expected_round_number, expected_grade_level, expected_measure_standard)
+      GROUP BY academic_year, school, expected_test, grade_level, expected_measure_standard{dims}
+    keys:
+      - academic_year
+      - school
+      - expected_test
+      - grade_level
+      - expected_measure_standard
+    decimals: 0
+    percent: false
+    export_names:
+      academic_year: Academic Year
+      school: School
+      expected_test: Expected Test
+      grade_level: Expected Grade Level
+      expected_measure_standard: Expected Measure Standard
+      value: Measure Values
+    export_aliases:
+      academic_year:
+        2020-2021: "2020"
+        2021-2022: "2021"
+        2022-2023: "2022"
+        2023-2024: "2023"
+        2024-2025: "2024"
+        2025-2026: "2025"
+        2026-2027: "2026"
+        2027-2028: "2027"
+        2028-2029: "2028"
+        2029-2030: "2029"
+      grade_level:
+        K: "0"
+    export_rows:
+      Measure Names: Avg Scores by Standard - School-Level
+    filters:
+      - caption: Region
+        column: region
+        member: student_assessment_scores_view.region_name
+        values:
+          - null
+        exclude: true
+      - caption: School
+        column: school
+        member: student_assessment_scores_view.abbreviation
+      - caption: Expected Grade Level
+        column: grade_level
+        member: student_assessment_scores_view.grade_level
+      - caption: Expected Test
+        column: expected_test
+        member: student_assessment_scores_view.administration_period
+      - caption: Expected Measure Standard
+        column: expected_measure_standard
+        member: student_assessment_scores_view.response_type_code
+        values:
+          - Composite
+        exclude: true
+      - caption: Is SIPPS
+        column: is_sipps
+        member: student_assessment_scores_view.is_sipps
+      - caption: Grade Level (group)
+        column: null
+        member: null
+      - caption: Expected Round
+        column: null
+        member: null
+      - caption: Model Type
+        column: model_type
+        member: null
+      - caption: Measure Names
+        column: null
+        member: null
+    formulas:
+      - number: Avg Scores by Standard - School-Level
+        dashboard:
+          Average DIBELS Benchmark measure score for the school, per academic
+          year, window, grade and measure (a FIXED average over the
+          expected-test rows), grades K-2, Composite left out.
+        cube:
+          avg_scale_score on DIBELS Benchmark standard rows (scale_score is the
+          measure score), per academic_year, abbreviation,
+          administration_period, grade_level and response_type_code.
+        confirmed_on: draft
+        workbook_published: "2026-12-18T10:13:16+00:00"
+        member_fingerprints:
+          student_assessment_scores_view.avg_scale_score: ""
+    rows_sql: |-
+      SELECT academic_year, school, expected_test, grade_level, expected_measure_standard, schedule_student_number{dims}
+      FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
+      WHERE model_type = 'BM' AND grade_level IN (0, 1, 2) AND region IS NOT NULL AND academic_year IN (2025, 2026)
+        AND expected_measure_standard != 'Composite' AND {where} AND measure_standard_score IS NOT NULL AND schedule_student_number IS NOT NULL
+    student_column: schedule_student_number
+    cube_rows_query:
+      dimensions:
+        - student_assessment_scores_view.academic_year
+        - student_assessment_scores_view.abbreviation
+        - student_assessment_scores_view.administration_period
+        - student_assessment_scores_view.grade_level
+        - student_assessment_scores_view.response_type_code
+        - student_assessment_scores_view.lea_student_identifier
+      filters:
+        - member: student_assessment_scores_view.assessment_type
+          operator: equals
+          values:
+            - dibels
+        - member: student_assessment_scores_view.test_type
+          operator: equals
+          values:
+            - Benchmark
+        - member: student_assessment_scores_view.response_type
+          operator: equals
+          values:
+            - standard
+        # A student counts in a cell only with a score there, as the
+        # dashboard's rows_sql requires; avg_scale_score skips nulls too.
+        - member: student_assessment_scores_view.scale_score
+          operator: set
+        - member: student_assessment_scores_view.grade_level
+          operator: in
+          values:
+            - "0"
+            - "1"
+            - "2"
+        # The current and prior academic year only (the analyst's scope); move
+        # both years forward at rollover, here and in the SQL.
+        - member: student_assessment_scores_view.academic_year
+          operator: in
+          values:
+            - "2025"
+            - "2026"
+    student_member: student_assessment_scores_view.lea_student_identifier
+
+  - name: LP - Average Scores (Classroom-Level)
+    worksheet: LP - Average Scores
+    measure: avg_scale_score
+    cube_query:
+      measures:
+        - student_assessment_scores_view.avg_scale_score
+      dimensions:
+        - student_assessment_scores_view.academic_year
+        - student_assessment_scores_view.abbreviation
+        - student_assessment_scores_view.homeroom_name
+        - student_assessment_scores_view.administration_period
+        - student_assessment_scores_view.grade_level
+        - student_assessment_scores_view.response_type_code
+      filters:
+        - member: student_assessment_scores_view.assessment_type
+          operator: equals
+          values:
+            - dibels
+        - member: student_assessment_scores_view.test_type
+          operator: equals
+          values:
+            - Benchmark
+        - member: student_assessment_scores_view.response_type
+          operator: equals
+          values:
+            - standard
+        - member: student_assessment_scores_view.grade_level
+          operator: in
+          values:
+            - "0"
+            - "1"
+            - "2"
+        # The current and prior academic year only (the analyst's scope); move
+        # both years forward at rollover, here and in the SQL.
+        - member: student_assessment_scores_view.academic_year
+          operator: in
+          values:
+            - "2025"
+            - "2026"
+    sql: |-
+      WITH v AS (
+        -- A FIXED average: Tableau computes it before the sheet's filters, over every row of its grain.
+        -- A school sits in one region, so the grain leaves region out.
+        SELECT academic_year, school, IFNULL(advisory, '') AS advisory, expected_test, expected_round_number, expected_grade_level, expected_measure_standard,
+          AVG(measure_standard_score) AS value
+        FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
+        GROUP BY academic_year, school, IFNULL(advisory, ''), expected_test, expected_round_number, expected_grade_level, expected_measure_standard
+      ),
+      shown AS (
+        SELECT DISTINCT academic_year, school, IFNULL(advisory, '') AS advisory, expected_test, grade_level, expected_measure_standard, expected_round_number, expected_grade_level{dims}
+        FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
+        WHERE model_type = 'BM' AND grade_level IN (0, 1, 2) AND region IS NOT NULL AND academic_year IN (2025, 2026)
+          AND expected_measure_standard != 'Composite' AND {where}
+      )
+      SELECT shown.academic_year, shown.school, shown.advisory, shown.expected_test, shown.grade_level, shown.expected_measure_standard{dims}, ANY_VALUE(v.value) AS value
+      FROM shown JOIN v USING (academic_year, school, advisory, expected_test, expected_round_number, expected_grade_level, expected_measure_standard)
+      GROUP BY academic_year, school, advisory, expected_test, grade_level, expected_measure_standard{dims}
+    keys:
+      - academic_year
+      - school
+      - advisory
+      - expected_test
+      - grade_level
+      - expected_measure_standard
+    decimals: 0
+    percent: false
+    export_names:
+      academic_year: Academic Year
+      school: School
+      advisory: Advisory
+      expected_test: Expected Test
+      grade_level: Expected Grade Level
+      expected_measure_standard: Expected Measure Standard
+      value: Measure Values
+    export_aliases:
+      academic_year:
+        2020-2021: "2020"
+        2021-2022: "2021"
+        2022-2023: "2022"
+        2023-2024: "2023"
+        2024-2025: "2024"
+        2025-2026: "2025"
+        2026-2027: "2026"
+        2027-2028: "2027"
+        2028-2029: "2028"
+        2029-2030: "2029"
+      grade_level:
+        K: "0"
+    export_rows:
+      Measure Names: Avg Scores by Standard - Classroom-Level
+    filters:
+      - caption: Region
+        column: region
+        member: student_assessment_scores_view.region_name
+        values:
+          - null
+        exclude: true
+      - caption: School
+        column: school
+        member: student_assessment_scores_view.abbreviation
+      - caption: Expected Grade Level
+        column: grade_level
+        member: student_assessment_scores_view.grade_level
+      - caption: Expected Test
+        column: expected_test
+        member: student_assessment_scores_view.administration_period
+      - caption: Expected Measure Standard
+        column: expected_measure_standard
+        member: student_assessment_scores_view.response_type_code
+        values:
+          - Composite
+        exclude: true
+      - caption: Is SIPPS
+        column: is_sipps
+        member: student_assessment_scores_view.is_sipps
+      - caption: Grade Level (group)
+        column: null
+        member: null
+      - caption: Expected Round
+        column: null
+        member: null
+      - caption: Model Type
+        column: model_type
+        member: null
+      - caption: Measure Names
+        column: null
+        member: null
+    formulas:
+      - number: Avg Scores by Standard - Classroom-Level
+        dashboard:
+          Average DIBELS Benchmark measure score for the homeroom (advisory),
+          per academic year, window, grade and measure (a FIXED average over the
+          expected-test rows), grades K-2, Composite left out.
+        cube:
+          avg_scale_score on DIBELS Benchmark standard rows (scale_score is the
+          measure score), per academic_year, homeroom_name,
+          administration_period, grade_level and response_type_code.
+        confirmed_on: draft
+        workbook_published: "2026-12-18T10:13:16+00:00"
+        member_fingerprints:
+          student_assessment_scores_view.avg_scale_score: ""
+    rows_sql: |-
+      SELECT academic_year, school, advisory, expected_test, grade_level, expected_measure_standard, schedule_student_number{dims}
+      FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
+      WHERE model_type = 'BM' AND grade_level IN (0, 1, 2) AND region IS NOT NULL AND academic_year IN (2025, 2026)
+        AND expected_measure_standard != 'Composite' AND {where} AND measure_standard_score IS NOT NULL AND schedule_student_number IS NOT NULL
+    student_column: schedule_student_number
+    cube_rows_query:
+      dimensions:
+        - student_assessment_scores_view.academic_year
+        - student_assessment_scores_view.abbreviation
+        - student_assessment_scores_view.homeroom_name
+        - student_assessment_scores_view.administration_period
+        - student_assessment_scores_view.grade_level
+        - student_assessment_scores_view.response_type_code
+        - student_assessment_scores_view.lea_student_identifier
+      filters:
+        - member: student_assessment_scores_view.assessment_type
+          operator: equals
+          values:
+            - dibels
+        - member: student_assessment_scores_view.test_type
+          operator: equals
+          values:
+            - Benchmark
+        - member: student_assessment_scores_view.response_type
+          operator: equals
+          values:
+            - standard
+        # A student counts in a cell only with a score there, as the
+        # dashboard's rows_sql requires; avg_scale_score skips nulls too.
+        - member: student_assessment_scores_view.scale_score
+          operator: set
+        - member: student_assessment_scores_view.grade_level
+          operator: in
+          values:
+            - "0"
+            - "1"
+            - "2"
+        # The current and prior academic year only (the analyst's scope); move
+        # both years forward at rollover, here and in the SQL.
+        - member: student_assessment_scores_view.academic_year
+          operator: in
+          values:
+            - "2025"
+            - "2026"
+    student_member: student_assessment_scores_view.lea_student_identifier
+
+  - name: Region Overview PM - Met Growth
+    skip: >-
+      Kept in Tableau by the owner's decision: PM growth between 2 user-chosen
+      rounds (https://app.asana.com/0/0/1221487903689124)
+  - name: Region Overview PM Growth - Student Roster
+    skip: >-
+      Kept in Tableau by the owner's decision: PM growth between 2 user-chosen
+      rounds (https://app.asana.com/0/0/1221487903689124)
+  - name: LP - Participation Unscheduled Students
+    skip: >-
+      Kept in Tableau by the owner's decision
+      (https://app.asana.com/0/0/1221480824911102)
+  - name: LP - Participation Untested Students
+    skip: >-
+      Lists the students behind a click on Participation Rates by School, which
+      is checked student by student
+  - name: School Overview BM - Composite Performance Growth Over Time Roster
+    skip: >-
+      Lists the students behind a click on Growth by Teacher, which is checked
+      student by student
+  - name: School Overview BM - School-Grade Measure Level Roster
+    skip: >-
+      Lists the students behind a click on School Performance, which is checked
+      student by student
+  - name: Region Overview PM - Student Roster
+    skip: >-
+      Lists the students behind a click on Region Overview PM - Met Goal, a Cube
+      gap (#6817)
+  - name: School Overview PM Aim - Roster
+    skip: >-
+      Lists the students behind a click on School Overview PM Aim - Bars, the
+      twin of Region Overview PM Aim - Bars, which is checked student by
+      student; Aimline History stays out of Cube by the owner's decision
+  - name: LP - Report Card Audit
+    measure: count_students
+    cube_query:
+      measures:
+        - student_assessment_scores_view.count_students
+      dimensions:
+        - student_assessment_scores_view.academic_year
+        - student_assessment_scores_view.administration_period
+        - student_assessment_scores_view.response_type_code
+        - student_assessment_scores_view.proficiency_level
+      filters:
+        - member: student_assessment_scores_view.assessment_type
+          operator: equals
+          values:
+            - dibels
+        - member: student_assessment_scores_view.test_type
+          operator: equals
+          values:
+            - Benchmark
+        - member: student_assessment_scores_view.response_type
+          operator: in
+          values:
+            - overall
+            - standard
+        - member: student_assessment_scores_view.administration_period
+          operator: equals
+          values:
+            - BOY
+        - member: student_assessment_scores_view.enrollment_status
+          operator: equals
+          values:
+            - Currently Enrolled
+    sql: |-
+      SELECT academic_year, expected_test, measure_standard, measure_standard_level{dims},
+        -- The roster's rows: a student whose name or BOY composite reads 2 ways is listed twice.
+        COUNT(DISTINCT FORMAT('%t|%t|%t', schedule_student_number, student_name, boy_composite)) AS value
+      FROM (SELECT * REPLACE (
+          IF(measure_standard = 'Composite', NULL, IFNULL(measure_standard, 'No Data')) AS measure_standard,
+          IFNULL(measure_standard_level, 'Blank') AS measure_standard_level)
+        FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
+        WHERE model_type = 'BM' AND expected_test = 'BOY' AND enroll_status = 0)
+      WHERE {where}
+      GROUP BY academic_year, expected_test, measure_standard, measure_standard_level{dims}
+    keys:
+      - academic_year
+      - expected_test
+      - measure_standard
+      - measure_standard_level
+    decimals: 0
+    percent: false
+    export_names:
+      academic_year: Academic Year
+      expected_test: Expected Test
+      measure_standard: Measure Standard
+      measure_standard_level: Measure Lvl
+    export_aliases:
+      academic_year:
+        2020-2021: "2020"
+        2021-2022: "2021"
+        2022-2023: "2022"
+        2023-2024: "2023"
+        2024-2025: "2024"
+        2025-2026: "2025"
+        2026-2027: "2026"
+        2027-2028: "2027"
+        2028-2029: "2028"
+        2029-2030: "2029"
+      measure_standard:
+        Composite: ""
+      measure_standard_level:
+        Above: Above Benchmark
+        At: At Benchmark
+        Below: Below Benchmark
+        Well Below: Well Below Benchmark
+    export_count: true
+    filters:
+      - caption: Academic Year
+        column: academic_year
+        member: student_assessment_scores_view.academic_year
+        values:
+          - "2026"
+      - caption: Region
+        column: region
+        member: student_assessment_scores_view.region_name
+      - caption: School
+        column: school
+        member: student_assessment_scores_view.abbreviation
+      - caption: Grade Level
+        column: grade_level
+        member: student_assessment_scores_view.grade_level
+      - caption: Composite Level
+        column: null
+        member: null
+      - caption: Quarter
+        column: null
+        member: null
+      - caption: Expected Test (copy)
+        column: null
+        member: null
+      - caption: Student
+        column: null
+        member: null
+      - caption: Student Name
+        column: null
+        member: null
+      - caption: Enroll Status
+        column: enroll_status
+        member: null
+      - caption: Model Type
+        column: model_type
+        member: null
+    formulas:
+      - number: Students per window, measure and level (roster)
+        dashboard:
+          "A roster: one row per currently enrolled student and DIBELS Benchmark
+          measure (Composite included) for the chosen quarter (Q1 is BOY, Q2,Q3
+          is MOY, Q4 is EOY), with the measure's level. The check counts the
+          students at each level; the student drill compares who they are. A
+          student expected to test with no score shows as one No Data row."
+        cube:
+          count_students on DIBELS Benchmark overall (composite) and standard
+          (measure) rows, currently enrolled, per academic_year,
+          administration_period, response_type_code and proficiency_level.
+        confirmed_on: draft
+        workbook_published: "2026-12-18T10:13:16+00:00"
+        member_fingerprints:
+          student_assessment_scores_view.count_students: ""
+    rows_sql: |-
+      SELECT academic_year, expected_test, measure_standard, measure_standard_level, schedule_student_number{dims}
+      FROM (SELECT * REPLACE (
+          IF(measure_standard = 'Composite', NULL, IFNULL(measure_standard, 'No Data')) AS measure_standard,
+          IFNULL(measure_standard_level, 'Blank') AS measure_standard_level)
+        FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
+        WHERE model_type = 'BM' AND expected_test = 'BOY' AND enroll_status = 0)
+      WHERE {where} AND schedule_student_number IS NOT NULL
+    student_column: schedule_student_number
+    cube_rows_query:
+      dimensions:
+        - student_assessment_scores_view.academic_year
+        - student_assessment_scores_view.administration_period
+        - student_assessment_scores_view.response_type_code
+        - student_assessment_scores_view.proficiency_level
+        - student_assessment_scores_view.lea_student_identifier
+      filters:
+        - member: student_assessment_scores_view.assessment_type
+          operator: equals
+          values:
+            - dibels
+        - member: student_assessment_scores_view.test_type
+          operator: equals
+          values:
+            - Benchmark
+        - member: student_assessment_scores_view.response_type
+          operator: in
+          values:
+            - overall
+            - standard
+        - member: student_assessment_scores_view.administration_period
+          operator: equals
+          values:
+            - BOY
+        - member: student_assessment_scores_view.enrollment_status
+          operator: equals
+          values:
+            - Currently Enrolled
+    student_member: student_assessment_scores_view.lea_student_identifier
+
+  - name:
+      Region Overview BM - Admin Benchmark Student Mobility Report - Region
+      (students tested)
+    measure: count_students
+    cube_query:
+      measures:
+        - student_assessment_scores_view.count_students
+      dimensions:
+        - student_assessment_scores_view.region_name
+        - student_assessment_scores_view.administration_period
+        - student_assessment_scores_view.grade_level
+      filters:
+        - member: student_assessment_scores_view.assessment_type
+          operator: equals
+          values:
+            - dibels
+        - member: student_assessment_scores_view.test_type
+          operator: equals
+          values:
+            - Benchmark
+        - member: student_assessment_scores_view.response_type
+          operator: equals
+          values:
+            - overall
+    sql: |-
+      SELECT region, expected_test, grade_level{dims},
+        AVG(n_admin_season_region_gl_all) AS value
+      FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
+      WHERE assessment_type = 'Benchmark' AND model_type = 'BM'
+        AND expected_test IS NOT NULL AND admin_goal_season IS NOT NULL
+        AND {where}
+      GROUP BY region, expected_test, grade_level{dims}
+    keys:
+      - region
+      - expected_test
+      - grade_level
+    decimals: 0
+    percent: false
+    export_names:
+      region: Region
+      expected_test: Admin Window
+      grade_level: "Grade Level "
+      value: N Admin Season Region GL All
+    export_aliases:
+      region:
+        CAM: Camden
+        NEW: Newark
+        MIA: Miami
+        PAT: Paterson
+      grade_level:
+        K: "0"
+    filters:
+      - caption: Academic Year
+        column: academic_year
+        member: student_assessment_scores_view.academic_year
+        values:
+          - "2026"
+      - caption: Region
+        column: region
+        member: student_assessment_scores_view.region_name
+        values:
+          - Camden
+      - caption: Assessment Type
+        column: assessment_type
+        member: null
+      - caption: Model Type
+        column: model_type
+        member: null
+      - caption: Benchmark Season
+        column: null
+        member: null
+    formulas:
+      - number: N Admin Season Region GL All
+        dashboard:
+          The region's students tested in this grade and window, as counted for
+          the Benchmark goals sheet (rpt_gsheets__dibels_bm_goals_calculations,
+          read back through stg_google_sheets__dibels_bm_goals).
+        cube:
+          count_students on DIBELS Benchmark overall rows, per region_name,
+          administration_period and grade_level.
+        confirmed_on: draft
+        workbook_published: "2026-12-18T10:13:16+00:00"
+        member_fingerprints:
+          student_assessment_scores_view.count_students: ""
+    worksheet:
+      Region Overview BM - Admin Benchmark Student Mobility Report - Region
+
+  - name:
+      Region Overview BM - Admin Benchmark Student Mobility Report - Region
+      (students At or Above Benchmark)
+    measure: count_students
+    cube_query:
+      measures:
+        - student_assessment_scores_view.count_students
+      dimensions:
+        - student_assessment_scores_view.region_name
+        - student_assessment_scores_view.administration_period
+        - student_assessment_scores_view.grade_level
+      filters:
+        - member: student_assessment_scores_view.assessment_type
+          operator: equals
+          values:
+            - dibels
+        - member: student_assessment_scores_view.test_type
+          operator: equals
+          values:
+            - Benchmark
+        - member: student_assessment_scores_view.response_type
+          operator: equals
+          values:
+            - overall
+        - member: student_assessment_scores_view.proficiency_level
+          operator: in
+          values:
+            - At Benchmark
+            - Above Benchmark
+    sql: |-
+      SELECT region, expected_test, grade_level{dims},
+        AVG(n_admin_season_region_gl_at_above) AS value
+      FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
+      WHERE assessment_type = 'Benchmark' AND model_type = 'BM'
+        AND expected_test IS NOT NULL AND admin_goal_season IS NOT NULL
+        AND {where}
+      GROUP BY region, expected_test, grade_level{dims}
+    keys:
+      - region
+      - expected_test
+      - grade_level
+    decimals: 0
+    percent: false
+    export_names:
+      region: Region
+      expected_test: Admin Window
+      grade_level: "Grade Level "
+      value: N Admin Season Region GL At Above
+    export_aliases:
+      region:
+        CAM: Camden
+        NEW: Newark
+        MIA: Miami
+        PAT: Paterson
+      grade_level:
+        K: "0"
+    filters:
+      - caption: Academic Year
+        column: academic_year
+        member: student_assessment_scores_view.academic_year
+        values:
+          - "2026"
+      - caption: Region
+        column: region
+        member: student_assessment_scores_view.region_name
+        values:
+          - Camden
+      - caption: Assessment Type
+        column: assessment_type
+        member: null
+      - caption: Model Type
+        column: model_type
+        member: null
+      - caption: Benchmark Season
+        column: null
+        member: null
+    formulas:
+      - number: N Admin Season Region GL At Above
+        dashboard:
+          The region's students At or Above Benchmark in this grade and window,
+          as counted for the Benchmark goals sheet
+          (rpt_gsheets__dibels_bm_goals_calculations, read back through
+          stg_google_sheets__dibels_bm_goals).
+        cube:
+          count_students on DIBELS Benchmark overall rows at At Benchmark or
+          Above Benchmark, per region_name, administration_period and
+          grade_level.
+        confirmed_on: draft
+        workbook_published: "2026-12-18T10:13:16+00:00"
+        member_fingerprints:
+          student_assessment_scores_view.count_students: ""
+    worksheet:
+      Region Overview BM - Admin Benchmark Student Mobility Report - Region
+
+  - name:
+      Region Overview BM - Admin Benchmark Student Mobility Report - Region
+      (students Below or Well Below Benchmark)
+    measure: count_students
+    cube_query:
+      measures:
+        - student_assessment_scores_view.count_students
+      dimensions:
+        - student_assessment_scores_view.region_name
+        - student_assessment_scores_view.administration_period
+        - student_assessment_scores_view.grade_level
+      filters:
+        - member: student_assessment_scores_view.assessment_type
+          operator: equals
+          values:
+            - dibels
+        - member: student_assessment_scores_view.test_type
+          operator: equals
+          values:
+            - Benchmark
+        - member: student_assessment_scores_view.response_type
+          operator: equals
+          values:
+            - overall
+        - member: student_assessment_scores_view.proficiency_level
+          operator: in
+          values:
+            - Below Benchmark
+            - Well Below Benchmark
+    sql: |-
+      SELECT region, expected_test, grade_level{dims},
+        AVG(n_admin_season_region_gl_bl_wb) AS value
+      FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
+      WHERE assessment_type = 'Benchmark' AND model_type = 'BM'
+        AND expected_test IS NOT NULL AND admin_goal_season IS NOT NULL
+        AND {where}
+      GROUP BY region, expected_test, grade_level{dims}
+    keys:
+      - region
+      - expected_test
+      - grade_level
+    decimals: 0
+    percent: false
+    export_names:
+      region: Region
+      expected_test: Admin Window
+      grade_level: "Grade Level "
+      value: N Admin Season Region GL BL WB
+    export_aliases:
+      region:
+        CAM: Camden
+        NEW: Newark
+        MIA: Miami
+        PAT: Paterson
+      grade_level:
+        K: "0"
+    filters:
+      - caption: Academic Year
+        column: academic_year
+        member: student_assessment_scores_view.academic_year
+        values:
+          - "2026"
+      - caption: Region
+        column: region
+        member: student_assessment_scores_view.region_name
+        values:
+          - Camden
+      - caption: Assessment Type
+        column: assessment_type
+        member: null
+      - caption: Model Type
+        column: model_type
+        member: null
+      - caption: Benchmark Season
+        column: null
+        member: null
+    formulas:
+      - number: N Admin Season Region GL BL WB
+        dashboard:
+          The region's students Below or Well Below Benchmark in this grade and
+          window, as counted for the Benchmark goals sheet
+          (rpt_gsheets__dibels_bm_goals_calculations, read back through
+          stg_google_sheets__dibels_bm_goals).
+        cube:
+          count_students on DIBELS Benchmark overall rows at Below Benchmark or
+          Well Below Benchmark, per region_name, administration_period and
+          grade_level.
+        confirmed_on: draft
+        workbook_published: "2026-12-18T10:13:16+00:00"
+        member_fingerprints:
+          student_assessment_scores_view.count_students: ""
+    worksheet:
+      Region Overview BM - Admin Benchmark Student Mobility Report - Region
+
+  - name:
+      Region Overview BM - Admin Benchmark Student Mobility Report - School
+      (students tested)
+    measure: count_students
+    cube_query:
+      measures:
+        - student_assessment_scores_view.count_students
+      dimensions:
+        - student_assessment_scores_view.abbreviation
+        - student_assessment_scores_view.administration_period
+        - student_assessment_scores_view.grade_level
+      filters:
+        - member: student_assessment_scores_view.assessment_type
+          operator: equals
+          values:
+            - dibels
+        - member: student_assessment_scores_view.test_type
+          operator: equals
+          values:
+            - Benchmark
+        - member: student_assessment_scores_view.response_type
+          operator: equals
+          values:
+            - overall
+    sql: |-
+      SELECT school, expected_test, grade_level{dims},
+        AVG(n_admin_season_school_gl_all) AS value
+      FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
+      WHERE assessment_type = 'Benchmark' AND model_type = 'BM'
+        AND expected_test IS NOT NULL AND admin_goal_season IS NOT NULL
+        AND {where}
+      GROUP BY school, expected_test, grade_level{dims}
+    keys:
+      - school
+      - expected_test
+      - grade_level
+    decimals: 0
+    percent: false
+    export_names:
+      school: "School  "
+      expected_test: Admin Window
+      grade_level: "Grade Level "
+      value: N Admin Season School GL All
+    export_aliases:
+      grade_level:
+        K: "0"
+    filters:
+      - caption: Academic Year
+        column: academic_year
+        member: student_assessment_scores_view.academic_year
+        values:
+          - "2026"
+      - caption: Region
+        column: region
+        member: student_assessment_scores_view.region_name
+        values:
+          - Camden
+      - caption: "School  "
+        column: school
+        member: student_assessment_scores_view.abbreviation
+      - caption: Assessment Type
+        column: assessment_type
+        member: null
+      - caption: Model Type
+        column: model_type
+        member: null
+      - caption: Benchmark Season
+        column: null
+        member: null
+    formulas:
+      - number: N Admin Season School GL All
+        dashboard:
+          The school's students tested in this grade and window, as counted for
+          the Benchmark goals sheet (rpt_gsheets__dibels_bm_goals_calculations,
+          read back through stg_google_sheets__dibels_bm_goals).
+        cube:
+          count_students on DIBELS Benchmark overall rows, per abbreviation,
+          administration_period and grade_level.
+        confirmed_on: draft
+        workbook_published: "2026-12-18T10:13:16+00:00"
+        member_fingerprints:
+          student_assessment_scores_view.count_students: ""
+    parameters:
+      Admin Benchmark Tracker Selector Parameter: School
+    worksheet:
+      Region Overview BM - Admin Benchmark Student Mobility Report - School
+
+  - name:
+      Region Overview BM - Admin Benchmark Student Mobility Report - School
+      (students At or Above Benchmark)
+    measure: count_students
+    cube_query:
+      measures:
+        - student_assessment_scores_view.count_students
+      dimensions:
+        - student_assessment_scores_view.abbreviation
+        - student_assessment_scores_view.administration_period
+        - student_assessment_scores_view.grade_level
+      filters:
+        - member: student_assessment_scores_view.assessment_type
+          operator: equals
+          values:
+            - dibels
+        - member: student_assessment_scores_view.test_type
+          operator: equals
+          values:
+            - Benchmark
+        - member: student_assessment_scores_view.response_type
+          operator: equals
+          values:
+            - overall
+        - member: student_assessment_scores_view.proficiency_level
+          operator: in
+          values:
+            - At Benchmark
+            - Above Benchmark
+    sql: |-
+      SELECT school, expected_test, grade_level{dims},
+        AVG(n_admin_season_school_gl_at_above) AS value
+      FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
+      WHERE assessment_type = 'Benchmark' AND model_type = 'BM'
+        AND expected_test IS NOT NULL AND admin_goal_season IS NOT NULL
+        AND {where}
+      GROUP BY school, expected_test, grade_level{dims}
+    keys:
+      - school
+      - expected_test
+      - grade_level
+    decimals: 0
+    percent: false
+    export_names:
+      school: "School  "
+      expected_test: Admin Window
+      grade_level: "Grade Level "
+      value: N Admin Season School GL At Above
+    export_aliases:
+      grade_level:
+        K: "0"
+    filters:
+      - caption: Academic Year
+        column: academic_year
+        member: student_assessment_scores_view.academic_year
+        values:
+          - "2026"
+      - caption: Region
+        column: region
+        member: student_assessment_scores_view.region_name
+        values:
+          - Camden
+      - caption: "School  "
+        column: school
+        member: student_assessment_scores_view.abbreviation
+      - caption: Assessment Type
+        column: assessment_type
+        member: null
+      - caption: Model Type
+        column: model_type
+        member: null
+      - caption: Benchmark Season
+        column: null
+        member: null
+    formulas:
+      - number: N Admin Season School GL At Above
+        dashboard:
+          The school's students At or Above Benchmark in this grade and window,
+          as counted for the Benchmark goals sheet
+          (rpt_gsheets__dibels_bm_goals_calculations, read back through
+          stg_google_sheets__dibels_bm_goals).
+        cube:
+          count_students on DIBELS Benchmark overall rows at At Benchmark or
+          Above Benchmark, per abbreviation, administration_period and
+          grade_level.
+        confirmed_on: draft
+        workbook_published: "2026-12-18T10:13:16+00:00"
+        member_fingerprints:
+          student_assessment_scores_view.count_students: ""
+    parameters:
+      Admin Benchmark Tracker Selector Parameter: School
+    worksheet:
+      Region Overview BM - Admin Benchmark Student Mobility Report - School
+
+  - name:
+      Region Overview BM - Admin Benchmark Student Mobility Report - School
+      (students Below or Well Below Benchmark)
+    measure: count_students
+    cube_query:
+      measures:
+        - student_assessment_scores_view.count_students
+      dimensions:
+        - student_assessment_scores_view.abbreviation
+        - student_assessment_scores_view.administration_period
+        - student_assessment_scores_view.grade_level
+      filters:
+        - member: student_assessment_scores_view.assessment_type
+          operator: equals
+          values:
+            - dibels
+        - member: student_assessment_scores_view.test_type
+          operator: equals
+          values:
+            - Benchmark
+        - member: student_assessment_scores_view.response_type
+          operator: equals
+          values:
+            - overall
+        - member: student_assessment_scores_view.proficiency_level
+          operator: in
+          values:
+            - Below Benchmark
+            - Well Below Benchmark
+    sql: |-
+      SELECT school, expected_test, grade_level{dims},
+        AVG(n_admin_season_school_gl_bl_wb) AS value
+      FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
+      WHERE assessment_type = 'Benchmark' AND model_type = 'BM'
+        AND expected_test IS NOT NULL AND admin_goal_season IS NOT NULL
+        AND {where}
+      GROUP BY school, expected_test, grade_level{dims}
+    keys:
+      - school
+      - expected_test
+      - grade_level
+    decimals: 0
+    percent: false
+    export_names:
+      school: "School  "
+      expected_test: Admin Window
+      grade_level: "Grade Level "
+      value: N Admin Season School GL BL WB
+    export_aliases:
+      grade_level:
+        K: "0"
+    filters:
+      - caption: Academic Year
+        column: academic_year
+        member: student_assessment_scores_view.academic_year
+        values:
+          - "2026"
+      - caption: Region
+        column: region
+        member: student_assessment_scores_view.region_name
+        values:
+          - Camden
+      - caption: "School  "
+        column: school
+        member: student_assessment_scores_view.abbreviation
+      - caption: Assessment Type
+        column: assessment_type
+        member: null
+      - caption: Model Type
+        column: model_type
+        member: null
+      - caption: Benchmark Season
+        column: null
+        member: null
+    formulas:
+      - number: N Admin Season School GL BL WB
+        dashboard:
+          The school's students Below or Well Below Benchmark in this grade and
+          window, as counted for the Benchmark goals sheet
+          (rpt_gsheets__dibels_bm_goals_calculations, read back through
+          stg_google_sheets__dibels_bm_goals).
+        cube:
+          count_students on DIBELS Benchmark overall rows at Below Benchmark or
+          Well Below Benchmark, per abbreviation, administration_period and
+          grade_level.
+        confirmed_on: draft
+        workbook_published: "2026-12-18T10:13:16+00:00"
+        member_fingerprints:
+          student_assessment_scores_view.count_students: ""
+    parameters:
+      Admin Benchmark Tracker Selector Parameter: School
+    worksheet:
+      Region Overview BM - Admin Benchmark Student Mobility Report - School
+
+  - name: Region Overview BM - Title
+    skip: Title, video and text sheets show no number
+  - name: Region Overview PM - Title
+    skip: Title, video and text sheets show no number
+  - name: Region Overview PM Aim - Title
+    skip: Title, video and text sheets show no number
+  - name: "Region Overview PM Growth - Title "
+    skip: Title, video and text sheets show no number
+  - name: School Overview BM - Title
+    skip: Title, video and text sheets show no number
+  - name: School Overview PM Aim - Title
+    skip: Title, video and text sheets show no number
+  - name: Sight Words Overview - Title
+    skip: Title, video and text sheets show no number
+  - name: Sight Words Overview Video
+    skip: Title, video and text sheets show no number
+  - name: Sight Words Student Details - Title
+    skip: Title, video and text sheets show no number
+  - name: Sight Words Student Details Video
+    skip: Title, video and text sheets show no number
+  - { name: Percent Mastery Aggregate, skip: Cube has no sight words view }
+  - { name: Student Mastery Quiz, skip: Cube has no sight words view }
+  - {
+      name: Student Mastery Sight Words by Quiz,
+      skip: Cube has no sight words view,
+    }
+  - { name: Student Mastery by Term, skip: Cube has no sight words view }
+  - {
+      name: LP - Board Report,
+      skip: Cube has no share of students by DIBELS composite level (#6817),
+    }
+  - {
+      name: LP - Board Report (Totals),
+      skip: Cube has no share of students by DIBELS composite level (#6817),
+    }
+  - {
+      name: School Overview BM - Measure Level by GL Overall,
+      skip: Cube has no share of students by DIBELS composite level (#6817),
+    }
+  - {
+      name: Region Overview PM - Goals SL Report,
+      skip: Cube has no measure over the PM word goals (#6817),
+    }
+  - name: Region Overview PM - Met Goal
+    skip: >-
+      Cube has no share of Internal-method students meeting the padded benchmark
+      (#6817)
+  - name: School Overview PM Aim - BAN 1
+    skip: >-
+      Same calculations as the Region Aimline sheet; the Region sheet's School
+      filter check covers every school
+  - name: School Overview PM Aim - BAN 2
+    skip: >-
+      Same calculations as the Region Aimline sheet; the Region sheet's School
+      filter check covers every school
+  - name: School Overview PM Aim - BAN 3
+    skip: >-
+      Same calculations as the Region Aimline sheet; the Region sheet's School
+      filter check covers every school
+  - name: School Overview PM Aim - BAN 4
+    skip: >-
+      Same calculations as the Region Aimline sheet; the Region sheet's School
+      filter check covers every school
+  - name: School Overview PM Aim - BAN 5
+    skip: >-
+      Same calculations as the Region Aimline sheet; the Region sheet's School
+      filter check covers every school
+  - name: School Overview PM Aim - BAN 7
+    skip: >-
+      Same calculations as the Region Aimline sheet; the Region sheet's School
+      filter check covers every school
+  - name: School Overview PM Aim - Bars
+    skip: >-
+      Same calculations as the Region Aimline sheet; the Region sheet's School
+      filter check covers every school
+rules:
+  - id: growth-missing-assessment
+    text: >-
+      The dashboard puts a student with no Benchmark composite in the start or
+      end window in a Missing Assessment growth group; Cube's growth groups
+      cover only students with both scores, so it has no such group, and the
+      share's denominator differs the same way. Cube should match the dashboard.
+    higher: dashboard
+    students: |-
+      SELECT DISTINCT CAST(schedule_student_number AS STRING) AS student
+      FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
+      WHERE model_type = 'BM' AND schedule_student_number IS NOT NULL
+      GROUP BY academic_year, schedule_student_number
+      HAVING COUNTIF(measure_standard = 'Composite' AND period = 'BOY') = 0
+        OR COUNTIF(measure_standard = 'Composite' AND period = 'MOY') = 0
+    expected: [8500, 11500]
+    kind: cube_fix
+    task: https://github.com/TEAMSchools/teamster/issues/6817#issuecomment-7843554715
+    sheets:
+      - Region Overview BM - Composite Performance Growth by School (BOY to MOY)
+      - School Overview BM - Composite Performance Growth by Teacher (BOY to
+        MOY)
+  - id: roster-benchmark-scores
+    text: >-
+      The dashboard counts a Benchmark window's scores only for students on that
+      window's expected-test roster: enrolled during the window and not an NJ
+      self-contained student. Cube counts every DIBELS Benchmark score, so it
+      also counts students who enrolled after the window and took a catch-up
+      test, and NJ self-contained students. Cube should match the dashboard.
+    higher: cube
+    students: |-
+      SELECT DISTINCT CAST(st.lea_student_identifier AS STRING) AS student
+      FROM kipptaf_marts.fct_assessment_scores_enrollment_scoped AS s
+      JOIN kipptaf_marts.dim_assessment_administrations AS aa USING (assessment_administration_key)
+      JOIN kipptaf_marts.dim_assessments AS a ON a.assessment_key = aa.assessment_key
+      JOIN kipptaf_marts.dim_student_section_enrollments AS se
+        ON se.student_section_enrollment_key = s.student_section_enrollment_key
+      JOIN kipptaf_marts.dim_student_enrollments AS e ON e.student_enrollment_key = se.student_enrollment_key
+      JOIN kipptaf_marts.dim_students AS st ON st.student_key = e.student_key
+      LEFT JOIN kipptaf_marts.bridge_assessment_expectations_enrollment_scoped AS x
+        ON x.student_section_enrollment_key = s.student_section_enrollment_key
+        AND x.assessment_administration_key = s.assessment_administration_key
+        AND x.response_type_code IS NULL
+      WHERE a.type = 'dibels' AND aa.test_type = 'Benchmark' AND x.assessment_expectation_key IS NULL
+    expected: [280, 450]
+    kind: cube_fix
+    task: https://app.asana.com/1/913513768672/task/1221667171527141
+    sheets:
+      - Region Overview BM - Composite Performance by School
+      - Region Overview BM - Demographics
+      - LP - Composite Over Time
+      - LP - Composite Cohort Over Time
+      - School Overview BM - Performance
+      - LP - Report Card Audit
+      - LP - Average Scores (Grade)
+      - LP - Average Scores (Region-Level)
+      - LP - Average Scores (School-Level)
+      - LP - Average Scores (Classroom-Level)
+  - id: partial-sitting-no-date
+    text: >-
+      A Benchmark sitting with measure scores but no composite reaches the
+      dashboard, but Amplify sends no date for it, and the scores fact keeps
+      DIBELS rows only when they have a date, so Cube drops the sitting. The
+      dashboard counts these students' measure scores; Cube does not. Cube
+      should match the dashboard.
+    higher: dashboard
+    students: |-
+      SELECT DISTINCT CAST(schedule_student_number AS STRING) AS student
+      FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
+      WHERE model_type = 'BM' AND schedule_student_number IS NOT NULL
+      GROUP BY academic_year, expected_test, schedule_student_number
+      HAVING COUNTIF(measure_standard != 'Composite' AND measure_standard_level IS NOT NULL) > 0
+        AND COUNTIF(measure_standard = 'Composite' AND measure_standard_level IS NOT NULL) = 0
+    expected: [320, 500]
+    kind: cube_fix
+    task: https://app.asana.com/1/913513768672/task/1221667779440053
+    sheets:
+      - LP - Report Card Audit
+      - LP - Average Scores (Grade)
+      - LP - Average Scores (Region-Level)
+      - LP - Average Scores (School-Level)
+      - LP - Average Scores (Classroom-Level)
+  - id: report-card-no-data
+    text: >-
+      The Report Card Audit lists a student expected to test who has no score as
+      one No Data row. The scores view holds scores only, so Cube has no such
+      row; the same students read Not Tested in round_status on
+      student_assessment_expectations_view.
+    higher: dashboard
+    students: |-
+      SELECT DISTINCT CAST(schedule_student_number AS STRING) AS student
+      FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
+      WHERE model_type = 'BM' AND expected_test = 'BOY' AND enroll_status = 0
+        AND measure_standard IS NULL AND schedule_student_number IS NOT NULL
+    expected: [350, 550]
+    kind: deliberate
+    task: https://app.asana.com/1/913513768672/task/1221672379256481
+    sheets:
+      - LP - Report Card Audit
+  - id: past-year-current-round
+    text: >-
+      For a past academic year the dashboard still shows a current Progress
+      Monitoring round; Cube shows no current round outside the current year.
+      The analyst decided a past year has no current round, so the dashboard
+      should drop those rows.
+    higher: dashboard
+    students: |-
+      SELECT DISTINCT CAST(s AS STRING) AS student
+      FROM kipptaf_tableau.rpt_tableau__dibels_dashboard,
+        UNNEST([student_number, schedule_student_number]) AS s
+      WHERE expected_round_selection = 'Current' AND s IS NOT NULL
+        AND academic_year < (
+          SELECT MAX(academic_year)
+          FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
+        )
+    expected: [2500, 5500]
+    kind: dashboard_fix
+    task: https://app.asana.com/1/913513768672/project/1213735218595734/task/1221769164285520
+    sheets:
+      - Region Overview PM - Student Count
+      - Region Overview PM Aim - BAN 1
+      - Region Overview PM Aim - BAN 2
+      - Region Overview PM Aim - BAN 3
+      - Region Overview PM Aim - BAN 4
+      - Region Overview PM Aim - BAN 5
+      - Region Overview PM Aim - BAN 7
+      - Region Overview PM Aim - Bars
+      - Region Overview PM Aim - Repeat Misses
+      - Region Overview PM Aim - Trend
+      - LP - Participation Rates by Region (current PM round)
+      - LP - Participation Rates by School (current PM round)
+  - id: blank-504-dashboard
+    text: >-
+      A student whose 504 flag is blank is in its own blank group on the
+      dashboard; Cube reads a blank flag as no 504 plan (false), on purpose, so
+      it has no blank group.
+    higher: dashboard
+    students: |-
+      SELECT DISTINCT CAST(s AS STRING) AS student
+      FROM kipptaf_tableau.rpt_tableau__dibels_dashboard,
+        UNNEST([student_number, schedule_student_number]) AS s
+      WHERE is_504 IS NULL AND s IS NOT NULL
+    expected: [2000, 3100]
+    kind: deliberate
+    task: null
+    sheets:
+      - Region Overview PM Aim - BAN 1
+      - Region Overview PM Aim - BAN 2
+      - Region Overview PM Aim - BAN 3
+      - Region Overview PM Aim - BAN 4
+      - Region Overview PM Aim - BAN 5
+      - Region Overview PM Aim - BAN 7
+      - Region Overview PM Aim - Bars
+      - Region Overview PM Aim - Repeat Misses
+      - Region Overview PM Aim - Trend
+      - Region Overview BM - Composite Performance by School
+      - Region Overview PM - Student Count
+      - School Overview BM - Participation for School
+      - Region Overview BM - Composite Performance Growth by School (BOY to MOY)
+      - School Overview BM - Composite Performance Growth by Teacher (BOY to
+        MOY)
+      - School Overview BM - Performance
+  - id: blank-504-cube
+    text: >-
+      Cube reads a blank 504 flag as no 504 plan (false), on purpose, so its
+      false group also holds the students the dashboard shows as blank.
+    higher: cube
+    students: |-
+      SELECT DISTINCT CAST(s AS STRING) AS student
+      FROM kipptaf_tableau.rpt_tableau__dibels_dashboard,
+        UNNEST([student_number, schedule_student_number]) AS s
+      WHERE is_504 IS NULL AND s IS NOT NULL
+    expected: [2000, 3100]
+    kind: deliberate
+    task: null
+    sheets:
+      - Region Overview PM Aim - BAN 1
+      - Region Overview PM Aim - BAN 2
+      - Region Overview PM Aim - BAN 3
+      - Region Overview PM Aim - BAN 4
+      - Region Overview PM Aim - BAN 5
+      - Region Overview PM Aim - BAN 7
+      - Region Overview PM Aim - Bars
+      - Region Overview PM Aim - Repeat Misses
+      - Region Overview PM Aim - Trend
+      - Region Overview BM - Composite Performance by School
+      - Region Overview PM - Student Count
+      - School Overview BM - Participation for School
+      - Region Overview BM - Composite Performance Growth by School (BOY to MOY)
+      - School Overview BM - Composite Performance Growth by Teacher (BOY to
+        MOY)
+      - School Overview BM - Performance
+  - id: composite-not-marked-tested
+    text: >-
+      A few old Benchmark sittings have a Composite score on the dashboard but
+      read Not Tested there, so the dashboard's participation counts them as not
+      tested. Cube counts a student with a Composite score as tested, which the
+      analyst decided is right; the dashboard should mark them tested.
+    higher: cube
+    students: |-
+      SELECT DISTINCT CAST(schedule_student_number AS STRING) AS student
+      FROM kipptaf_tableau.rpt_tableau__dibels_dashboard
+      WHERE model_type = 'BM' AND schedule_student_number IS NOT NULL
+      GROUP BY academic_year, expected_test, schedule_student_number
+      HAVING LOGICAL_OR(
+          measure_standard = 'Composite' AND measure_standard_score IS NOT NULL
+        )
+        AND NOT LOGICAL_OR(completed_test_round)
+    expected: [10, 24]
+    kind: dashboard_fix
+    task: https://app.asana.com/1/913513768672/project/1213735218595734/task/1221770832634722
+    sheets:
+      - LP - Participation Rates by Region (Benchmark windows)
+      - LP - Participation Rates by School (Benchmark windows)
+      - School Overview BM - Participation for School
+  - id: no-tier-before-ay2025
+    text: >-
+      Cube's NJ student tier starts in academic year 2025, so an earlier year
+      has no tier in Cube, on purpose. The dashboard labels every student
+      without a tier Bucket 4, so its Bucket 4 rows for earlier years have no
+      match in Cube.
+    higher: dashboard
+    students: |-
+      SELECT DISTINCT CAST(s AS STRING) AS student
+      FROM kipptaf_tableau.rpt_tableau__dibels_dashboard,
+        UNNEST([student_number, schedule_student_number]) AS s
+      WHERE academic_year < 2025 AND nj_student_tier = 'Bucket 4'
+        AND s IS NOT NULL
+    expected: [1000, 9000]
+    kind: deliberate
+    task: null
+    sheets:
+      - Region Overview PM Aim - BAN 1
+      - Region Overview PM Aim - BAN 2
+      - Region Overview PM Aim - BAN 3
+      - Region Overview PM Aim - BAN 4
+      - Region Overview PM Aim - BAN 5
+      - Region Overview PM Aim - BAN 7
+      - Region Overview PM Aim - Bars
+      - Region Overview PM Aim - Repeat Misses
+      - Region Overview PM Aim - Trend
+      - Region Overview BM - Composite Performance by School
+      - Region Overview PM - Student Count
+      - School Overview BM - Participation for School
+      - Region Overview BM - Composite Performance Growth by School (BOY to MOY)
+      - School Overview BM - Composite Performance Growth by Teacher (BOY to
+        MOY)
+      - School Overview BM - Performance

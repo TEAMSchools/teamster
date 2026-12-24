@@ -81,19 +81,23 @@ def _real_measures():
 def test_write_and_remove_leave_real_model_files_unchanged(
     path, cube, measure, tmp_path
 ):
+    # A real file may already hold verdicts; compare against it with this
+    # measure's block removed.
     copy = tmp_path / path.name
     copy.write_bytes(path.read_bytes())
     loc = model_meta.Located("v.m", cube, measure, copy, copy, False, None)
+    model_meta.write_validation(loc, None)
+    baseline = copy.read_bytes()
     model_meta.write_validation(loc, BLOCK)
     assert model_meta.read_validation(loc) == BLOCK
     written = copy.read_text()
     assert [
         line
-        for line in path.read_text().splitlines()
+        for line in baseline.decode().splitlines()
         if line not in written.splitlines()
     ] == []
     model_meta.write_validation(loc, None)
-    assert copy.read_bytes() == path.read_bytes()
+    assert copy.read_bytes() == baseline
 
 
 def test_write_copies_the_block_into_a_view_override(model):
