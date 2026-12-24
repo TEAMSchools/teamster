@@ -54,7 +54,7 @@ cubes:
           contains_pii: false
           validation:
             state: pass
-            checked_on: "2026-12-22"
+            checked_on: "2026-12-24"
             dashboards:
               lit_dashboard: pass
             sql_fingerprints:
@@ -126,7 +126,7 @@ cubes:
             never add sum_school_students_needed to this.
           validation:
             state: pass
-            checked_on: "2026-12-22"
+            checked_on: "2026-12-24"
             dashboards:
               lit_dashboard: pass
             sql_fingerprints:

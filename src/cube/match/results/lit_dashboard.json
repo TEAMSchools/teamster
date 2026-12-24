@@ -2742,9 +2742,9 @@
   ],
   "entries": {
     "Region Overview PM Aim - BAN 1": {
-      "checked_on": "2026-12-22",
+      "checked_on": "2026-12-24",
       "state": "fail",
-      "reasons": ["filter_values", "combinations"],
+      "reasons": ["filter_values", "rule_out_of_range"],
       "measures": ["student_assessment_expectations_view.pct_aimline_meeting"],
       "sliced_by": [
         "Academic Year",
@@ -2768,6 +2768,7 @@
         "Has IEP",
         "MTSS Enrollment"
       ],
+      "rules_fingerprint": "8734ff393b33e38f",
       "fingerprints": {
         "student_assessment_expectations_view.pct_aimline_meeting": "e6e3ca5c27356ce2"
       },
@@ -2776,9 +2777,9 @@
       }
     },
     "Region Overview PM Aim - BAN 2": {
-      "checked_on": "2026-12-22",
+      "checked_on": "2026-12-24",
       "state": "fail",
-      "reasons": ["filter_values", "combinations"],
+      "reasons": ["filter_values", "rule_out_of_range"],
       "measures": ["student_assessment_expectations_view.pct_aimline_below"],
       "sliced_by": [
         "Academic Year",
@@ -2802,6 +2803,7 @@
         "Has IEP",
         "MTSS Enrollment"
       ],
+      "rules_fingerprint": "8734ff393b33e38f",
       "fingerprints": {
         "student_assessment_expectations_view.pct_aimline_below": "fe8ca4d3da55ed83"
       },
@@ -2810,9 +2812,14 @@
       }
     },
     "Region Overview PM Aim - BAN 3": {
-      "checked_on": "2026-12-22",
+      "checked_on": "2026-12-24",
       "state": "fail",
-      "reasons": ["filter_values", "combinations", "hidden_at_student_level"],
+      "reasons": [
+        "filter_values",
+        "combinations",
+        "hidden_at_student_level",
+        "rule_out_of_range"
+      ],
       "measures": [
         "student_assessment_expectations_view.pct_aimline_two_rounds_below"
       ],
@@ -2838,6 +2845,7 @@
         "Has IEP",
         "MTSS Enrollment"
       ],
+      "rules_fingerprint": "8734ff393b33e38f",
       "fingerprints": {
         "student_assessment_expectations_view.pct_aimline_two_rounds_below": "d996fee48bdc7ce8"
       },
@@ -2846,9 +2854,9 @@
       }
     },
     "Region Overview PM Aim - BAN 4": {
-      "checked_on": "2026-12-22",
+      "checked_on": "2026-12-24",
       "state": "fail",
-      "reasons": ["filter_values", "combinations"],
+      "reasons": ["filter_values", "rule_out_of_range"],
       "measures": [
         "student_assessment_expectations_view.pct_aimline_meeting_not_yet_benchmark"
       ],
@@ -2874,6 +2882,7 @@
         "Has IEP",
         "MTSS Enrollment"
       ],
+      "rules_fingerprint": "8734ff393b33e38f",
       "fingerprints": {
         "student_assessment_expectations_view.pct_aimline_meeting_not_yet_benchmark": "04c6162b779a2253"
       },
@@ -2882,9 +2891,9 @@
       }
     },
     "Region Overview PM Aim - BAN 7": {
-      "checked_on": "2026-12-22",
+      "checked_on": "2026-12-24",
       "state": "fail",
-      "reasons": ["filter_values"],
+      "reasons": ["filter_values", "rule_out_of_range"],
       "measures": [
         "student_assessment_expectations_view.pct_aimline_not_tested"
       ],
@@ -2910,6 +2919,7 @@
         "Has IEP",
         "MTSS Enrollment"
       ],
+      "rules_fingerprint": "8734ff393b33e38f",
       "fingerprints": {
         "student_assessment_expectations_view.pct_aimline_not_tested": "7bdf66f65843d356"
       },
@@ -2918,9 +2928,9 @@
       }
     },
     "Region Overview PM Aim - Bars": {
-      "checked_on": "2026-12-22",
+      "checked_on": "2026-12-24",
       "state": "fail",
-      "reasons": ["filter_values", "combinations"],
+      "reasons": ["filter_values", "rule_out_of_range"],
       "measures": [
         "student_assessment_expectations_view.count_aimline_students"
       ],
@@ -2948,6 +2958,7 @@
         "Has IEP",
         "MTSS Enrollment"
       ],
+      "rules_fingerprint": "8734ff393b33e38f",
       "fingerprints": {
         "student_assessment_expectations_view.count_aimline_students": "97eb8a164dcff8ca"
       },
@@ -2956,9 +2967,9 @@
       }
     },
     "Region Overview PM Aim - Repeat Misses": {
-      "checked_on": "2026-12-22",
+      "checked_on": "2026-12-24",
       "state": "fail",
-      "reasons": ["filter_values", "combinations"],
+      "reasons": ["filter_values", "rule_out_of_range"],
       "measures": [
         "student_assessment_expectations_view.pct_aimline_two_rounds_below"
       ],
@@ -2985,6 +2996,7 @@
         "MTSS Enrollment",
         "AL Repeat Miss Share"
       ],
+      "rules_fingerprint": "8734ff393b33e38f",
       "fingerprints": {
         "student_assessment_expectations_view.pct_aimline_two_rounds_below": "d996fee48bdc7ce8"
       },
@@ -2993,9 +3005,9 @@
       }
     },
     "Region Overview PM Aim - Trend": {
-      "checked_on": "2026-12-22",
+      "checked_on": "2026-12-24",
       "state": "fail",
-      "reasons": ["filter_values", "combinations"],
+      "reasons": ["filter_values", "rule_out_of_range"],
       "measures": [
         "student_assessment_expectations_view.count_aimline_students"
       ],
@@ -3025,6 +3037,7 @@
         "Category Status",
         "Expected Test (copy)"
       ],
+      "rules_fingerprint": "8734ff393b33e38f",
       "fingerprints": {
         "student_assessment_expectations_view.count_aimline_students": "97eb8a164dcff8ca"
       },
@@ -3033,7 +3046,7 @@
       }
     },
     "Region Overview PM - Student Count": {
-      "checked_on": "2026-12-22",
+      "checked_on": "2026-12-24",
       "state": "pass",
       "reasons": [],
       "measures": ["student_assessment_expectations_view.count_pm_expected"],
@@ -3056,6 +3069,7 @@
         "ML",
         "Grade Level"
       ],
+      "rules_fingerprint": "8734ff393b33e38f",
       "fingerprints": {
         "student_assessment_expectations_view.count_pm_expected": "18857d0e021dda29"
       },
@@ -3064,7 +3078,7 @@
       }
     },
     "School Overview BM - Participation for School": {
-      "checked_on": "2026-12-22",
+      "checked_on": "2026-12-24",
       "state": "pass",
       "reasons": [],
       "measures": ["student_assessment_expectations_view.pct_tested"],
@@ -3088,6 +3102,7 @@
         "SIPPS",
         "Grade Level"
       ],
+      "rules_fingerprint": "35e99eea77909302",
       "fingerprints": {
         "student_assessment_expectations_view.pct_tested": "811e49ea202d3640"
       },
@@ -3096,7 +3111,7 @@
       }
     },
     "LP - Participation Rates by Region (Benchmark windows)": {
-      "checked_on": "2026-12-22",
+      "checked_on": "2026-12-24",
       "state": "fail",
       "reasons": ["hidden_at_student_level"],
       "measures": ["student_assessment_expectations_view.pct_tested"],
@@ -3112,6 +3127,7 @@
         "Participation Group",
         "Expected Round Selection"
       ],
+      "rules_fingerprint": "29b22d0aa3566b40",
       "fingerprints": {
         "student_assessment_expectations_view.pct_tested": "811e49ea202d3640"
       },
@@ -3120,9 +3136,9 @@
       }
     },
     "LP - Participation Rates by School (Benchmark windows)": {
-      "checked_on": "2026-12-22",
+      "checked_on": "2026-12-24",
       "state": "fail",
-      "reasons": ["filter_values", "combinations", "hidden_at_student_level"],
+      "reasons": ["filter_values", "hidden_at_student_level"],
       "measures": ["student_assessment_expectations_view.pct_tested"],
       "sliced_by": [
         "student_assessment_expectations_view.abbreviation",
@@ -3138,6 +3154,7 @@
         "LP - Column #1",
         "LP - Column #2"
       ],
+      "rules_fingerprint": "29b22d0aa3566b40",
       "fingerprints": {
         "student_assessment_expectations_view.pct_tested": "811e49ea202d3640"
       },
@@ -3146,7 +3163,7 @@
       }
     },
     "LP - Participation Rates by Region (current PM round)": {
-      "checked_on": "2026-12-22",
+      "checked_on": "2026-12-24",
       "state": "pass",
       "reasons": [],
       "measures": ["student_assessment_expectations_view.pct_pm_tested"],
@@ -3162,6 +3179,7 @@
         "Participation Group",
         "Expected Round Selection"
       ],
+      "rules_fingerprint": "35e9d34dc50a9156",
       "fingerprints": {
         "student_assessment_expectations_view.pct_pm_tested": "1247a9c2bd1c6d35"
       },
@@ -3170,7 +3188,7 @@
       }
     },
     "LP - Participation Rates by School (current PM round)": {
-      "checked_on": "2026-12-22",
+      "checked_on": "2026-12-24",
       "state": "pass",
       "reasons": [],
       "measures": ["student_assessment_expectations_view.pct_pm_tested"],
@@ -3188,6 +3206,7 @@
         "LP - Column #1",
         "LP - Column #2"
       ],
+      "rules_fingerprint": "35e9d34dc50a9156",
       "fingerprints": {
         "student_assessment_expectations_view.pct_pm_tested": "1247a9c2bd1c6d35"
       },
