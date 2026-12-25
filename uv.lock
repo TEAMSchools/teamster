@@ -451,15 +451,15 @@ wheels = [
 
 [[package]]
 name = "cron-descriptor"
-version = "2.3.20"
+version = "2.3.22"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "babel" },
     { name = "typing-extensions" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/2a/b5/2db7c2131b6109ac04463965e1f7ff380e669353389b83f5e25272f3f4e3/cron_descriptor-2.3.20.tar.gz", hash = "sha256:43a69609553fa9f649053a3566a503fb4d07eb59ba248cde9e058ef04270bab5", size = 75911, upload-time = "2026-12-16T12:19:16.574Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/8a/7b/c0036dd74560ed405a018e9573cd72352e0e08a3d7d30cb4c478c689ee8b/cron_descriptor-2.3.22.tar.gz", hash = "sha256:aa332c0ec63bca072abbddcf5462eb25308731195b7dccc32dc3706f105e7739", size = 79058, upload-time = "2026-12-22T04:18:27.431Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/2c/f4/eadf210b5ab5be79e8e02699ed37152314803dc9c70934a7c3614bacd940/cron_descriptor-2.3.20-py3-none-any.whl", hash = "sha256:182f03f7c9e959f97a03fc9ba356684b95c2eb898ac841cc96568a5cb40fedc2", size = 85198, upload-time = "2026-12-16T12:19:15.163Z" },
+    { url = "https://files.pythonhosted.org/packages/52/06/e7cc76e142a1584088ee7ed9728daecb10a6ec79c209619f43f1b376dc3d/cron_descriptor-2.3.22-py3-none-any.whl", hash = "sha256:df67143ad8efc0b77f9b70b9a9968ffc078c2f0d66d1fe0c713d3998cc73e8ed", size = 85855, upload-time = "2026-12-22T04:18:26.301Z" },
 ]
 
 [[package]]
