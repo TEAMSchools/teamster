@@ -6,6 +6,20 @@ models:
       # missing from the crosswalk sheet on every build. No package can hold it,
       # because the crosswalk is a kipptaf model.
       materialized: table
+    data_tests:
+      # Holds snapshot_finalsite__status_report back while a key arrives twice.
+      # The snapshot would save the key as 2 open versions, and its next MERGE
+      # on that key then fails for every row until someone repairs the table by
+      # hand. The district test on the same key cannot do this: it fails after
+      # the duplicate has already reached this table.
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns:
+              - _dbt_source_project
+              - finalsite_enrollment_id
+              - _dagster_partition_key
+          config:
+            severity: error
     columns:
       - name: assigned_school
         data_type: string
