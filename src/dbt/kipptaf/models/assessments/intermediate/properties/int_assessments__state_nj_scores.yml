@@ -16,6 +16,8 @@ models:
           arguments:
             combination_of_columns:
               - student_test_uuid
+          config:
+            severity: error
       - dbt_utils.unique_combination_of_columns:
           arguments:
             combination_of_columns:
@@ -129,7 +131,24 @@ models:
             contains_pii: true
       - name: aligned_ml_status
         data_type: string
-        description: "'ML' when multilingual_learner is Y, otherwise 'Not ML'."
+        description: >-
+          NJDOE's multilingual learner reporting group. ML when
+          multilingual_learner_status is Current or Exited within 4 years, Not
+          ML when it is Not ML, and null when it is null.
+        config:
+          meta:
+            contains_pii: true
+      - name: multilingual_learner_status
+        data_type: string
+        description: >-
+          The student's multilingual learner status on the state score file, as
+          1 of 3 values. Current is a current learner, including one the file
+          flags as a learner but leaves without a status code. Exited within 4
+          years is a former learner the file codes F1 to F4; the exit code wins
+          when the file also flags the student as a current learner. Not ML is
+          every other student. PARCC and Pearson NJGPA files carry no exit
+          codes, so their rows read only Current or Not ML. Null when the file
+          reports nothing.
         config:
           meta:
             contains_pii: true
@@ -423,6 +442,45 @@ models:
         config:
           meta:
             contains_pii: true
+      - name: nj_ml_status
+        data_type: string
+        description: >-
+          The state file's multilingual learner status. Y for a current learner,
+          F1 to F4 for a learner exited 1 to 4 years ago. Null for every other
+          student and on files that do not report it.
+        config:
+          meta:
+            contains_pii: true
+            source_column: njmlstatus, njelstatus, nj_ml_status
+      - name: economic_disadvantage_status
+        data_type: string
+        description: >-
+          Economic disadvantage code from the state score file, Y or N. NULL
+          where the state file has no status, and on Pearson NJGPA rows, which
+          have no staging match.
+        config:
+          meta:
+            contains_pii: true
+            source_column:
+              economicdisadvantagestatus, economic_disadvantage_status
+      - name: gender
+        data_type: string
+        description: >-
+          The student's gender as the state file reports it (F, M or X). Null on
+          Pearson NJGPA rows and where the file reports none.
+        config:
+          meta:
+            contains_pii: true
+            source_column: gender, sex
+      - name: is_economically_disadvantaged
+        data_type: boolean
+        description: >-
+          Whether economic_disadvantage_status is Y. False for N. NULL when the
+          state file has no status or sends an unrecognized code, and on Pearson
+          NJGPA rows, which have no staging match.
+        config:
+          meta:
+            contains_pii: true
 
 unit_tests:
   - name: test_int_assessments__state_nj_scores_student_growth_percentile
@@ -434,18 +492,87 @@ unit_tests:
       - input: ref('int_pearson__all_assessments')
         rows:
           - { studenttestuuid: p1, localstudentidentifier: 100 }
+      - input: ref('stg_pearson__njsla')
+        rows: []
+      - input: ref('stg_pearson__njsla_science')
+        rows: []
+      - input: ref('stg_pearson__parcc')
+        rows: []
       - input: ref('int_cambium__all_assessments')
-        rows:
-          - {
-              student_test_uuid: c1,
-              student_number: 200,
-              student_growth_percentile: 57,
-            }
-          - {
-              student_test_uuid: c2,
-              student_number: 999,
-              student_growth_percentile: 12,
-            }
+        format: sql
+        rows: |
+          select
+            cast(null as string) as _dbt_source_relation,
+            cast(null as int64) as academic_year,
+            cast(null as string) as administration_round,
+            cast(null as string) as administration_period,
+            cast(null as string) as aligned_iep_status,
+            cast(null as string) as aligned_ml_status,
+            cast(null as string) as aligned_performance_band_group,
+            cast(null as string) as aligned_subject,
+            cast(null as string) as aligned_test_code,
+            cast(null as string) as american_indian_or_alaska_native,
+            cast(null as string) as asian,
+            cast(null as string) as assessment_name,
+            cast(null as string) as assessment_type,
+            cast(null as string) as assessment_version,
+            cast(null as string) as assessment_grade,
+            cast(null as string) as assessment_year,
+            cast(null as string) as black_or_african_american,
+            cast(null as string) as discipline,
+            cast(null as string) as district_state,
+            cast(null as string) as multilingual_learner,
+            cast(null as string) as first_name,
+            cast(null as int64) as grade_level_when_assessed,
+            cast(null as string) as hispanic_or_latino_ethnicity,
+            cast(null as string) as iep_status,
+            cast(null as bool) as is_504,
+            cast(null as int64) as is_approaching_int,
+            cast(null as int64) as is_below_int,
+            cast(null as bool) as is_bl_fb,
+            cast(null as bool) as is_proficient,
+            cast(null as int64) as is_proficient_int,
+            cast(null as string) as last_or_surname,
+            cast(null as bool) as lep_status,
+            cast(null as string) as module_code,
+            cast(null as string) as native_hawaiian_or_other_pacific_islander,
+            cast(null as string) as aggregated_proficiency,
+            cast(null as string) as performance_band_group_label,
+            cast(null as string) as `period`,
+            cast(null as string) as race_ethnicity,
+            cast(null as string) as results_type,
+            cast(null as int64) as state_student_id,
+            cast(null as string) as student_with_disabilities,
+            cast(null as string) as raw_subject,
+            cast(null as string) as subject_area,
+            cast(null as date) as test_date,
+            cast(null as int64) as test_grade,
+            cast(null as string) as test_code,
+            cast(null as int64) as performance_level,
+            cast(null as string) as performance_level_label,
+            cast(null as numeric) as scale_score,
+            cast(null as numeric) as test_score_complete,
+            cast(null as string) as two_or_more_races,
+            cast(null as string) as white,
+            cast(null as string) as aligned_aggregate_ethnicity,
+            cast(null as string) as _dbt_source_project,
+            cast(null as string) as nj_ml_status,
+            cast(null as string) as economic_disadvantage_status,
+            cast(null as string) as gender,
+            t.student_test_uuid,
+            t.student_number,
+            t.student_growth_percentile,
+          from
+              unnest(
+                  [
+                      struct(
+                          'c1' as student_test_uuid,
+                          200 as student_number,
+                          57 as student_growth_percentile
+                      ),
+                      struct('c2', 999, 12)
+                  ]
+              ) as t
       - input: ref('stg_google_sheets__pearson__student_crosswalk')
         rows:
           - { student_test_uuid: c2, student_number: 300 }
@@ -465,4 +592,320 @@ unit_tests:
             student_test_uuid: c2,
             student_number: 300,
             student_growth_percentile: 12,
+          }
+  - name: test_int_assessments__state_nj_scores_aligned_ml_status
+    description: >-
+      A current learner (Y) reads Current and a former learner (F1 to F4) reads
+      Exited within 4 years, including one an older Pearson file reports under
+      the legacy status field; both are ML. An exit code wins over the
+      current-learner flag. A current learner the file leaves without a status
+      is Current. A non-learner on a file that carries the status field is Not
+      ML. A file with no status field falls back to the current-learner flag. A
+      Pearson row with no staging match and no flag is null. Economic
+      disadvantage passes through from both vendors' files, Y true and N false;
+      Pearson gender comes from whichever of its 2 gender fields the file fills,
+      and Cambium gender passes through.
+    model: int_assessments__state_nj_scores
+    given:
+      - input: ref('int_pearson__all_assessments')
+        rows:
+          - {
+              _dbt_source_project: kippnewark,
+              studenttestuuid: p1,
+              englishlearnerel: Y,
+            }
+          - {
+              _dbt_source_project: kippnewark,
+              studenttestuuid: p2,
+              englishlearnerel: N,
+            }
+          - {
+              _dbt_source_project: kippnewark,
+              studenttestuuid: p3,
+              englishlearnerel: N,
+            }
+          - {
+              _dbt_source_project: kippnewark,
+              studenttestuuid: p4,
+              englishlearnerel: N,
+            }
+          - {
+              _dbt_source_project: kippnewark,
+              studenttestuuid: p5,
+              englishlearnerel: Y,
+            }
+          - {
+              _dbt_source_project: kippnewark,
+              studenttestuuid: p6,
+              englishlearnerel: Y,
+            }
+          - {
+              _dbt_source_project: kippnewark,
+              studenttestuuid: p7,
+              englishlearnerel: N,
+            }
+          - {
+              _dbt_source_project: kippnewark,
+              studenttestuuid: p8,
+              englishlearnerel: null,
+            }
+      - input: ref('stg_pearson__njsla')
+        rows:
+          - {
+              _dbt_source_project: kippnewark,
+              studenttestuuid: p1,
+              njmlstatus: Y,
+              njelstatus: null,
+              economicdisadvantagestatus: Y,
+              gender: F,
+              sex: null,
+            }
+          - {
+              _dbt_source_project: kippnewark,
+              studenttestuuid: p2,
+              njmlstatus: null,
+              njelstatus: F2,
+              economicdisadvantagestatus: N,
+              gender: null,
+              sex: M,
+            }
+          - {
+              _dbt_source_project: kippnewark,
+              studenttestuuid: p3,
+              njmlstatus: F4,
+              njelstatus: null,
+              economicdisadvantagestatus: null,
+              gender: null,
+              sex: null,
+            }
+          - {
+              _dbt_source_project: kippnewark,
+              studenttestuuid: p4,
+              njmlstatus: null,
+              njelstatus: null,
+              economicdisadvantagestatus: null,
+              gender: null,
+              sex: null,
+            }
+          - {
+              _dbt_source_project: kippnewark,
+              studenttestuuid: p5,
+              njmlstatus: null,
+              njelstatus: null,
+              economicdisadvantagestatus: null,
+              gender: null,
+              sex: null,
+            }
+      - input: ref('stg_pearson__njsla_science')
+        rows: []
+      - input: ref('stg_pearson__parcc')
+        rows:
+          - {
+              _dbt_source_project: kippnewark,
+              studenttestuuid: p6,
+              njelstatus: null,
+              economicdisadvantagestatus: Y,
+              gender: null,
+              sex: X,
+            }
+          - {
+              _dbt_source_project: kippnewark,
+              studenttestuuid: p7,
+              njelstatus: null,
+              economicdisadvantagestatus: null,
+              gender: null,
+              sex: null,
+            }
+      - input: ref('int_cambium__all_assessments')
+        format: sql
+        rows: |
+          select
+            cast(null as string) as _dbt_source_relation,
+            cast(null as int64) as academic_year,
+            cast(null as string) as administration_round,
+            cast(null as string) as administration_period,
+            cast(null as string) as aligned_iep_status,
+            cast(null as string) as aligned_ml_status,
+            cast(null as string) as aligned_performance_band_group,
+            cast(null as string) as aligned_subject,
+            cast(null as string) as aligned_test_code,
+            cast(null as string) as american_indian_or_alaska_native,
+            cast(null as string) as asian,
+            cast(null as string) as assessment_name,
+            cast(null as string) as assessment_type,
+            cast(null as string) as assessment_version,
+            cast(null as string) as assessment_grade,
+            cast(null as string) as assessment_year,
+            cast(null as string) as black_or_african_american,
+            cast(null as string) as discipline,
+            cast(null as string) as district_state,
+            cast(null as string) as first_name,
+            cast(null as int64) as grade_level_when_assessed,
+            cast(null as string) as hispanic_or_latino_ethnicity,
+            cast(null as string) as iep_status,
+            cast(null as bool) as is_504,
+            cast(null as int64) as is_approaching_int,
+            cast(null as int64) as is_below_int,
+            cast(null as bool) as is_bl_fb,
+            cast(null as bool) as is_proficient,
+            cast(null as int64) as is_proficient_int,
+            cast(null as string) as last_or_surname,
+            cast(null as bool) as lep_status,
+            cast(null as int64) as student_number,
+            cast(null as string) as module_code,
+            cast(null as string) as native_hawaiian_or_other_pacific_islander,
+            cast(null as string) as aggregated_proficiency,
+            cast(null as string) as performance_band_group_label,
+            cast(null as string) as `period`,
+            cast(null as string) as race_ethnicity,
+            cast(null as string) as results_type,
+            cast(null as int64) as state_student_id,
+            cast(null as string) as student_with_disabilities,
+            cast(null as string) as raw_subject,
+            cast(null as string) as subject_area,
+            cast(null as date) as test_date,
+            cast(null as int64) as test_grade,
+            cast(null as string) as test_code,
+            cast(null as int64) as performance_level,
+            cast(null as string) as performance_level_label,
+            cast(null as numeric) as scale_score,
+            cast(null as numeric) as test_score_complete,
+            cast(null as string) as two_or_more_races,
+            cast(null as string) as white,
+            cast(null as string) as aligned_aggregate_ethnicity,
+            cast(null as string) as _dbt_source_project,
+            cast(null as int64) as student_growth_percentile,
+            t.student_test_uuid,
+            t.nj_ml_status,
+            t.multilingual_learner,
+            t.economic_disadvantage_status,
+            t.gender,
+          from
+              unnest(
+                  [
+                      struct(
+                          'c1' as student_test_uuid,
+                          'F1' as nj_ml_status,
+                          'N' as multilingual_learner,
+                          'N' as economic_disadvantage_status,
+                          'F' as gender
+                      ),
+                      struct(
+                          'c2',
+                          cast(null as string),
+                          'Y',
+                          cast(null as string),
+                          cast(null as string)
+                      ),
+                      struct(
+                          'c3',
+                          'F3',
+                          'Y',
+                          cast(null as string),
+                          cast(null as string)
+                      )
+                  ]
+              ) as t
+      - input: ref('stg_google_sheets__pearson__student_crosswalk')
+        rows: []
+    expect:
+      rows:
+        - {
+            student_test_uuid: p1,
+            nj_ml_status: Y,
+            multilingual_learner_status: Current,
+            aligned_ml_status: ML,
+            economic_disadvantage_status: Y,
+            is_economically_disadvantaged: true,
+            gender: F,
+          }
+        - {
+            student_test_uuid: p2,
+            nj_ml_status: F2,
+            multilingual_learner_status: Exited within 4 years,
+            aligned_ml_status: ML,
+            economic_disadvantage_status: N,
+            is_economically_disadvantaged: false,
+            gender: M,
+          }
+        - {
+            student_test_uuid: p3,
+            nj_ml_status: F4,
+            multilingual_learner_status: Exited within 4 years,
+            aligned_ml_status: ML,
+            economic_disadvantage_status: null,
+            is_economically_disadvantaged: null,
+            gender: null,
+          }
+        - {
+            student_test_uuid: p4,
+            nj_ml_status: null,
+            multilingual_learner_status: Not ML,
+            aligned_ml_status: Not ML,
+            economic_disadvantage_status: null,
+            is_economically_disadvantaged: null,
+            gender: null,
+          }
+        - {
+            student_test_uuid: p5,
+            nj_ml_status: null,
+            multilingual_learner_status: Current,
+            aligned_ml_status: ML,
+            economic_disadvantage_status: null,
+            is_economically_disadvantaged: null,
+            gender: null,
+          }
+        - {
+            student_test_uuid: p6,
+            nj_ml_status: null,
+            multilingual_learner_status: Current,
+            aligned_ml_status: ML,
+            economic_disadvantage_status: Y,
+            is_economically_disadvantaged: true,
+            gender: X,
+          }
+        - {
+            student_test_uuid: p7,
+            nj_ml_status: null,
+            multilingual_learner_status: Not ML,
+            aligned_ml_status: Not ML,
+            economic_disadvantage_status: null,
+            is_economically_disadvantaged: null,
+            gender: null,
+          }
+        - {
+            student_test_uuid: p8,
+            nj_ml_status: null,
+            multilingual_learner_status: null,
+            aligned_ml_status: null,
+            economic_disadvantage_status: null,
+            is_economically_disadvantaged: null,
+            gender: null,
+          }
+        - {
+            student_test_uuid: c1,
+            nj_ml_status: F1,
+            multilingual_learner_status: Exited within 4 years,
+            aligned_ml_status: ML,
+            economic_disadvantage_status: N,
+            is_economically_disadvantaged: false,
+            gender: F,
+          }
+        - {
+            student_test_uuid: c2,
+            nj_ml_status: null,
+            multilingual_learner_status: Current,
+            aligned_ml_status: ML,
+            economic_disadvantage_status: null,
+            is_economically_disadvantaged: null,
+            gender: null,
+          }
+        - {
+            student_test_uuid: c3,
+            nj_ml_status: F3,
+            multilingual_learner_status: Exited within 4 years,
+            aligned_ml_status: ML,
+            economic_disadvantage_status: null,
+            is_economically_disadvantaged: null,
+            gender: null,
           }

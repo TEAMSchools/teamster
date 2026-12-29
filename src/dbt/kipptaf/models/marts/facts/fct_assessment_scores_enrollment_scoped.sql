@@ -76,10 +76,21 @@ with
             test_date,
             score_source,
             _dbt_source_project,
+            mastery_level,
+            is_far_below,
+            test_school_level,
+            student_growth_percentile,
 
             performance_level_label as performance_band,
             illuminate_subject_area as illuminate_subject,
+            race_ethnicity as state_race_ethnicity,
+            multilingual_learner_status as state_multilingual_learner_status,
+            is_iep as is_state_iep,
+            is_504 as is_state_504,
+            is_economically_disadvantaged as is_state_economically_disadvantaged,
+            gender as state_gender,
 
+            cast(performance_level as numeric) as performance_band_label_number,
             cast(null as numeric) as percent_correct,
         from {{ ref("int_assessments__state_scores") }}
         where
@@ -115,6 +126,9 @@ with
             response_type_description,
             proficiency_level_change_since_first_period,
             proficiency_level_change_since_second_period,
+            percent_progress_to_typical_growth,
+            percent_progress_to_stretch_growth,
+            is_latest_in_round,
 
             illuminate_subject_area as illuminate_subject,
         from {{ ref("int_assessments__benchmark_scores") }}
@@ -159,6 +173,9 @@ with
             cast(null as numeric) as national_percentile,
             cast(null as int64) as proficiency_level_change_since_first_period,
             cast(null as int64) as proficiency_level_change_since_second_period,
+            cast(null as numeric) as percent_progress_to_typical_growth,
+            cast(null as numeric) as percent_progress_to_stretch_growth,
+            cast(null as bool) as is_latest_in_round,
 
             -- Matched on labels, not an ordinal, because no per-domain
             -- equivalent of overall_relative_placement_int exists upstream. The
@@ -195,6 +212,9 @@ with
             d.response_type_description,
             d.proficiency_level_change_since_first_period,
             d.proficiency_level_change_since_second_period,
+            d.percent_progress_to_typical_growth,
+            d.percent_progress_to_stretch_growth,
+            d.is_latest_in_round,
 
             coalesce(x.illuminate_subject_area, d.raw_subject) as illuminate_subject,
         from iready_domain_scores_raw as d
@@ -226,6 +246,9 @@ with
             assessment_id,
             proficiency_level_change_since_first_period,
             proficiency_level_change_since_second_period,
+            percent_progress_to_typical_growth,
+            percent_progress_to_stretch_growth,
+            is_latest_in_round,
 
             illuminate_subject_area as illuminate_subject,
         from {{ ref("int_assessments__benchmark_scores") }}
@@ -288,6 +311,9 @@ with
             response_type_description,
             proficiency_level_change_since_first_period,
             proficiency_level_change_since_second_period,
+            percent_progress_to_typical_growth,
+            percent_progress_to_stretch_growth,
+            is_latest_in_round,
             illuminate_subject,
         from benchmark_scores
 
@@ -313,6 +339,9 @@ with
             response_type_description,
             proficiency_level_change_since_first_period,
             proficiency_level_change_since_second_period,
+            percent_progress_to_typical_growth,
+            percent_progress_to_stretch_growth,
+            is_latest_in_round,
             illuminate_subject,
         from star_scores
 
@@ -338,6 +367,9 @@ with
             response_type_description,
             proficiency_level_change_since_first_period,
             proficiency_level_change_since_second_period,
+            percent_progress_to_typical_growth,
+            percent_progress_to_stretch_growth,
+            is_latest_in_round,
             illuminate_subject,
         from iready_domain_scores
     ),
@@ -449,8 +481,19 @@ select
     ia.mastery_level,
     ia.is_far_below,
 
+    cast(null as string) as test_school_level,
+    cast(null as int64) as student_growth_percentile,
+    cast(null as string) as state_race_ethnicity,
+    cast(null as string) as state_multilingual_learner_status,
+    cast(null as bool) as is_state_iep,
+    cast(null as bool) as is_state_504,
+    cast(null as bool) as is_state_economically_disadvantaged,
+    cast(null as string) as state_gender,
     cast(null as int64) as proficiency_level_change_since_first_period,
     cast(null as int64) as proficiency_level_change_since_second_period,
+    cast(null as numeric) as percent_progress_to_typical_growth,
+    cast(null as numeric) as percent_progress_to_stretch_growth,
+    cast(null as bool) as is_latest_in_round,
 
     cast(null as bool) as is_progress_goal_met,
     cast(null as numeric) as progress_goal_score,
@@ -547,11 +590,24 @@ select
     cast(null as string) as response_type_description,
     cast(null as string) as response_type_root_description,
     cast(null as bool) as is_replacement,
-    cast(null as numeric) as performance_band_label_number,
-    cast(null as string) as mastery_level,
-    cast(null as bool) as is_far_below,
+
+    su.performance_band_label_number,
+    su.mastery_level,
+    su.is_far_below,
+    su.test_school_level,
+    su.student_growth_percentile,
+    su.state_race_ethnicity,
+    su.state_multilingual_learner_status,
+    su.is_state_iep,
+    su.is_state_504,
+    su.is_state_economically_disadvantaged,
+    su.state_gender,
+
     cast(null as int64) as proficiency_level_change_since_first_period,
     cast(null as int64) as proficiency_level_change_since_second_period,
+    cast(null as numeric) as percent_progress_to_typical_growth,
+    cast(null as numeric) as percent_progress_to_stretch_growth,
+    cast(null as bool) as is_latest_in_round,
 
     cast(null as bool) as is_progress_goal_met,
     cast(null as numeric) as progress_goal_score,
@@ -654,9 +710,20 @@ select
     cast(null as numeric) as performance_band_label_number,
     cast(null as string) as mastery_level,
     cast(null as bool) as is_far_below,
+    cast(null as string) as test_school_level,
+    cast(null as int64) as student_growth_percentile,
+    cast(null as string) as state_race_ethnicity,
+    cast(null as string) as state_multilingual_learner_status,
+    cast(null as bool) as is_state_iep,
+    cast(null as bool) as is_state_504,
+    cast(null as bool) as is_state_economically_disadvantaged,
+    cast(null as string) as state_gender,
 
     va.proficiency_level_change_since_first_period,
     va.proficiency_level_change_since_second_period,
+    va.percent_progress_to_typical_growth,
+    va.percent_progress_to_stretch_growth,
+    va.is_latest_in_round,
 
     cast(null as bool) as is_progress_goal_met,
     cast(null as numeric) as progress_goal_score,
@@ -753,8 +820,19 @@ select
     cast(null as numeric) as performance_band_label_number,
     cast(null as string) as mastery_level,
     cast(null as bool) as is_far_below,
+    cast(null as string) as test_school_level,
+    cast(null as int64) as student_growth_percentile,
+    cast(null as string) as state_race_ethnicity,
+    cast(null as string) as state_multilingual_learner_status,
+    cast(null as bool) as is_state_iep,
+    cast(null as bool) as is_state_504,
+    cast(null as bool) as is_state_economically_disadvantaged,
+    cast(null as string) as state_gender,
     cast(null as int64) as proficiency_level_change_since_first_period,
     cast(null as int64) as proficiency_level_change_since_second_period,
+    cast(null as numeric) as percent_progress_to_typical_growth,
+    cast(null as numeric) as percent_progress_to_stretch_growth,
+    cast(null as bool) as is_latest_in_round,
 
     pm.is_aimline_met as is_progress_goal_met,
     pm.aimline_score_goal as progress_goal_score,

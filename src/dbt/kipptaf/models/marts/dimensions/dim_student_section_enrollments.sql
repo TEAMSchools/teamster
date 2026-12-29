@@ -26,6 +26,7 @@ with
             cc.is_homeroom,
             cc.ccr_schedule_source,
             cc.rn_ccr_schedule,
+            cc.rn_discipline_year,
 
             enr._dbt_source_project as enr_source_project,
             enr.student_number as enr_student_number,
@@ -100,6 +101,7 @@ with
             enr_student_number,
             ccr_schedule_source,
             rn_ccr_schedule,
+            rn_discipline_year,
 
             {{ dbt_utils.generate_surrogate_key(["cc_dcid", "_dbt_source_project"]) }}
             as student_section_enrollment_key,
@@ -150,6 +152,10 @@ with
             ) as ccr_section_source,
 
             coalesce(se.rn_ccr_schedule = 1, false) as is_ccr_roster_section,
+
+            coalesce(
+                se.rn_discipline_year = 1, false
+            ) as is_current_subject_section_enrollment,
 
             row_number() over (
                 partition by
@@ -210,6 +216,7 @@ select
     student_enrollment_key,
     lead_teacher_staff_key,
     is_ccr_roster_section,
+    is_current_subject_section_enrollment,
     ccr_section_source,
 
     (course_enrollment_rank = 1) as is_current_section_enrollment,

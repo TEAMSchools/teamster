@@ -326,7 +326,8 @@ def test_nj_reads_xlsx_and_maps_subgroups(tmp_path):
     }
     assert newark[("State", "All Students")]["percent_proficient"] == 0.507
     assert newark[("State", "All Students")]["total_students"] == 1000
-    assert newark[("State", "ML")]["total_students"] == 80
+    # ML is NJDOE's all-learner group, not the current-only row
+    assert newark[("State", "ML")]["total_students"] == 120
     assert newark[("City", "All Students")]["percent_proficient"] == 0.25
     # State rows repeat once per NJ region
     assert sum(r["comparison_entity"] == "State" for r in rows) == 12
@@ -527,9 +528,43 @@ def test_nj_maps_labels_renamed_in_2025(tmp_path):
         "African American": ("Aggregate Ethnicity", 0.25, 300),
         "Native Hawaiian": ("Aggregate Ethnicity", 0.3, 10),
         "Other": ("Aggregate Ethnicity", 0.4, 50),
-        # ML stays current MLs only, as in earlier years
-        "ML": ("Subgroup", 0.1, 80),
+        # ML is current plus former MLs, not Current - Njml or ML-Yes
+        "ML": ("Subgroup", 0.18, 100),
     }
+    assert problems == []
+
+
+@pytest.mark.parametrize(
+    ("all_learners", "current", "former"),
+    [
+        ("English Language Learners", "Current - ELL", "Former - ELL"),
+        ("English Learners", "Current - ELL", "Former - ELL"),
+        ("English Language Learners", "Current - Ell", "Former - Ell"),
+        ("Multilingual Learners", "Current - Ml", "Former - Ml"),
+    ],
+)
+def test_nj_ml_is_the_all_learner_group_in_every_wording(
+    tmp_path, all_learners, current, former
+):
+    nj = _load("build_nj_comps")
+    _nj_file(
+        tmp_path,
+        "ELA03",
+        [
+            _nj("State", "Total", "All Students", "1000", "30", "10"),
+            _nj("State", "Subgroup", current, "80", "10", "0"),
+            _nj("State", "Subgroup", former, "20", "50", "0"),
+            _nj("State", "Subgroup", all_learners, "100", "18", "0"),
+        ]
+        + _all_cities([("Total", "All Students", "90", "20", "5")]),
+    )
+    rows, problems, _, _ = _nj_rows(nj, tmp_path, "ELA03")
+    ml = {
+        (r["percent_proficient"], r["total_students"])
+        for r in rows
+        if r["comparison_demographic_subgroup"] == "ML"
+    }
+    assert ml == {(0.18, 100)}
     assert problems == []
 
 
@@ -552,8 +587,8 @@ def test_nj_unknown_label_is_a_problem(tmp_path):
 def test_nj_two_spellings_for_one_subgroup_is_a_problem(tmp_path):
     nj = _load("build_nj_comps")
     both = [
-        ("Subgroup", "Current - Ml", "80", "10", "0"),
-        ("Subgroup", "Current - Njml", "80", "10", "0"),
+        ("Subgroup", "English Language Learners", "80", "10", "0"),
+        ("Subgroup", "Multilingual Learners", "80", "10", "0"),
     ]
     _nj_file(
         tmp_path,
@@ -563,7 +598,10 @@ def test_nj_two_spellings_for_one_subgroup_is_a_problem(tmp_path):
     _, problems, _, _ = _nj_rows(nj, tmp_path, "ELA03")
     # one problem, not one per entity
     assert len(problems) == 1
-    assert "Current - Ml and Subgroup / Current - Njml both map to" in problems[0]
+    assert (
+        "English Language Learners and Subgroup / Multilingual Learners both map to"
+        in problems[0]
+    )
 
 
 def test_nj_end_of_course_test_without_district_rows_is_a_note(tmp_path):
@@ -630,9 +668,9 @@ def test_nj_flags_a_loaded_count_short_of_its_second_field(tmp_path, monkeypatch
         [_nj("State", "Total", "All Students", "1000", "30", "10")]
         + _all_cities([("Total", "All Students", "200", "20", "5")])
         + [
-            city("0680", "Current - Njml", "18"),
+            city("0680", "Multilingual Learners", "18"),
             city("0680", "Multilingual Learner (Ml)- Yes", "70"),
-            city("3570", "Current - Njml", "58"),
+            city("3570", "Multilingual Learners", "58"),
             city("3570", "Multilingual Learner (Ml)- Yes", "60"),
             city("4010", "Students With Disabilities", "21"),
             city("4010", "Iep - Yes", "28"),

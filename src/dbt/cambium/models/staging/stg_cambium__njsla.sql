@@ -18,6 +18,7 @@ with
             black_or_african_american,
             economic_disadvantage_status,
             first_name,
+            gender,
             hispanic_or_latino_ethnicity,
             last_or_surname,
             multilingual_learner,

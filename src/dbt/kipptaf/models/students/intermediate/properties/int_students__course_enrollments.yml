@@ -200,6 +200,15 @@ models:
           mid-year transfer keeps a section per school. No course grade is used:
           no SIS course grade is populated reliably.
         data_type: int64
+      - name: rn_discipline_year
+        description: >-
+          1 marks the student's current section in the course's academic subject
+          that school year, in the region. Order: active before dropped, a
+          started term before a future one, the main class before an
+          intervention section in ELA and math, then the latest enrollment, the
+          longest, the larger roster and cc_dcid. Null when the course has no
+          academic subject.
+        data_type: int64
       - name: ccr_schedule_source
         description: >-
           Which tier of the College and Career Readiness (CCR) schedule pick the
@@ -396,4 +405,156 @@ unit_tests:
             cc_dcid: 201,
             _dbt_source_project: kippmiami,
             last_enrolled_date: 2026-01-15,
+          }
+
+  - name: test_course_enrollments_rn_discipline_year
+    description: >-
+      rn_discipline_year ranks a student's sections in one academic subject, per
+      school year and region. Active ranks before dropped, a started term before
+      a future one, and the main class before an intervention section. A course
+      with no academic subject gets no rank, and a second region ranks on its
+      own.
+    model: int_students__course_enrollments
+    given:
+      - input: ref('int_powerschool__course_enrollments_union')
+        rows:
+          - {
+              _dbt_source_project: kippnewark,
+              students_student_number: 1,
+              cc_dcid: 301,
+              cc_academic_year: 2025,
+              cc_course_number: ELA1,
+              sections_dcid: 1,
+              cc_dateenrolled: 2025-09-02,
+              cc_dateleft: 2026-06-19,
+              is_dropped_section: false,
+            }
+          - {
+              _dbt_source_project: kippnewark,
+              students_student_number: 1,
+              cc_dcid: 302,
+              cc_academic_year: 2025,
+              cc_course_number: ELAI,
+              sections_dcid: 2,
+              cc_dateenrolled: 2025-10-01,
+              cc_dateleft: 2026-06-19,
+              is_dropped_section: false,
+            }
+          - {
+              _dbt_source_project: kippnewark,
+              students_student_number: 1,
+              cc_dcid: 303,
+              cc_academic_year: 2025,
+              cc_course_number: ELA1,
+              sections_dcid: 3,
+              cc_dateenrolled: 2025-11-03,
+              cc_dateleft: 2026-06-19,
+              is_dropped_section: true,
+            }
+          - {
+              _dbt_source_project: kippnewark,
+              students_student_number: 1,
+              cc_dcid: 304,
+              cc_academic_year: 2025,
+              cc_course_number: ELA1,
+              sections_dcid: 4,
+              cc_dateenrolled: 2099-01-04,
+              cc_dateleft: 2099-06-18,
+              is_dropped_section: false,
+            }
+          - {
+              _dbt_source_project: kippnewark,
+              students_student_number: 1,
+              cc_dcid: 305,
+              cc_academic_year: 2025,
+              cc_course_number: SCI1,
+              sections_dcid: 5,
+              cc_dateenrolled: 2025-09-02,
+              cc_dateleft: 2026-06-19,
+              is_dropped_section: false,
+            }
+          - {
+              _dbt_source_project: kippnewark,
+              students_student_number: 1,
+              cc_dcid: 306,
+              cc_academic_year: 2025,
+              cc_course_number: HR1,
+              sections_dcid: 6,
+              cc_dateenrolled: 2025-09-02,
+              cc_dateleft: 2026-06-19,
+              is_dropped_section: false,
+            }
+          - {
+              _dbt_source_project: kippcamden,
+              students_student_number: 1,
+              cc_dcid: 307,
+              cc_academic_year: 2025,
+              cc_course_number: ELA1,
+              sections_dcid: 7,
+              cc_dateenrolled: 2025-09-02,
+              cc_dateleft: 2026-06-19,
+              is_dropped_section: false,
+            }
+      - input: ref('int_focus__schedule')
+        rows: []
+      - input: ref('int_focus__students')
+        rows: []
+      - input: ref('int_focus__courses')
+        rows: []
+      - input: ref('int_focus__schools')
+        rows: []
+      - input: ref('stg_powerschool__s_nj_crs_x')
+        rows: []
+      - input: ref('stg_google_sheets__assessments__course_subject_crosswalk')
+        format: sql
+        rows: |
+          select 'ELA1' as powerschool_course_number, 'PowerSchool' as sis, cast(null as string) as illuminate_subject_area, cast(null as bool) as is_foundations, cast(null as bool) as is_advanced_math, 'ELA' as discipline, cast(null as string) as standard_course_name, 'ELA' as core_subject
+          union all
+          select 'ELAI', 'PowerSchool', null, null, null, 'ELA', null, null
+          union all
+          select 'SCI1', 'PowerSchool', null, null, null, 'Science', null, null
+          union all
+          select 'HR1', 'PowerSchool', null, null, null, null, null, null
+      - input: ref('stg_google_sheets__people__locations')
+        rows: []
+      - input: ref('int_focus__users')
+        rows: []
+      - input: ref('int_people__staff_roster')
+        rows: []
+    expect:
+      rows:
+        - {
+            cc_dcid: 301,
+            _dbt_source_project: kippnewark,
+            rn_discipline_year: 1,
+          }
+        - {
+            cc_dcid: 302,
+            _dbt_source_project: kippnewark,
+            rn_discipline_year: 2,
+          }
+        - {
+            cc_dcid: 303,
+            _dbt_source_project: kippnewark,
+            rn_discipline_year: 4,
+          }
+        - {
+            cc_dcid: 304,
+            _dbt_source_project: kippnewark,
+            rn_discipline_year: 3,
+          }
+        - {
+            cc_dcid: 305,
+            _dbt_source_project: kippnewark,
+            rn_discipline_year: 1,
+          }
+        - {
+            cc_dcid: 306,
+            _dbt_source_project: kippnewark,
+            rn_discipline_year: null,
+          }
+        - {
+            cc_dcid: 307,
+            _dbt_source_project: kippcamden,
+            rn_discipline_year: 1,
           }

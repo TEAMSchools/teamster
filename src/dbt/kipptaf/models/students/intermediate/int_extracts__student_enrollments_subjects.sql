@@ -62,29 +62,6 @@ with
         where rn_subj_round = 1 and test_round = 'EOY'
     ),
 
-    magoosh_exempt as (
-        select
-            _dbt_source_relation,
-            _dbt_source_project,
-            students_student_number as student_number,
-            cc_academic_year as academic_year,
-
-            case
-                sections_section_number
-                when 'mgmath'
-                then 'Math'
-                when 'mgela'
-                then 'Reading'
-            end as iready_subject,
-
-        from {{ ref("int_students__course_enrollments") }}
-        where
-            courses_course_number = 'LOG300'
-            and rn_course_number_year = 1
-            and sections_section_number in ('mgmath', 'mgela')
-            and not is_dropped_section
-    ),
-
     algebra_i_ms as (
         -- grain projection, not dup-masking: one row per project, student, year
         select distinct
@@ -209,13 +186,13 @@ select
         dr.measure_standard_level, 'No Composite Score Available'
     ) as dibels_most_recent_composite,
 
-    if(ie.student_number is not null, true, false) as is_magoosh,
+    coalesce(fp.is_magoosh, false) as is_magoosh,
+
+    coalesce(fp.is_magoosh or fp.is_sipps, false) as is_exempt_iready,
 
     if(am.student_number is not null, true, false) as is_algebra_i_ms,
 
     if(ips.iready_subject is not null, true, false) as bucket_two,
-
-    if(ie.student_number is not null or co.is_sipps, true, false) as is_exempt_iready,
 
     if(
         co.grade_level <= 3, pr.iready_proficiency, py.aggregated_proficiency
@@ -291,12 +268,6 @@ left join
     and co.academic_year = dr.academic_year
     and sj.iready_subject = dr.iready_subject
     and dr.rn_benchmark = 1
-left join
-    magoosh_exempt as ie
-    on co.student_number = ie.student_number
-    and co.academic_year = ie.academic_year
-    and co._dbt_source_project = ie._dbt_source_project
-    and sj.iready_subject = ie.iready_subject
 left join
     algebra_i_ms as am
     on co.student_number = am.student_number

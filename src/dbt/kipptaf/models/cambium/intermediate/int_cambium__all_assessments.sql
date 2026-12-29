@@ -1,3 +1,4 @@
+-- union_relations takes the district models' column superset at compile
 with
     union_relations as (
         {{

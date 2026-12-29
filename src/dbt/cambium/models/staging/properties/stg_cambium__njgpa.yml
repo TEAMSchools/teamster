@@ -169,6 +169,13 @@ models:
         config:
           meta:
             contains_pii: true
+      - name: gender
+        data_type: string
+        description: >-
+          The student's gender as the state file reports it (F, M or X).
+        config:
+          meta:
+            contains_pii: true
       - name: student_with_disabilities
         data_type: string
         description: N, IEP, 504, or B (both IEP and 504).

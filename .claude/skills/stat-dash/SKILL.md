@@ -97,10 +97,12 @@ Read the one file for your task.
 - The Tableau MCP cannot say what the workbook does with a field: it returns no
   calculated-field text and errors on this workbook's embedded extracts. Use the
   `tableau-workbook-xml` skill to read the `.twb`.
-- The race, ML and IEP mappings are written twice: in the pearson package's
+- The race and IEP mappings are written twice: in the pearson package's
   `int_pearson__all_assessments` and in the cambium package's
   `int_cambium__all_assessments`. The Pearson side is frozen, so a change there
-  means matching it in the Cambium model.
+  means matching it in the Cambium model. The ML group is not in the packages:
+  `int_assessments__state_nj_scores` derives it from the state file's
+  `nj_ml_status`.
 - The exposure has no `cron_schedule`; Tableau Server refreshes the extracts, so
   a model change shows nothing until that refresh.
 

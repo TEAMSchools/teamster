@@ -23,6 +23,17 @@ models:
               - academic_year
               - administration_period
               - raw_subject
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: coalesce(grade_level_when_assessed, test_grade) <= 8
+          config:
+            severity: warn
+            where: test_grade_range = '3-8'
+          name: int_assessments__state_scores_3_8_rows_are_grade_8_or_below
+          description: >-
+            A 3-8 row whose state file grade is above 8 is most likely a high
+            school test code missing from the test_grade_range list in this
+            model's SQL. Add the code to that list.
     columns:
       - name: score_source
         data_type: string
@@ -209,6 +220,77 @@ models:
           New Jersey, the only Pearson assessment carrying a proficiency (NJGPA
           rows carry none). FAST PM3 with a scale score in Florida. False for
           every other row, including EOC and science.
+      - name: multilingual_learner_status
+        data_type: string
+        description: >-
+          The student's multilingual learner status on the state score file:
+          Current, Exited within 4 years, or Not ML. PARCC and Pearson NJGPA
+          files carry no exit codes, so their rows read only Current or Not ML.
+          Null on Florida rows and where the file reports nothing.
+        config:
+          meta:
+            contains_pii: true
+      - name: is_iep
+        data_type: boolean
+        description: >-
+          True when the state file's IEP status is Has IEP. Null on Florida
+          rows, whose file carries no IEP status.
+      - name: is_far_below
+        data_type: boolean
+        description: >-
+          True for a level 1 score not marked proficient. Null when the score
+          has no performance level.
+      - name: mastery_level
+        data_type: string
+        description: >-
+          The score's level against the state's proficiency cut. At/Above when
+          proficient; Approaching at the level directly below the cut (NJSLA and
+          PARCC ELA and math level 3, NJSLA Science level 2, Florida level 2),
+          never at level 1; Below at every lower level and when the file marks
+          no proficiency. NJGPA has no Approaching level, so its level 1 is
+          Below. Null when the score has no performance level.
+      - name: student_growth_percentile
+        data_type: int64
+        description: >-
+          The student's growth percentile on the state test, as the state file
+          reports it. Filled on New Jersey rows from the spring 2026 file on;
+          null on earlier New Jersey rows and on Florida rows.
+        config:
+          meta:
+            contains_pii: true
+      - name: is_economically_disadvantaged
+        data_type: boolean
+        description: >-
+          True when the New Jersey state file reports the student as
+          economically disadvantaged, false when it reports not. Null where the
+          file reports neither. Null on Florida rows.
+        config:
+          meta:
+            contains_pii: true
+      - name: gender
+        data_type: string
+        description: >-
+          The student's gender as the New Jersey state file reports it (F, M or
+          X). Null where the file reports none. Null on Florida rows.
+        config:
+          meta:
+            contains_pii: true
+      - name: test_school_level
+        data_type: string
+        description: >-
+          The school level of the state test taken: ES for grade 3 and 4 tests,
+          HS where test_grade_range is HS, MS for every other state test. Banded
+          by the test, not by the student's school.
+        config:
+          meta:
+            contains_pii: true
+      - name: test_grade_range
+        data_type: string
+        description: >-
+          Whether a state test is a high school test (HS) or a grades 3-8 test
+          (3-8). HS for ALG02, GEO01, MATGP, ELA09, ELA10, ELA11, ELAGP and
+          SCI11, and for ALG01 taken in grade 9 or higher; 3-8 for every other
+          state test. The grade is the one on the state score file.
 unit_tests:
   - name: int_assessments__state_scores__benchmark_academic_year
     description: >-
@@ -216,16 +298,65 @@ unit_tests:
       maps to its own year, and mid-year windows map to null.
     model: int_assessments__state_scores
     given:
+      # sql format here and in every test below: a dict mock reads the deferred
+      # relation, which lacks a column added upstream until that model rebuilds
       - input: ref("int_assessments__state_nj_scores")
-        rows:
-          - state_student_id: nj1
-            academic_year: 2024
-            assessment_name: NJSLA
-            administration_period: Spring
-          - state_student_id: nj2
-            academic_year: 2024
-            assessment_name: NJGPA
-            administration_period: Fall
+        format: sql
+        rows: |
+          select
+              cast(null as string) as _dbt_source_relation,
+              cast(null as string) as _dbt_source_project,
+              cast(null as int64) as student_number,
+              cast(null as string) as administration_round,
+              cast(null as date) as test_date,
+              cast(null as string) as assessment_type,
+              cast(null as string) as results_type,
+              cast(null as string) as district_state,
+              cast(null as string) as raw_subject,
+              cast(null as string) as subject_area,
+              cast(null as string) as aligned_subject,
+              cast(null as string) as discipline,
+              cast(null as string) as module_code,
+              cast(null as string) as aligned_test_code,
+              cast(null as int64) as test_grade,
+              cast(null as int64) as grade_level_when_assessed,
+              cast(null as numeric) as scale_score,
+              cast(null as int64) as performance_level,
+              cast(null as string) as performance_level_label,
+              cast(null as bool) as is_proficient,
+              cast(null as int64) as is_proficient_int,
+              cast(null as int64) as is_approaching_int,
+              cast(null as int64) as is_below_int,
+              cast(null as string) as aggregated_proficiency,
+              cast(null as string) as performance_band_group_label,
+              cast(null as string) as aligned_performance_band_group,
+              cast(null as bool) as lep_status,
+              cast(null as bool) as is_504,
+              cast(null as string) as iep_status,
+              cast(null as string) as race_ethnicity,
+              cast(null as string) as aligned_ml_status,
+              cast(null as string) as aligned_aggregate_ethnicity,
+              cast(null as string) as aligned_iep_status,
+              cast(null as int64) as student_growth_percentile,
+              cast(null as bool) as is_economically_disadvantaged,
+              cast(null as string) as gender,
+              cast(null as string) as multilingual_learner_status,
+              t.state_student_id,
+              t.academic_year,
+              t.assessment_name,
+              t.administration_period,
+          from
+              unnest(
+                  [
+                      struct(
+                          'nj1' as state_student_id,
+                          2024 as academic_year,
+                          'NJSLA' as assessment_name,
+                          'Spring' as administration_period
+                      ),
+                      struct('nj2', 2024, 'NJGPA', 'Fall')
+                  ]
+              ) as t
       - input: ref("int_fldoe__all_assessments")
         rows:
           - student_id: fl1
@@ -267,13 +398,61 @@ unit_tests:
     model: int_assessments__state_scores
     given:
       - input: ref("int_assessments__state_nj_scores")
-        rows:
-          - state_student_id: nj1
-            assessment_name: NJSLA
-            administration_period: Spring
-          - state_student_id: nj2
-            assessment_name: NJGPA
-            administration_period: Spring
+        format: sql
+        rows: |
+          select
+              cast(null as string) as _dbt_source_relation,
+              cast(null as string) as _dbt_source_project,
+              cast(null as int64) as student_number,
+              cast(null as int64) as academic_year,
+              cast(null as string) as administration_round,
+              cast(null as date) as test_date,
+              cast(null as string) as assessment_type,
+              cast(null as string) as results_type,
+              cast(null as string) as district_state,
+              cast(null as string) as raw_subject,
+              cast(null as string) as subject_area,
+              cast(null as string) as aligned_subject,
+              cast(null as string) as discipline,
+              cast(null as string) as module_code,
+              cast(null as string) as aligned_test_code,
+              cast(null as int64) as test_grade,
+              cast(null as int64) as grade_level_when_assessed,
+              cast(null as numeric) as scale_score,
+              cast(null as int64) as performance_level,
+              cast(null as string) as performance_level_label,
+              cast(null as bool) as is_proficient,
+              cast(null as int64) as is_proficient_int,
+              cast(null as int64) as is_approaching_int,
+              cast(null as int64) as is_below_int,
+              cast(null as string) as aggregated_proficiency,
+              cast(null as string) as performance_band_group_label,
+              cast(null as string) as aligned_performance_band_group,
+              cast(null as bool) as lep_status,
+              cast(null as bool) as is_504,
+              cast(null as string) as iep_status,
+              cast(null as string) as race_ethnicity,
+              cast(null as string) as aligned_ml_status,
+              cast(null as string) as aligned_aggregate_ethnicity,
+              cast(null as string) as aligned_iep_status,
+              cast(null as int64) as student_growth_percentile,
+              cast(null as bool) as is_economically_disadvantaged,
+              cast(null as string) as gender,
+              cast(null as string) as multilingual_learner_status,
+              t.state_student_id,
+              t.assessment_name,
+              t.administration_period,
+          from
+              unnest(
+                  [
+                      struct(
+                          'nj1' as state_student_id,
+                          'NJSLA' as assessment_name,
+                          'Spring' as administration_period
+                      ),
+                      struct('nj2', 'NJGPA', 'Spring')
+                  ]
+              ) as t
       - input: ref("int_fldoe__all_assessments")
         rows:
           - student_id: fl1
@@ -308,3 +487,376 @@ unit_tests:
           is_annual_state_test: false
         - state_student_id: fl4
           is_annual_state_test: false
+  - name: int_assessments__state_scores__mastery_level
+    description: >-
+      A proficient score is At/Above, the level directly below the state's cut
+      is Approaching, and every lower level is Below. NJGPA has no Approaching
+      level, so its level 1 is Below. A level 1 not marked proficient is Below
+      and Far Below, even when an upstream approaching flag is set. A score with
+      no level gets neither, even when marked proficient.
+    model: int_assessments__state_scores
+    given:
+      - input: ref("int_assessments__state_nj_scores")
+        format: sql
+        rows: |
+          select
+              cast(null as string) as _dbt_source_relation,
+              cast(null as string) as _dbt_source_project,
+              cast(null as int64) as student_number,
+              cast(null as int64) as academic_year,
+              cast(null as string) as administration_period,
+              cast(null as string) as administration_round,
+              cast(null as date) as test_date,
+              cast(null as string) as assessment_type,
+              cast(null as string) as results_type,
+              cast(null as string) as district_state,
+              cast(null as string) as raw_subject,
+              cast(null as string) as subject_area,
+              cast(null as string) as aligned_subject,
+              cast(null as string) as discipline,
+              cast(null as string) as module_code,
+              cast(null as string) as aligned_test_code,
+              cast(null as int64) as test_grade,
+              cast(null as int64) as grade_level_when_assessed,
+              cast(null as numeric) as scale_score,
+              cast(null as string) as performance_level_label,
+              cast(null as int64) as is_proficient_int,
+              cast(null as int64) as is_below_int,
+              cast(null as string) as aggregated_proficiency,
+              cast(null as string) as performance_band_group_label,
+              cast(null as string) as aligned_performance_band_group,
+              cast(null as bool) as lep_status,
+              cast(null as bool) as is_504,
+              cast(null as string) as iep_status,
+              cast(null as string) as race_ethnicity,
+              cast(null as string) as aligned_ml_status,
+              cast(null as string) as aligned_aggregate_ethnicity,
+              cast(null as string) as aligned_iep_status,
+              cast(null as int64) as student_growth_percentile,
+              cast(null as bool) as is_economically_disadvantaged,
+              cast(null as string) as gender,
+              cast(null as string) as multilingual_learner_status,
+              t.state_student_id,
+              t.assessment_name,
+              t.performance_level,
+              t.is_proficient,
+              t.is_approaching_int,
+          from
+              unnest(
+                  [
+                      struct(
+                          'nj1' as state_student_id,
+                          'NJSLA' as assessment_name,
+                          5 as performance_level,
+                          true as is_proficient,
+                          0 as is_approaching_int
+                      ),
+                      struct('nj2', 'NJSLA', 4, true, 0),
+                      struct('nj3', 'NJSLA', 3, false, 1),
+                      struct('nj4', 'NJSLA', 2, false, 0),
+                      struct('nj5', 'NJSLA', 1, false, 0),
+                      struct('nj6', 'NJSLA Science', 3, true, 0),
+                      struct('nj7', 'NJSLA Science', 2, false, 1),
+                      struct('nj8', 'NJSLA Science', 1, false, 0),
+                      struct('nj9', 'NJGPA', 2, true, 0),
+                      struct('nj10', 'NJGPA', 1, false, 0),
+                      struct('nj11', 'NJSLA', null, null, null),
+                      struct('nj12', 'NJGPA', 1, false, 1),
+                      struct('nj13', 'NJSLA', 1, null, null),
+                      struct('nj14', 'NJSLA', null, true, 0)
+                  ]
+              ) as t
+      - input: ref("int_fldoe__all_assessments")
+        rows:
+          - student_id: fl1
+            assessment_name: FAST
+            performance_level: 3
+            is_proficient: true
+            is_approaching_int: 0
+          - student_id: fl2
+            assessment_name: FAST
+            performance_level: 2
+            is_proficient: false
+            is_approaching_int: 1
+          - student_id: fl3
+            assessment_name: FAST
+            performance_level: 1
+            is_proficient: false
+            is_approaching_int: 0
+      - input: ref("stg_google_sheets__assessments__vendor_subject_crosswalk")
+        rows: []
+    expect:
+      rows:
+        - state_student_id: nj1
+          mastery_level: At/Above
+          is_far_below: false
+        - state_student_id: nj2
+          mastery_level: At/Above
+          is_far_below: false
+        - state_student_id: nj3
+          mastery_level: Approaching
+          is_far_below: false
+        - state_student_id: nj4
+          mastery_level: Below
+          is_far_below: false
+        - state_student_id: nj5
+          mastery_level: Below
+          is_far_below: true
+        - state_student_id: nj6
+          mastery_level: At/Above
+          is_far_below: false
+        - state_student_id: nj7
+          mastery_level: Approaching
+          is_far_below: false
+        - state_student_id: nj8
+          mastery_level: Below
+          is_far_below: true
+        - state_student_id: nj9
+          mastery_level: At/Above
+          is_far_below: false
+        - state_student_id: nj10
+          mastery_level: Below
+          is_far_below: true
+        - state_student_id: nj11
+          mastery_level: null
+          is_far_below: null
+        - state_student_id: nj12
+          mastery_level: Below
+          is_far_below: true
+        - state_student_id: nj13
+          mastery_level: Below
+          is_far_below: true
+        - state_student_id: nj14
+          mastery_level: null
+          is_far_below: null
+        - state_student_id: fl1
+          mastery_level: At/Above
+          is_far_below: false
+        - state_student_id: fl2
+          mastery_level: Approaching
+          is_far_below: false
+        - state_student_id: fl3
+          mastery_level: Below
+          is_far_below: true
+  - name: int_assessments__state_scores__test_grade_range
+    description: >-
+      The high school test codes are HS at any grade. Algebra I is HS only when
+      the state file's grade is 9 or higher, and 3-8 when that grade is missing.
+      Every other code is 3-8. test_school_level is ES for a grade 3 or 4 test
+      (even when the student sits in a later grade), HS where test_grade_range
+      is HS, and MS otherwise.
+    model: int_assessments__state_scores
+    given:
+      - input: ref("int_assessments__state_nj_scores")
+        format: sql
+        rows: |
+          select
+              cast(null as string) as _dbt_source_relation,
+              cast(null as string) as _dbt_source_project,
+              cast(null as int64) as student_number,
+              cast(null as int64) as academic_year,
+              cast(null as string) as administration_period,
+              cast(null as string) as administration_round,
+              cast(null as date) as test_date,
+              cast(null as string) as assessment_name,
+              cast(null as string) as assessment_type,
+              cast(null as string) as results_type,
+              cast(null as string) as district_state,
+              cast(null as string) as raw_subject,
+              cast(null as string) as subject_area,
+              cast(null as string) as aligned_subject,
+              cast(null as string) as discipline,
+              cast(null as string) as aligned_test_code,
+              cast(null as numeric) as scale_score,
+              cast(null as int64) as performance_level,
+              cast(null as string) as performance_level_label,
+              cast(null as bool) as is_proficient,
+              cast(null as int64) as is_proficient_int,
+              cast(null as int64) as is_approaching_int,
+              cast(null as int64) as is_below_int,
+              cast(null as string) as aggregated_proficiency,
+              cast(null as string) as performance_band_group_label,
+              cast(null as string) as aligned_performance_band_group,
+              cast(null as bool) as lep_status,
+              cast(null as bool) as is_504,
+              cast(null as string) as iep_status,
+              cast(null as string) as race_ethnicity,
+              cast(null as string) as aligned_ml_status,
+              cast(null as string) as aligned_aggregate_ethnicity,
+              cast(null as string) as aligned_iep_status,
+              cast(null as int64) as student_growth_percentile,
+              cast(null as bool) as is_economically_disadvantaged,
+              cast(null as string) as gender,
+              cast(null as string) as multilingual_learner_status,
+              t.state_student_id,
+              t.module_code,
+              t.test_grade,
+              t.grade_level_when_assessed,
+          from
+              unnest(
+                  [
+                      struct(
+                          'nj1' as state_student_id,
+                          'ALG01' as module_code,
+                          cast(null as int64) as test_grade,
+                          8 as grade_level_when_assessed
+                      ),
+                      struct('nj2', 'ALG01', null, 9),
+                      struct('nj3', 'GEO01', null, 9),
+                      struct('nj4', 'ELA08', 8, 8),
+                      struct('nj5', 'MATGP', null, null),
+                      struct('nj6', 'ALG01', null, null),
+                      struct('nj7', 'ELA03', 3, 3),
+                      struct('nj8', 'MAT04', 4, 5),
+                      struct('nj9', 'SCI05', 5, 5)
+                  ]
+              ) as t
+      - input: ref("int_fldoe__all_assessments")
+        rows:
+          - student_id: fl1
+            test_code: ALG01
+            grade_level: 8
+          - student_id: fl2
+            test_code: ALG01
+            grade_level: 9
+          - student_id: fl3
+            test_code: SOC08
+            grade_level: 7
+          - student_id: fl4
+            test_code: ELA03
+            grade_level: 3
+      - input: ref("stg_google_sheets__assessments__vendor_subject_crosswalk")
+        rows: []
+    expect:
+      rows:
+        - state_student_id: nj1
+          test_grade_range: 3-8
+          test_school_level: MS
+        - state_student_id: nj2
+          test_grade_range: HS
+          test_school_level: HS
+        - state_student_id: nj3
+          test_grade_range: HS
+          test_school_level: HS
+        - state_student_id: nj4
+          test_grade_range: 3-8
+          test_school_level: MS
+        - state_student_id: nj5
+          test_grade_range: HS
+          test_school_level: HS
+        - state_student_id: nj6
+          test_grade_range: 3-8
+          test_school_level: MS
+        - state_student_id: fl1
+          test_grade_range: 3-8
+          test_school_level: MS
+        - state_student_id: fl2
+          test_grade_range: HS
+          test_school_level: HS
+        - state_student_id: fl3
+          test_grade_range: 3-8
+          test_school_level: MS
+        - state_student_id: nj7
+          test_grade_range: 3-8
+          test_school_level: ES
+        - state_student_id: nj8
+          test_grade_range: 3-8
+          test_school_level: ES
+        - state_student_id: nj9
+          test_grade_range: 3-8
+          test_school_level: MS
+        - state_student_id: fl4
+          test_grade_range: 3-8
+          test_school_level: ES
+  - name: int_assessments__state_scores__is_iep
+    description: >-
+      Has IEP is true and any other New Jersey status is false. Florida rows,
+      whose file has no IEP status, are null. The growth percentile, economic
+      disadvantage, gender and multilingual learner status pass through
+      unchanged on New Jersey rows and are null on Florida rows.
+    model: int_assessments__state_scores
+    given:
+      - input: ref("int_assessments__state_nj_scores")
+        format: sql
+        rows: |
+          select
+              cast(null as string) as _dbt_source_relation,
+              cast(null as string) as _dbt_source_project,
+              cast(null as int64) as student_number,
+              cast(null as int64) as academic_year,
+              cast(null as string) as administration_period,
+              cast(null as string) as administration_round,
+              cast(null as date) as test_date,
+              cast(null as string) as assessment_name,
+              cast(null as string) as assessment_type,
+              cast(null as string) as results_type,
+              cast(null as string) as district_state,
+              cast(null as string) as raw_subject,
+              cast(null as string) as subject_area,
+              cast(null as string) as aligned_subject,
+              cast(null as string) as discipline,
+              cast(null as string) as module_code,
+              cast(null as string) as aligned_test_code,
+              cast(null as int64) as test_grade,
+              cast(null as int64) as grade_level_when_assessed,
+              cast(null as numeric) as scale_score,
+              cast(null as int64) as performance_level,
+              cast(null as string) as performance_level_label,
+              cast(null as bool) as is_proficient,
+              cast(null as int64) as is_proficient_int,
+              cast(null as int64) as is_approaching_int,
+              cast(null as int64) as is_below_int,
+              cast(null as string) as aggregated_proficiency,
+              cast(null as string) as performance_band_group_label,
+              cast(null as string) as aligned_performance_band_group,
+              cast(null as bool) as lep_status,
+              cast(null as bool) as is_504,
+              cast(null as string) as race_ethnicity,
+              cast(null as string) as aligned_ml_status,
+              cast(null as string) as aligned_aggregate_ethnicity,
+              cast(null as string) as aligned_iep_status,
+              t.state_student_id,
+              t.iep_status,
+              t.student_growth_percentile,
+              t.is_economically_disadvantaged,
+              t.gender,
+              t.multilingual_learner_status,
+          from
+              unnest(
+                  [
+                      struct(
+                          'nj1' as state_student_id,
+                          'Has IEP' as iep_status,
+                          61 as student_growth_percentile,
+                          true as is_economically_disadvantaged,
+                          'F' as gender,
+                          'Exited within 4 years' as multilingual_learner_status
+                      ),
+                      struct('nj2', 'No IEP', null, false, 'M', 'Not ML')
+                  ]
+              ) as t
+      - input: ref("int_fldoe__all_assessments")
+        rows:
+          - student_id: fl1
+      - input: ref("stg_google_sheets__assessments__vendor_subject_crosswalk")
+        rows: []
+    expect:
+      rows:
+        - state_student_id: nj1
+          is_iep: true
+          student_growth_percentile: 61
+          is_economically_disadvantaged: true
+          gender: F
+          multilingual_learner_status: Exited within 4 years
+        - state_student_id: nj2
+          is_iep: false
+          student_growth_percentile: null
+          is_economically_disadvantaged: false
+          gender: M
+          multilingual_learner_status: Not ML
+        - state_student_id: fl1
+          is_iep: null
+          student_growth_percentile: null
+          is_economically_disadvantaged: null
+          gender: null
+          multilingual_learner_status: null

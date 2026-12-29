@@ -13,6 +13,67 @@ with
         from unnest(['ELA', 'Math']) as discipline
     ),
 
+    exemption_courses as (
+        select
+            _dbt_source_project,
+            students_student_number as student_number,
+            cc_academic_year as academic_year,
+
+            true as is_magoosh,
+            false as is_sipps,
+
+            case
+                sections_section_number
+                when 'mgmath'
+                then 'Math'
+                when 'mgela'
+                then 'ELA'
+            end as discipline,
+
+        from {{ ref("int_students__course_enrollments") }}
+        where
+            -- LOG300 is the study hall course; mgmath and mgela are its Magoosh
+            -- sections
+            courses_course_number = 'LOG300'
+            and rn_course_number_year = 1
+            and not is_dropped_section
+            and sections_section_number in ('mgmath', 'mgela')
+
+        union all
+
+        select
+            _dbt_source_project,
+            students_student_number as student_number,
+            cc_academic_year as academic_year,
+
+            false as is_magoosh,
+            true as is_sipps,
+
+            d as discipline,
+
+        from {{ ref("int_students__course_enrollments") }}
+        cross join unnest(['ELA', 'Math']) as d
+        where
+            -- SEM01099G1 is the SIPPS foundational reading intervention course; it
+            -- exempts both subjects
+            courses_course_number = 'SEM01099G1'
+            and rn_course_number_year = 1
+            and not is_dropped_section
+    ),
+
+    exemptions as (
+        select
+            _dbt_source_project,
+            student_number,
+            academic_year,
+            discipline,
+
+            logical_or(is_magoosh) as is_magoosh,
+            logical_or(is_sipps) as is_sipps,
+        from exemption_courses
+        group by _dbt_source_project, student_number, academic_year, discipline
+    ),
+
     fte_survey_availability as (
         select
             academic_year,
@@ -165,6 +226,9 @@ select
 
     cs.scale_low as prior_year_fast_sublevel_scale_low,
 
+    coalesce(ie.is_magoosh, false) as is_magoosh,
+    coalesce(ie.is_sipps, false) as is_sipps,
+
     if(r.has_prior_year_fast, r.fast_percentile_rank, null) as fast_percentile_rank,
 
     if(
@@ -189,3 +253,9 @@ left join
     and r.prior_year_fast_sublevel_number = cs.sublevel_number
     and cs.source_system = 'FAST_NEW'
     and cs.destination_system = 'FL'
+left join
+    exemptions as ie
+    on r.student_number = ie.student_number
+    and r.academic_year = ie.academic_year
+    and r._dbt_source_project = ie._dbt_source_project
+    and r.discipline = ie.discipline

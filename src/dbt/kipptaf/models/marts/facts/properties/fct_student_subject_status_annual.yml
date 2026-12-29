@@ -104,6 +104,24 @@ models:
           meta:
             contains_pii: true
             source_column: int_students__graduation_pathways.is_graduation_iep_exempt
+      - name: is_magoosh
+        data_type: boolean
+        description: >-
+          True when the student is in a Magoosh section in this subject that
+          school year, which exempts the subject from i-Ready.
+        config:
+          meta:
+            contains_pii: true
+            source_column: int_students__subject_years_scaffold.is_magoosh
+      - name: is_iready_exempt
+        data_type: boolean
+        description: >-
+          True when the student is exempt from i-Ready in this subject that
+          school year: a Magoosh section in the subject, or the SIPPS reading
+          intervention course, which exempts both subjects.
+        config:
+          meta:
+            contains_pii: true
 
 unit_tests:
   - name: test_fct_student_subject_status_annual_by_discipline
@@ -114,7 +132,8 @@ unit_tests:
       turns on below the 25.5th percentile, the graduation IEP exemption reaches
       each discipline's row from its own subject (FALSE with no pathway code),
       and the bucket is the year's latest assignment in the subject or Bucket 4
-      when there is none.
+      when there is none. The Magoosh flag passes through from the subject row,
+      and the i-Ready exempt flag is TRUE with Magoosh or SIPPS.
     model: fct_student_subject_status_annual
     overrides:
       vars:
@@ -131,12 +150,23 @@ unit_tests:
               'ELA' as discipline,
               'Reading' as bucket_subject,
               'Level 3' as prior_year_aggregated_proficiency,
-              0.6 as fast_dynamic_percentile_rank
-          union all
-          select 7, 2025, 'kippmiami', 'Math', 'Math', cast(null as string), 0.2
+              0.6 as fast_dynamic_percentile_rank,
+              false as is_magoosh,
+              true as is_sipps
           union all
           select
-              8, 2025, 'kippnewark', 'ELA', 'Reading', 'Level 4', cast(null as float64)
+              7, 2025, 'kippmiami', 'Math', 'Math', cast(null as string), 0.2, false, true
+          union all
+          select
+              8,
+              2025,
+              'kippnewark',
+              'ELA',
+              'Reading',
+              'Level 4',
+              cast(null as float64),
+              false,
+              false
           union all
           select
               8,
@@ -145,7 +175,9 @@ unit_tests:
               'Math',
               'Math',
               cast(null as string),
-              cast(null as float64)
+              cast(null as float64),
+              true,
+              false
       - input: ref("int_students__graduation_pathways")
         format: sql
         rows: |
@@ -195,21 +227,29 @@ unit_tests:
           prior_year_state_test_proficiency: Level 3
           is_prior_year_low_25: false
           is_graduation_iep_exempt: null
+          is_magoosh: false
+          is_iready_exempt: true
         - discipline: Math
           latest_dibels_composite_level: null
           bucket: Bucket 4
           prior_year_state_test_proficiency: No Test
           is_prior_year_low_25: true
           is_graduation_iep_exempt: null
+          is_magoosh: false
+          is_iready_exempt: true
         - discipline: ELA
           latest_dibels_composite_level: null
           bucket: Bucket 4
           prior_year_state_test_proficiency: Level 4
           is_prior_year_low_25: false
           is_graduation_iep_exempt: true
+          is_magoosh: false
+          is_iready_exempt: false
         - discipline: Math
           latest_dibels_composite_level: null
           bucket: Bucket 4
           prior_year_state_test_proficiency: No Test
           is_prior_year_low_25: false
           is_graduation_iep_exempt: false
+          is_magoosh: true
+          is_iready_exempt: true
