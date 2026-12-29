@@ -67,6 +67,7 @@ exposures:
       - ref("fct_grades_category")
       - ref("fct_grades_gpa")
       - ref("fct_grades_term")
+      - ref("fct_iready_lessons_weekly")
       - ref("fct_job_candidate_applications")
       - ref("fct_staff_attrition")
       - ref("fct_staff_benefits_enrollments")

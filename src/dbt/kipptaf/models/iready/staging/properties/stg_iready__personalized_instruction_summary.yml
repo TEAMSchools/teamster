@@ -12,6 +12,17 @@ models:
       # missing from the crosswalk sheet on every build. No package can hold it,
       # because the crosswalk is a kipptaf model.
       materialized: table
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns:
+              - student_id
+              - academic_year_int
+              - subject
+              - date_range
+              - date_range_start
+          config:
+            severity: error
     columns:
       - name: school
         data_type: string
